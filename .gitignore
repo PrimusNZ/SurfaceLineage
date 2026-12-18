@@ -1,0 +1,8 @@
+# Build output and kernel sources live outside the repo (../kernel-src, ../out)
+out/
+kernel-src/
+bazel-*
+*.img
+*.iso
+*.rej
+*.orig

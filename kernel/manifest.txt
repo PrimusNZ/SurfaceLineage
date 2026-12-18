@@ -1,0 +1,9 @@
+# SurfaceDroid kernel source pins
+manifest_url=https://android.googlesource.com/kernel/manifest
+manifest_branch=common-android17-6.18
+# android17-6.18 tip on 2026-12-18 (6.18.39)
+common_commit=273c5686044d9b899eecc3ac294fbd88968b830a
+linux_surface_url=https://github.com/linux-surface/linux-surface
+linux_surface_patch_dir=patches/6.18
+linux_surface_base=v6.18.68
+linux_surface_commit=f08159aa07d6eb2675a8224dbc4b9d35944c4ea9

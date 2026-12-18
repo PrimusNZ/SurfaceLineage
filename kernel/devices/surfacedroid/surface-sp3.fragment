@@ -1,0 +1,40 @@
+# SurfaceDroid: Surface Pro 3 vendor-module fragment, applied on top of gki_defconfig
+# Graphics: Intel Haswell (Gen7.5)
+CONFIG_DRM_I915=m
+CONFIG_DRM_I915_CAPTURE_ERROR=y
+# Audio: HDA codec (Realtek) + HDMI/DP audio
+CONFIG_SND_HDA_INTEL=m
+CONFIG_SND_HDA_CODEC_REALTEK=m
+CONFIG_SND_HDA_CODEC_HDMI=m
+# Wi-Fi + Bluetooth: Marvell 88W8897 (PCIe Wi-Fi, USB Bluetooth)
+# cfg80211 is not part of the android17-6.18 GKI: ship it as a vendor module
+CONFIG_CFG80211=m
+CONFIG_WLAN_VENDOR_MARVELL=y
+CONFIG_MWIFIEX=m
+CONFIG_MWIFIEX_PCIE=m
+CONFIG_BT_HCIBTUSB=m
+CONFIG_BT_MRVL=m
+# Touchscreen + pen: N-trig digitiser
+CONFIG_HID_NTRIG=m
+# Sensors: HID sensor hub
+CONFIG_HID_SENSOR_HUB=m
+CONFIG_HID_SENSOR_ACCEL_3D=m
+CONFIG_HID_SENSOR_GYRO_3D=m
+CONFIG_HID_SENSOR_ALS=m
+CONFIG_HID_SENSOR_MAGNETOMETER_3D=m
+CONFIG_HID_SENSOR_DEVICE_ROTATION=m
+# Buttons, lid, platform
+CONFIG_SURFACE_PRO3_BUTTON=m
+CONFIG_INPUT_SOC_BUTTON_ARRAY=m
+CONFIG_SURFACE_GPE=m
+# Battery / AC (ACPI)
+CONFIG_ACPI_BATTERY=m
+CONFIG_ACPI_AC=m
+# Docks: USB Ethernet
+CONFIG_USB_RTL8152=m
+CONFIG_USB_NET_AX88179_178A=m
+CONFIG_USB_NET_CDCETHER=m
+# Installer: EFI variables for the boot entry and one-shot boot entries
+CONFIG_EFIVAR_FS=m
+# Later Surface models: IPU3 cameras need the PCI media menu
+CONFIG_MEDIA_PCI_SUPPORT=y

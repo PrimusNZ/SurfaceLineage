@@ -1,0 +1,55 @@
+# SurfaceDroid kernel: Kleaf mixed build.
+# GKI (//common:kernel_x86_64) provides the core kernel and GKI modules;
+# this target builds the Surface vendor modules on top of it.
+
+load("@rules_pkg//pkg:install.bzl", "pkg_install")
+load("@rules_pkg//pkg:mappings.bzl", "pkg_files", "strip_prefix")
+load(
+    "//build/kernel/kleaf:kernel.bzl",
+    "kernel_abi",
+    "kernel_build",
+    "kernel_modules_install",
+)
+
+_SURFACEDROID_MODULES = [
+    # keep sorted; filled from Kleaf's module report
+]
+
+kernel_build(
+    name = "surfacedroid_x86_64",
+    srcs = ["//common:kernel_x86_64_sources"],
+    outs = [],
+    arch = "x86_64",
+    base_kernel = "//common:kernel_x86_64",
+    make_goals = ["modules"],
+    makefile = "//common:Makefile",
+    module_outs = _SURFACEDROID_MODULES,
+    post_defconfig_fragments = [
+        "surface-6.18.config",
+        "surface-sp3.fragment",
+    ],
+    strip_modules = True,
+)
+
+kernel_modules_install(
+    name = "surfacedroid_x86_64_modules_install",
+    kernel_build = ":surfacedroid_x86_64",
+)
+
+pkg_files(
+    name = "surfacedroid_x86_64_dist_files",
+    srcs = [
+        ":surfacedroid_x86_64",
+        ":surfacedroid_x86_64_modules_install",
+        "//common:kernel_x86_64",
+        "//common:kernel_x86_64_additional_artifacts",
+    ],
+    strip_prefix = strip_prefix.files_only(),
+    visibility = ["//visibility:private"],
+)
+
+pkg_install(
+    name = "surfacedroid_x86_64_dist",
+    srcs = [":surfacedroid_x86_64_dist_files"],
+    destdir = "out/surfacedroid_x86_64/dist",
+)
