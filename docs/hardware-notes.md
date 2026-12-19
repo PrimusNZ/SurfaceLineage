@@ -27,18 +27,23 @@ Plan:
 The USB kernel test (`scripts/kernel-test-usb.sh`) records each input device's driver, ids,
 `properties` bitmask and event capabilities to decide which of these is needed.
 
-## Surface Pro 3 status (USB kernel test, 2026-12-19, report 1)
+## Surface Pro 3 status (USB kernel test, 2026-12-19, report 2)
 
 | Hardware | Status |
 |---|---|
-| Graphics (i915, eDP 2160x1440@59.95) | Works, test pattern shown |
-| Wi-Fi (Marvell 88W8897, mwifiex_pcie) | Works, firmware loads, scan OK |
-| Bluetooth (btusb/btmrvl) | Controller up and powered; discovery not yet tested |
-| Audio (HDA, ALC288 + HDMI/DP) | Codecs detected; speaker tone not yet tested |
+| Graphics (i915, eDP 2160x1440@59.95) | Works: modeset and test pattern confirmed on screen |
+| Touchscreen (N-trig `NTRG0001`, 1b96:1b05, HID over I2C) | Works: `hid-multitouch`, `INPUT_PROP_DIRECT` set, multi-touch (3 slots seen), ABS_MT 0-9600 |
+| Pen (same digitiser, "Stylus" input device) | Detected with `INPUT_PROP_DIRECT`; not tested (no pen) |
+| Sensors (`MSHW0030` HID sensor hub over I2C) | Accelerometer, ambient light, magnetometer give readings; gyro and rotation read 0 at rest via sysfs (check through IIO buffers in the Android sensor HAL) |
+| Wi-Fi (Marvell 88W8897, mwifiex_pcie) | Works: firmware, regulatory.db, scan |
+| Bluetooth (btusb/btmrvl) | Works: powered, LE + BR/EDR discovery found devices |
+| Audio (HDA, ALC288 + HDMI/DP) | Codecs detected; speaker test tone played without errors |
+| Type Cover (045e:07e8, USB) | Works: keyboard, touchpad (`INPUT_PROP_POINTER`/`BUTTONPAD`), extra keys, `hid-multitouch` |
 | Battery / AC, lid, buttons | Work |
 | Cameras (front/rear, uvcvideo) | Enumerated |
-| Touchscreen, sensors | Missing: needed DesignWare I2C + i2c-hid ACPI + Lynxpoint GPIO (added) |
-| Type Cover | Not attached in report 1 |
-| Pen | No pen available for testing |
+| Dock (USB Ethernet, DisplayPort) | Not tested yet |
+
+The kernel already reports the touchscreen as a direct-touch device (`properties=2`), so Android will
+classify it as a touchscreen. The `.idc` file stays in the plan as a safeguard.
 
 `surface_gpe` does not load on the SP3: it only supports the Pro 4 and later (the SP3 lid works via ACPI).
