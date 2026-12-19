@@ -1,4 +1,6 @@
 # SurfaceDroid: Surface Pro 3 vendor-module fragment, applied on top of gki_defconfig
+# Vendor modules are unsigned (only GKI modules are signed); KMI tooling relies on this.
+# CONFIG_MODULE_SIG_ALL is not set
 # Graphics: Intel Haswell (Gen7.5)
 CONFIG_DRM_I915=m
 CONFIG_DRM_I915_CAPTURE_ERROR=y
@@ -34,7 +36,7 @@ CONFIG_ACPI_AC=m
 CONFIG_USB_RTL8152=m
 CONFIG_USB_NET_AX88179_178A=m
 CONFIG_USB_NET_CDCETHER=m
-# Installer: EFI variables for the boot entry and one-shot boot entries
-CONFIG_EFIVAR_FS=m
+# Installer: EFI variables (efivarfs) are built into the GKI (CONFIG_EFIVAR_FS=y),
+# so the boot entry and one-shot boot entries need nothing here.
 # Later Surface models: IPU3 cameras need the PCI media menu
 CONFIG_MEDIA_PCI_SUPPORT=y
