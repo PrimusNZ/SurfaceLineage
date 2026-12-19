@@ -1,0 +1,63 @@
+// SurfaceDroid Mesa prebuilts, staged by scripts/mesa-build.sh (do not edit in the AOSP tree).
+// Intel Gen7.5 (Surface Pro 3): crocus for EGL/GLES, hasvk for Vulkan.
+// Mesa's own libdrm is not shipped: AOSP's vendor libdrm provides the same libdrm core ABI.
+
+soong_namespace {}
+
+cc_defaults {
+    name: "surfacedroid_mesa_defaults",
+    vendor: true,
+    compile_multilib: "64",
+    check_elf_files: false,
+    strip: { none: true },
+}
+
+cc_prebuilt_library_shared {
+    name: "libgallium_dri",
+    defaults: ["surfacedroid_mesa_defaults"],
+    srcs: ["lib64/libgallium_dri.so"],
+    shared_libs: ["libdrm", "liblog", "libsync", "libz"],
+}
+
+cc_prebuilt_library_shared {
+    name: "libEGL_mesa",
+    defaults: ["surfacedroid_mesa_defaults"],
+    relative_install_path: "egl",
+    srcs: ["lib64/libEGL_mesa.so"],
+    shared_libs: ["libgallium_dri", "libdrm", "libhardware", "liblog", "libnativewindow", "libsync"],
+}
+
+cc_prebuilt_library_shared {
+    name: "libGLESv1_CM_mesa",
+    defaults: ["surfacedroid_mesa_defaults"],
+    relative_install_path: "egl",
+    srcs: ["lib64/libGLESv1_CM_mesa.so"],
+    shared_libs: ["libgallium_dri"],
+}
+
+cc_prebuilt_library_shared {
+    name: "libGLESv2_mesa",
+    defaults: ["surfacedroid_mesa_defaults"],
+    relative_install_path: "egl",
+    srcs: ["lib64/libGLESv2_mesa.so"],
+    shared_libs: ["libgallium_dri"],
+}
+
+// Loaded by the Vulkan loader as /vendor/lib64/hw/vulkan.intel_hasvk.so (ro.hardware.vulkan=intel_hasvk)
+cc_prebuilt_library_shared {
+    name: "vulkan.intel_hasvk",
+    defaults: ["surfacedroid_mesa_defaults"],
+    relative_install_path: "hw",
+    srcs: ["lib64/libvulkan_intel_hasvk.so"],
+    shared_libs: ["libdrm", "libhardware", "liblog", "libnativewindow", "libsync", "libz"],
+}
+
+phony {
+    name: "surfacedroid_mesa_intel",
+    required: [
+        "libEGL_mesa",
+        "libGLESv1_CM_mesa",
+        "libGLESv2_mesa",
+        "vulkan.intel_hasvk",
+    ],
+}

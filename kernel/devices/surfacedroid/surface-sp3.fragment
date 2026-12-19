@@ -27,6 +27,10 @@ CONFIG_PINCTRL_LYNXPOINT=m
 CONFIG_MFD_INTEL_LPSS_ACPI=m
 CONFIG_MFD_INTEL_LPSS_PCI=m
 CONFIG_DW_DMAC=m
+# Storage: the SP3's internal SSD is SATA (AHCI). The GKI has no libata, so an installed
+# system needs these in the first-stage ramdisk (vendor_boot) to mount super/userdata.
+CONFIG_ATA=m
+CONFIG_SATA_AHCI=m
 # Sensors: HID sensor hub
 CONFIG_HID_SENSOR_HUB=m
 CONFIG_HID_SENSOR_ACCEL_3D=m

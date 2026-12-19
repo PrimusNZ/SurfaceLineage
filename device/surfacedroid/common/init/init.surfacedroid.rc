@@ -1,0 +1,48 @@
+# SurfaceDroid vendor init
+
+on early-init
+    # vendor_dlkm modules (Surface drivers on top of the GKI): modules.load, deps from modules.dep
+    exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe --all=/vendor_dlkm/lib/modules/modules.load --dirname=/vendor_dlkm/lib/modules --quiet
+    # GKI module for zram
+    exec u:r:modprobe:s0 -- /system/bin/modprobe -a -d /system/lib/modules zram.ko
+
+on early-init
+    # Graphics: Mesa on Intel GPUs (i915), SwiftShader (ANGLE on Vulkan) everywhere else.
+    setprop ro.hardware.gralloc minigbm
+    setprop ro.hardware.hwcomposer drm
+
+# The systemd-boot entry passes androidboot.hardware.gpu: "intel" (default entry) or
+# "swiftshader" (the "safe graphics" entry, and QEMU).
+on early-init && property:ro.boot.hardware.gpu=intel
+    setprop ro.hardware.egl mesa
+    setprop ro.hardware.vulkan intel_hasvk
+
+on early-init && property:ro.boot.hardware.gpu=swiftshader
+    setprop ro.hardware.egl angle
+    setprop ro.hardware.vulkan pastel
+
+on init
+    # Battery/charger sysfs for the health HAL
+    chown system system /sys/class/backlight/intel_backlight/brightness
+    chmod 0664 /sys/class/backlight/intel_backlight/brightness
+
+on fs
+    mount_all /vendor/etc/fstab.surfacedroid --early
+
+on late-fs
+    mount_all /vendor/etc/fstab.surfacedroid --late
+
+on post-fs-data
+    mkdir /data/vendor/wifi 0770 wifi wifi
+    mkdir /data/vendor/wifi/wpa 0770 wifi wifi
+    mkdir /data/vendor/wifi/wpa/sockets 0770 wifi wifi
+
+on boot
+    # Bluetooth: btusb exposes hci0; the AOSP HAL uses the HCI user channel
+    chown bluetooth bluetooth /dev/rfkill
+    chmod 0660 /dev/rfkill
+    setprop sys.surfacedroid.boot 1
+
+on property:sys.boot_completed=1
+    # Allow the CPU to boost after boot
+    write /sys/devices/system/cpu/intel_pstate/no_turbo 0

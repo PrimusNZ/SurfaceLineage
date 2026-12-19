@@ -1,0 +1,23 @@
+[binaries]
+c = '@TC@/bin/x86_64-linux-android@API@-clang'
+cpp = '@TC@/bin/x86_64-linux-android@API@-clang++'
+ar = '@TC@/bin/llvm-ar'
+strip = '@TC@/bin/llvm-strip'
+nm = '@TC@/bin/llvm-nm'
+pkg-config = '/usr/bin/pkg-config'
+
+[properties]
+needs_exe_wrapper = true
+pkg_config_libdir = '/nonexistent'
+
+[built-in options]
+c_args = ['-O2', '-fPIC']
+cpp_args = ['-O2', '-fPIC']
+c_link_args = ['-static-libstdc++']
+cpp_link_args = ['-static-libstdc++']
+
+[host_machine]
+system = 'android'
+cpu_family = 'x86_64'
+cpu = 'x86_64'
+endian = 'little'

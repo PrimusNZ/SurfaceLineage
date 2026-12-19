@@ -1,0 +1,19 @@
+# SurfaceDroid ueventd rules (vendor)
+firmware_directories /vendor/firmware/
+modalias_handling enabled
+
+/dev/dri/*                0666   system     graphics
+/dev/iio:device*          0660   system     system
+/dev/rfkill               0660   bluetooth  bluetooth
+/dev/rtc0                 0640   system     system
+/dev/hidraw*              0660   system     system
+
+# IIO sensors (HID sensor hub): the sensor HAL reads and enables them through sysfs
+/sys/bus/iio/devices/iio:device* buffer/enable            0664 system system
+/sys/bus/iio/devices/iio:device* buffer/length            0664 system system
+/sys/bus/iio/devices/iio:device* scan_elements/*_en       0664 system system
+/sys/bus/iio/devices/iio:device* *_sampling_frequency     0664 system system
+/sys/bus/iio/devices/iio:device* trigger/current_trigger  0664 system system
+
+# Backlight (intel_backlight) for the lights HAL
+/sys/class/backlight/* brightness 0664 system system

@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Refresh the vendor module list and the KMI symbol list after changing the device fragment:
+#  1. untrimmed _abi_update_symbol_list; when Kleaf reports undeclared modules, add them to
+#     kernel/devices/surfacedroid/BUILD.bazel and run again
+#  2. fold the updated common/gki/x86_64/symbols/surfacedroid into the 0101 commit on
+#     surfacedroid-6.18 and regenerate the SurfaceDroid patches 0101+ from the branch
+# Then run scripts/kernel-build.sh all (trimmed build, strict KMI checks) and scripts/kernel-test-qemu.sh.
+set -euo pipefail
+REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+KSRC="${KERNEL_SRC:-$REPO_ROOT/../kernel-src}"
+LOG="${KMI_LOG:-$REPO_ROOT/../build-abi.log}"
+BUILD_FILE="$REPO_ROOT/kernel/devices/surfacedroid/BUILD.bazel"
+git_c() { git -c user.name="SurfaceDroid Build" -c user.email="build@surfacedroid.invalid" "$@"; }
+
+cp "$REPO_ROOT"/kernel/devices/surfacedroid/* "$KSRC/devices/surfacedroid/"
+cd "$KSRC"
+for attempt in 1 2 3; do
+  echo "== abi_update_symbol_list (attempt $attempt)"
+  if ./tools/bazel run --notrim //devices/surfacedroid:surfacedroid_x86_64_abi_update_symbol_list > "$LOG" 2>&1; then
+    break
+  fi
+  new="$(awk '/built but not copied/{f=1;next} f && /^    "[^"]+\.ko",$/{gsub(/[ ",]/,""); print} f && !/^    "/{f=0}' "$LOG" | sort -u)"
+  [ -n "$new" ] || { grep -E '^ERROR' "$LOG" | head -20; echo "symbol list update failed (see $LOG)"; exit 1; }
+  echo "adding modules:"; echo "$new" | sed 's/^/  /'
+  python3 -I - "$BUILD_FILE" $new <<'PY'
+import re, sys
+f, new = sys.argv[1], sys.argv[2:]
+s = open(f).read()
+m = re.search(r'(_SURFACEDROID_MODULES = \[\n    # keep sorted; filled from Kleaf.s module report\n)(.*?)(\])', s, re.S)
+mods = sorted(set(re.findall(r'"([^"]+)"', m.group(2)) + new))
+s = s[:m.start(2)] + "".join(f'    "{x}",\n' for x in mods) + s[m.end(2):]
+open(f, "w").write(s)
+print(f"  {len(mods)} vendor modules")
+PY
+  cp "$BUILD_FILE" "$KSRC/devices/surfacedroid/"
+done
+
+cd "$KSRC/common"
+if git diff --quiet -- gki/x86_64/symbols/surfacedroid; then
+  echo "symbol list unchanged"
+else
+  git diff --stat -- gki/x86_64/symbols/surfacedroid
+  target="$(git log --format='%H %s' | awk '$3=="0101-surfacedroid-kmi-symbol-list.patch"{print $1; exit}')"
+  [ -n "$target" ] || { echo "0101 commit not found on $(git rev-parse --abbrev-ref HEAD)"; exit 1; }
+  git_c commit -q --fixup="$target" -- gki/x86_64/symbols/surfacedroid
+  GIT_SEQUENCE_EDITOR=true git_c rebase -q -i --autosquash "$target~1"
+fi
+# Regenerate every SurfaceDroid patch from 0101 on from the branch
+for c in $(git log --reverse --format=%H "$(git log --format='%H %s' | awk '$3=="0101-surfacedroid-kmi-symbol-list.patch"{print $1; exit}')~1..HEAD"); do
+  name="$(git log -1 --format=%s "$c" | sed 's/^SurfaceDroid: //')"
+  git format-patch -1 --stdout "$c" > "$REPO_ROOT/kernel/patches/surfacedroid/$name"
+done
+echo "KMI updated; next: scripts/kernel-build.sh all && scripts/kernel-test-qemu.sh"
