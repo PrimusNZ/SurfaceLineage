@@ -1,8 +1,8 @@
 # SurfaceDroid vendor init
 
 on early-init
-    # vendor_dlkm modules (Surface drivers on top of the GKI): modules.load, deps from modules.dep
-    exec u:r:vendor_modprobe:s0 -- /vendor/bin/modprobe --all=/vendor_dlkm/lib/modules/modules.load --dirname=/vendor_dlkm/lib/modules --quiet
+    # vendor_dlkm modules (Surface drivers on top of the GKI), with their GKI deps from system_dlkm
+    start vendor.dlkm_loader
     # GKI module for zram
     exec u:r:modprobe:s0 -- /system/bin/modprobe -a -d /system/lib/modules zram.ko
 
@@ -41,7 +41,6 @@ on boot
     # Bluetooth: btusb exposes hci0; the AOSP HAL uses the HCI user channel
     chown bluetooth bluetooth /dev/rfkill
     chmod 0660 /dev/rfkill
-    setprop sys.surfacedroid.boot 1
 
 on property:sys.boot_completed=1
     # Allow the CPU to boost after boot

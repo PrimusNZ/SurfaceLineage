@@ -1,7 +1,10 @@
 # SurfaceDroid for the Microsoft Surface Pro 3 (Haswell i3/i5/i7, 2160x1440 12" panel).
-#   lunch surfacedroid_sp3-trunk_staging-userdebug
+#   lunch surfacedroid_sp3-cp4a-userdebug
 SURFACEDROID_KERNEL_DIR := vendor/surfacedroid/kernel
 $(call inherit-product, device/surfacedroid/common/surfacedroid_common.mk)
+
+# GKI kernel (bzImage) from the staged Kleaf dist
+PRODUCT_COPY_FILES += $(SURFACEDROID_KERNEL_DIR)/kernel:kernel
 
 # Marvell 88W8897: PCIe Wi-Fi + USB Bluetooth (firmware staged with the kernel)
 PRODUCT_COPY_FILES += \

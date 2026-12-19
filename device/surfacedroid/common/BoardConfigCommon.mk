@@ -73,6 +73,12 @@ BOARD_SURFACEDROID_DYNAMIC_PARTITIONS_PARTITION_LIST := system system_ext produc
 BOARD_SURFACEDROID_DYNAMIC_PARTITIONS_SIZE := 8585740288
 BOARD_BUILD_SUPER_IMAGE_BY_DEFAULT := true
 
+# A/B with Virtual A/B compression (Android's default): super holds slot A only; the other slot's
+# data lives as copy-on-write snapshots in /data during an update. systemd-boot boots slot _a
+# (androidboot.slot_suffix) until a boot-control-aware loader is added.
+AB_OTA_UPDATER := true
+AB_OTA_PARTITIONS += boot init_boot vendor_boot system system_ext product vendor vendor_dlkm system_dlkm
+
 # Bring-up: no AVB (systemd-boot cannot verify it); added with signed images later.
 BOARD_AVB_ENABLE := false
 

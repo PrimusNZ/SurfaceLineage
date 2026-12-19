@@ -1,0 +1,17 @@
+# surfacedroid_dlkm_loader: insmod of vendor_dlkm modules and their system_dlkm (GKI) dependencies
+type dlkm_loader, domain;
+type dlkm_loader_exec, exec_type, vendor_file_type, file_type;
+init_daemon_domain(dlkm_loader)
+
+allow dlkm_loader self:capability sys_module;
+allow dlkm_loader system_dlkm_file:dir r_dir_perms;
+allow dlkm_loader system_dlkm_file:file r_file_perms;
+allow dlkm_loader system_dlkm_file:system module_load;
+allow dlkm_loader system_file:system module_load;
+allow dlkm_loader vendor_file:system module_load;
+allow dlkm_loader proc_cmdline:file r_file_perms;
+allow dlkm_loader self:key write;
+allow dlkm_loader kernel:process setsched;
+allow dlkm_loader self:capability sys_nice;
+allow dlkm_loader kmsg_device:chr_file rw_file_perms;
+set_prop(dlkm_loader, vendor_dlkm_prop)

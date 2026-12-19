@@ -11,6 +11,8 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/aosp_product.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/handheld_vendor.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/generic_ramdisk.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/emulated_storage.mk)
+$(call inherit-product, $(SRC_TARGET_DIR)/product/virtual_ab_ota/vabc_features.mk)
+PRODUCT_VIRTUAL_AB_COMPRESSION_METHOD := lz4
 $(call inherit-product, frameworks/native/build/tablet-10in-xhdpi-2048-dalvik-heap.mk)
 
 PRODUCT_SHIPPING_API_LEVEL := 37
@@ -37,6 +39,7 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.software.verified_boot.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.software.verified_boot.xml
 
 # ------------------------------------------------------------------ boot, init, storage
+PRODUCT_PACKAGES += surfacedroid_dlkm_loader
 PRODUCT_COPY_FILES += \
     device/surfacedroid/common/fstab.surfacedroid:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/first_stage_ramdisk/fstab.surfacedroid \
     device/surfacedroid/common/fstab.surfacedroid:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.surfacedroid \
@@ -71,6 +74,7 @@ PRODUCT_COPY_FILES += \
 
 # ------------------------------------------------------------------ base HALs
 PRODUCT_PACKAGES += \
+    com.android.hardware.boot \
     com.android.hardware.keymint.rust_nonsecure \
     com.android.hardware.gatekeeper.nonsecure \
     com.android.hardware.authsecret \
@@ -87,11 +91,10 @@ PRODUCT_VENDOR_PROPERTIES += ro.hardware.keystore_desede=true
 PRODUCT_PACKAGES += com.android.hardware.audio
 PRODUCT_COPY_FILES += \
     device/surfacedroid/common/audio/audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_policy_configuration.xml \
-    frameworks/av/services/audiopolicy/config/bluetooth_with_le_audio_policy_configuration_7_0.xml:$(TARGET_COPY_OUT_VENDOR)/etc/bluetooth_with_le_audio_policy_configuration_7_0.xml \
-    frameworks/av/services/audiopolicy/config/r_submix_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/r_submix_audio_policy_configuration.xml \
-    frameworks/av/services/audiopolicy/config/usb_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/usb_audio_policy_configuration.xml \
-    frameworks/av/services/audiopolicy/config/audio_policy_volumes.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_policy_volumes.xml \
-    frameworks/av/services/audiopolicy/config/default_volume_tables.xml:$(TARGET_COPY_OUT_VENDOR)/etc/default_volume_tables.xml
+    device/surfacedroid/common/audio/primary_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/primary_audio_policy_configuration.xml \
+    frameworks/av/services/audiopolicy/config/bluetooth_with_le_audio_policy_configuration_7_0.xml:$(TARGET_COPY_OUT_VENDOR)/etc/bluetooth_with_le_audio_policy_configuration_7_0.xml
+# AOSP's r_submix, USB, volume tables and effects configs
+$(call inherit-product, frameworks/av/services/audiopolicy/audio_policy_config_vendor_1.mk)
 $(call inherit-product, hardware/interfaces/audio/aidl/default/audio_effects.mk)
 
 # ------------------------------------------------------------------ Wi-Fi (wpa_supplicant, nl80211)
@@ -111,6 +114,8 @@ PRODUCT_PACKAGES += android.hardware.camera.provider-V1-external-service
 # ------------------------------------------------------------------ debugging (userdebug)
 ifneq ($(TARGET_BUILD_VARIANT),user)
 PRODUCT_PRODUCT_PROPERTIES += persist.logd.logpersistd=logcatd persist.logd.logpersistd.size=16
+# "SurfaceDroid (debug)" boot entry: logs saved to /metadata/bootlog
+PRODUCT_COPY_FILES += device/surfacedroid/common/init/surfacedroid-bootlog.rc:$(TARGET_COPY_OUT_PRODUCT)/etc/init/surfacedroid-bootlog.rc
 endif
 PRODUCT_PRODUCT_PROPERTIES += ro.adb.secure=1
 PRODUCT_VENDOR_PROPERTIES += media.c2.hal.selection=aidl

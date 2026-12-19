@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Stage the SurfaceDroid kernel dist and firmware into the AOSP tree, and link the device tree.
+# Stage the SurfaceDroid kernel dist and firmware into the AOSP tree, and copy the device tree in.
 #   <aosp>/vendor/surfacedroid/kernel/{kernel,kernel_release,system_dlkm/*.ko,vendor_dlkm/*.ko,firmware/}
-#   <aosp>/device/surfacedroid -> <repo>/device/surfacedroid
+#   <aosp>/device/surfacedroid (copy of <repo>/device/surfacedroid, scripts/aosp-sync-device.sh)
 # Usage: scripts/aosp-stage-kernel.sh [dist-dir] [aosp-dir]
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -33,5 +33,6 @@ cat > "$K/Android.bp" <<'BP'
 // Staged by scripts/aosp-stage-kernel.sh
 soong_namespace {}
 BP
-ln -sfn "$REPO_ROOT/device/surfacedroid" "$AOSP/device/surfacedroid"
+# AOSP's product discovery does not follow symlinked directories: keep a real copy in the tree
+"$REPO_ROOT/scripts/aosp-sync-device.sh" "$AOSP"
 echo "staged $KREL: $(ls "$K/system_dlkm" | wc -l) GKI modules, $(ls "$K/vendor_dlkm" | wc -l) vendor modules"
