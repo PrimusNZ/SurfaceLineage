@@ -1,0 +1,50 @@
+From 4788a60173b4f52827bbc70d060ef345d7c3d014 Mon Sep 17 00:00:00 2001
+From: SurfaceDroid Build <build@surfacedroid.invalid>
+Date: Sat, 19 Dec 2026 14:33:54 +1300
+Subject: [PATCH] SurfaceDroid: 0103-gki-i915-core-deps.patch
+
+i915 selects RELAY and VMAP_PFN, which are core kernel code. As a vendor module on a GKI kernel those are missing (KMI strict mode: relay_*, vmap_pfn missing from ksymtab). Add DRM_I915_GKI_CORE_DEPS, which selects both, and enable it in the x86_64 gki_defconfig.
+
+Change-Id: Id6af3701ed8cde227ebdf9c99512f6eedd9a7753
+---
+ arch/x86/configs/gki_defconfig |  1 +
+ drivers/gpu/drm/i915/Kconfig   | 13 +++++++++++++
+ 2 files changed, 14 insertions(+)
+
+diff --git a/arch/x86/configs/gki_defconfig b/arch/x86/configs/gki_defconfig
+index ff2845ffb..2a4e3e306 100644
+--- a/arch/x86/configs/gki_defconfig
++++ b/arch/x86/configs/gki_defconfig
+@@ -486,6 +486,7 @@ CONFIG_USB_VIDEO_CLASS=y
+ CONFIG_V4L_PLATFORM_DRIVERS=y
+ CONFIG_V4L_MEM2MEM_DRIVERS=y
+ CONFIG_DRM=y
++CONFIG_DRM_I915_GKI_CORE_DEPS=y
+ CONFIG_BACKLIGHT_CLASS_DEVICE=y
+ CONFIG_DRM_ACCEL=y
+ CONFIG_SOUND=y
+diff --git a/drivers/gpu/drm/i915/Kconfig b/drivers/gpu/drm/i915/Kconfig
+index 5e939004b..1c222b78a 100644
+--- a/drivers/gpu/drm/i915/Kconfig
++++ b/drivers/gpu/drm/i915/Kconfig
+@@ -1,4 +1,17 @@
+ # SPDX-License-Identifier: GPL-2.0-only
++config DRM_I915_GKI_CORE_DEPS
++	bool "Core kernel support for i915 built as a GKI vendor module"
++	depends on DRM && X86
++	select RELAY
++	select VMAP_PFN
++	help
++	  When i915 is built as a vendor module against a GKI kernel, the
++	  core kernel options it selects (relay, vmap_pfn) are not enabled
++	  in the GKI itself, so i915 cannot load. Enable this in the GKI
++	  defconfig to build that core support in.
++
++	  If unsure, say N.
++
+ config DRM_I915
+ 	tristate "Intel 8xx/9xx/G3x/G4x/HD Graphics"
+ 	depends on DRM
+-- 
+2.47.3
+

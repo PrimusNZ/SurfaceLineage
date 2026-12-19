@@ -1,0 +1,92 @@
+From 68e9775b7047bc31570677fd142b4b26e42d3fd5 Mon Sep 17 00:00:00 2001
+From: SurfaceDroid Build <build@surfacedroid.invalid>
+Date: Sat, 19 Dec 2026 14:16:58 +1300
+Subject: [PATCH] SurfaceDroid: 0102-i915-gki-denied-symbols.patch
+
+i915 as a GKI vendor module may not import kernel_write, __symbol_get or __symbol_put (build/kernel/abi/symbols.deny). Fill shmem objects created from data through a CPU mapping, and only look up intel_ips when CONFIG_INTEL_IPS is enabled.
+
+Change-Id: I623a8b9d103b1d4356709e68684410446c1273b0
+---
+ drivers/gpu/drm/i915/gem/i915_gem_shmem.c | 29 +++++++++++------------
+ drivers/gpu/drm/i915/gt/intel_rps.c       |  7 ++++++
+ 2 files changed, 21 insertions(+), 15 deletions(-)
+
+diff --git a/drivers/gpu/drm/i915/gem/i915_gem_shmem.c b/drivers/gpu/drm/i915/gem/i915_gem_shmem.c
+index 1944db508..b429eb968 100644
+--- a/drivers/gpu/drm/i915/gem/i915_gem_shmem.c
++++ b/drivers/gpu/drm/i915/gem/i915_gem_shmem.c
+@@ -610,9 +610,7 @@ i915_gem_object_create_shmem_from_data(struct drm_i915_private *i915,
+ 				       const void *data, resource_size_t size)
+ {
+ 	struct drm_i915_gem_object *obj;
+-	struct file *file;
+-	loff_t pos = 0;
+-	ssize_t err;
++	void *map;
+ 
+ 	GEM_WARN_ON(IS_DGFX(i915));
+ 	obj = i915_gem_object_create_shmem(i915, round_up(size, PAGE_SIZE));
+@@ -621,22 +619,23 @@ i915_gem_object_create_shmem_from_data(struct drm_i915_private *i915,
+ 
+ 	GEM_BUG_ON(obj->write_domain != I915_GEM_DOMAIN_CPU);
+ 
+-	file = obj->base.filp;
+-	err = kernel_write(file, data, size, &pos);
++	/*
++	 * SurfaceDroid: fill the object through a CPU mapping instead of
++	 * kernel_write(), which GKI vendor modules may not use. flush_map
++	 * marks the pages dirty so shmem keeps the contents.
++	 */
++	map = i915_gem_object_pin_map_unlocked(obj, I915_MAP_WB);
++	if (IS_ERR(map)) {
++		i915_gem_object_put(obj);
++		return map;
++	}
+ 
+-	if (err < 0)
+-		goto fail;
++	memcpy(map, data, size);
+ 
+-	if (err != size) {
+-		err = -EIO;
+-		goto fail;
+-	}
++	i915_gem_object_flush_map(obj);
++	i915_gem_object_unpin_map(obj);
+ 
+ 	return obj;
+-
+-fail:
+-	i915_gem_object_put(obj);
+-	return ERR_PTR(err);
+ }
+ 
+ static int init_shmem(struct intel_memory_region *mem)
+diff --git a/drivers/gpu/drm/i915/gt/intel_rps.c b/drivers/gpu/drm/i915/gt/intel_rps.c
+index 4da94098b..cf5f0a5f8 100644
+--- a/drivers/gpu/drm/i915/gt/intel_rps.c
++++ b/drivers/gpu/drm/i915/gt/intel_rps.c
+@@ -2740,6 +2740,12 @@ static struct drm_i915_private __rcu *ips_mchdev;
+ static void
+ ips_ping_for_i915_load(void)
+ {
++	/*
++	 * SurfaceDroid: symbol_get()/symbol_put() are not allowed for GKI
++	 * vendor modules; only look up intel_ips when it can exist at all
++	 * (Ironlake only).
++	 */
++#if IS_ENABLED(CONFIG_INTEL_IPS)
+ 	void (*link)(void);
+ 
+ 	link = symbol_get(ips_link_to_i915_driver);
+@@ -2747,6 +2753,7 @@ ips_ping_for_i915_load(void)
+ 		link();
+ 		symbol_put(ips_link_to_i915_driver);
+ 	}
++#endif
+ }
+ 
+ void intel_rps_driver_register(struct intel_rps *rps)
+-- 
+2.47.3
+

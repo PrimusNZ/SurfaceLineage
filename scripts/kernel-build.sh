@@ -21,6 +21,12 @@ abi_update() {
 collect() {
   mkdir -p "$OUT"
   cp -a out/surfacedroid/. "$OUT/"
+  # Vendor .config and module lists
+  local vcfg
+  vcfg="$(ls -t out/bazel/output_user_root/*/execroot/_main/bazel-out/k8-fastbuild/bin/devices/surfacedroid/surfacedroid_x86_64_config/out_dir/.config 2>/dev/null | head -1 || true)"
+  [ -n "$vcfg" ] && cp "$vcfg" "$OUT/surfacedroid_x86_64_dot_config"
+  grep -o '"[^"]*\.ko"' devices/surfacedroid/BUILD.bazel | tr -d '"' > "$OUT/vendor_modules.list"
+  sed 's|.*/||' "$OUT/vendor_modules.list" > "$OUT/vendor_modules.load"
   echo "dist copied to $OUT"
 }
 

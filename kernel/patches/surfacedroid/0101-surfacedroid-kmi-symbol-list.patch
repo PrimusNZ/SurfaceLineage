@@ -1,4 +1,4 @@
-From 8856cd90811b8fe2d143834ebe48b186b5d8764b Mon Sep 17 00:00:00 2001
+From b93f4612ffe6c23b878ae76f4db8c239b8cdff31 Mon Sep 17 00:00:00 2001
 From: SurfaceDroid Build <build@surfacedroid.invalid>
 Date: Sat, 19 Dec 2026 14:15:21 +1300
 Subject: [PATCH] SurfaceDroid: 0101-surfacedroid-kmi-symbol-list.patch
@@ -6,8 +6,8 @@ Subject: [PATCH] SurfaceDroid: 0101-surfacedroid-kmi-symbol-list.patch
 Change-Id: I0d122663cf90a80f8502f9c0666ce506a7dbc005
 ---
  BUILD.bazel                     |    1 +
- gki/x86_64/symbols/surfacedroid | 1898 +++++++++++++++++++++++++++++++
- 2 files changed, 1899 insertions(+)
+ gki/x86_64/symbols/surfacedroid | 1895 +++++++++++++++++++++++++++++++
+ 2 files changed, 1896 insertions(+)
  create mode 100644 gki/x86_64/symbols/surfacedroid
 
 diff --git a/BUILD.bazel b/BUILD.bazel
@@ -24,10 +24,10 @@ index a22354023..36290b513 100644
      visibility = ["//visibility:public"],
 diff --git a/gki/x86_64/symbols/surfacedroid b/gki/x86_64/symbols/surfacedroid
 new file mode 100644
-index 000000000..ad7289929
+index 000000000..1b62a16f0
 --- /dev/null
 +++ b/gki/x86_64/symbols/surfacedroid
-@@ -0,0 +1,1898 @@
+@@ -0,0 +1,1895 @@
 +[abi_symbol_list]
 +# commonly used symbols
 +  acpi_bus_generate_netlink_event
@@ -1252,7 +1252,6 @@ index 000000000..ad7289929
 +  jiffies_to_usecs
 +  kernel_fpu_begin_mask
 +  kernel_fpu_end
-+  kernel_write
 +  kern_unmount
 +  kobject_init_and_add
 +  kobj_sysfs_ops
@@ -1394,8 +1393,6 @@ index 000000000..ad7289929
 +  strrchr
 +  strreplace
 +  __supported_pte_mask
-+  __symbol_get
-+  __symbol_put
 +  sync_file_create
 +  sync_file_get_fence
 +  synchronize_hardirq

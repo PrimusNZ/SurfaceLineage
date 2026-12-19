@@ -42,9 +42,35 @@ Each script can be run again safely. `kernel-build.sh gki`, `kernel-build.sh sur
 for the vendor modules.
 
 Four linux-surface patch sets (0005, 0010, 0013, 0016) have rejected hunks on the AOSP 6.18 base,
-because AOSP lacks some later stable context. `0100-surfacedroid-fixups.patch` adds the
-missing hunks and fixes an uninitialised variable in the int3472 driver, which AOSP's `-Werror`
-rejects. `kernel-apply.sh` stops if any other hunk is rejected.
+because AOSP lacks some later stable context. `kernel-apply.sh` stops if any other hunk is rejected.
+
+SurfaceDroid's own kernel patches (`kernel/patches/surfacedroid/`), applied in order, one commit each:
+
+| Patch | Why |
+|---|---|
+| `0100-surfacedroid-fixups.patch` | Adds the hunks missing after the known linux-surface rejects, fixes an uninitialised `ret` in int3472 (rejected by `-Werror`), and keeps the linux-surface IOMMU switches out of AOSP's pKVM hypervisor build of `intel/iommu.c` |
+| `0101-surfacedroid-kmi-symbol-list.patch` | KMI symbol list `gki/x86_64/symbols/surfacedroid` (symbols the vendor modules import), so the trimmed GKI keeps exporting them |
+| `0102-i915-gki-denied-symbols.patch` | i915 may not import `kernel_write`, `__symbol_get` or `__symbol_put` as a GKI vendor module (`build/kernel/abi/symbols.deny`): fill shmem objects through a CPU mapping, and only look up `intel_ips` (Ironlake only) when it is enabled |
+| `0103-gki-i915-core-deps.patch` | i915 selects `RELAY` and `VMAP_PFN`, which are core kernel code. `DRM_I915_GKI_CORE_DEPS` builds them into the GKI |
+
+### Updating the KMI symbol list
+
+After you add or change vendor modules:
+
+```sh
+cd ../kernel-src
+tools/bazel run --notrim //devices/surfacedroid:surfacedroid_x86_64_abi_update_symbol_list
+```
+
+Then commit the change to `common/gki/x86_64/symbols/surfacedroid` and regenerate `0101` with
+`git format-patch`. The update needs `--notrim`, because the trimmed GKI does not export the new
+symbols yet.
+
+### Output
+
+`scripts/kernel-build.sh` copies the dist to `../out/kernel-<date>/`: `bzImage`, `boot.img`, `System.map`,
+`vmlinux`, the GKI `.config` (`kernel_x86_64_dot_config`), the vendor `.config` (`surfacedroid_x86_64_dot_config`),
+the vendor modules (`*.ko`, listed in `vendor_modules.list`/`.load`), and `system_dlkm` images holding the GKI modules.
 
 ## Credits and licences
 
