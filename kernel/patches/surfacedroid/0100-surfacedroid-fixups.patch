@@ -1,6 +1,8 @@
+diff --git a/drivers/hid/hid-multitouch.c b/drivers/hid/hid-multitouch.c
+index 1efa44768..0590b0cb8 100644
 --- a/drivers/hid/hid-multitouch.c
 +++ b/drivers/hid/hid-multitouch.c
-@@ -83,12 +83,19 @@
+@@ -83,12 +83,19 @@ MODULE_LICENSE("GPL");
  #define MT_QUIRK_APPLE_TOUCHBAR		BIT(23)
  #define MT_QUIRK_YOGABOOK9I		BIT(24)
  #define MT_QUIRK_KEEP_LATENCY_ON_CLOSE	BIT(25)
@@ -20,7 +22,7 @@
  enum latency_mode {
  	HID_LATENCY_NORMAL = 0,
  	HID_LATENCY_HIGH = 1,
-@@ -239,6 +246,8 @@
+@@ -239,6 +246,8 @@ static void mt_post_parse(struct mt_device *td, struct mt_application *app);
  #define MT_CLS_APPLE_TOUCHBAR			0x0114
  #define MT_CLS_YOGABOOK9I			0x0115
  #define MT_CLS_EGALAX_P80H84			0x0116
@@ -29,7 +31,7 @@
  #define MT_CLS_SIS				0x0457
  
  #define MT_DEFAULT_MAXCONTACT	10
-@@ -2256,6 +2265,8 @@
+@@ -2256,6 +2265,8 @@ static void mt_remove(struct hid_device *hdev)
  	struct hid_field *field;
  	struct input_dev *input;
  
@@ -38,19 +40,16 @@
  	/* Reset tablet mode switch on disconnect. */
  	if (td->mtclass.quirks & MT_QUIRK_HAS_TYPE_COVER_TABLET_MODE_SWITCH) {
  		if (get_type_cover_field(&hdev->report_enum[HID_INPUT_REPORT],
+diff --git a/drivers/iommu/intel/iommu.c b/drivers/iommu/intel/iommu.c
+index f8e18c97d..ad81d6a48 100644
 --- a/drivers/iommu/intel/iommu.c
 +++ b/drivers/iommu/intel/iommu.c
-@@ -224,6 +224,8 @@
- int dmar_disabled = !IS_ENABLED(CONFIG_INTEL_IOMMU_DEFAULT_ON);
- #endif /* !__PKVM_HYP__ */
- int intel_iommu_sm = IS_ENABLED(CONFIG_INTEL_IOMMU_SCALABLE_MODE_DEFAULT_ON);
+@@ -243,8 +243,12 @@ EXPORT_SYMBOL_GPL(intel_iommu_enabled);
+ static int iommu_identity_mapping;
+ static int iommu_skip_te_disable;
+ static int disable_igfx_iommu;
 +static int dmar_map_ipts = 1;
 +static int dmar_map_ipu = 1;
- int intel_iommu_superpage = 1;
- 
- #ifdef CONFIG_PKVM_INTEL
-@@ -245,6 +247,8 @@
- static int disable_igfx_iommu;
  
  #define IDENTMAP_AZALIA		4
 +#define IDENTMAP_IPU		8
@@ -58,9 +57,11 @@
  
  const struct iommu_ops intel_iommu_ops;
  static const struct iommu_dirty_ops intel_dirty_ops;
+diff --git a/drivers/platform/x86/intel/int3472/discrete.c b/drivers/platform/x86/intel/int3472/discrete.c
+index 3ceee3d04..9695bb6d7 100644
 --- a/drivers/platform/x86/intel/int3472/discrete.c
 +++ b/drivers/platform/x86/intel/int3472/discrete.c
-@@ -385,6 +385,7 @@
+@@ -385,6 +385,7 @@ static int skl_int3472_handle_gpio_resources(struct acpi_resource *ares,
  		    }
  		    break;
  		case 0x10:
