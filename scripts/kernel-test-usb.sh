@@ -117,7 +117,11 @@ done
 mkdir -p "$ROOT/lib/firmware/mrvl"
 for fwdir in "$WORK/sysroot/lib/firmware" "$WORK/sysroot/usr/lib/firmware" /lib/firmware /usr/lib/firmware; do
   cp -nL "$fwdir"/mrvl/*8897* "$ROOT/lib/firmware/mrvl/" 2>/dev/null || true
-  cp -nL "$fwdir"/regulatory.db* "$ROOT/lib/firmware/" 2>/dev/null || true
+  # Debian's default regulatory.db is signed with Debian's key; the kernel trusts the upstream one
+  [ -e "$fwdir/regulatory.db-upstream" ] && [ ! -e "$ROOT/lib/firmware/regulatory.db" ] && {
+    cp -L "$fwdir/regulatory.db-upstream" "$ROOT/lib/firmware/regulatory.db"
+    cp -L "$fwdir/regulatory.db.p7s-upstream" "$ROOT/lib/firmware/regulatory.db.p7s"
+  }
 done
 ls "$ROOT"/lib/firmware/mrvl/pcie8897_uapsta.bin >/dev/null || { echo "missing mrvl/pcie8897_uapsta.bin"; exit 1; }
 ls "$ROOT"/lib/firmware/regulatory.db >/dev/null || { echo "missing regulatory.db"; exit 1; }
@@ -154,7 +158,7 @@ Kernel: $KREL
 
 Boot the Surface Pro 3 from this stick (Secure Boot off; hold Volume Down while pressing Power).
 The test runs by itself, takes about 3 minutes, and powers the tablet off when done.
-When a colour test pattern appears, touch and draw on the screen with a finger and the pen
+When a colour test pattern appears, touch and drag on the screen with your finger(s) (and the pen if you have one)
 for about 20 seconds; you will also hear a short test tone.
 
 Reports are written to reports/<n>/ on this stick. It never writes to the internal SSD.

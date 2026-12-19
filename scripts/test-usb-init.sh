@@ -90,12 +90,20 @@ else
 fi
 sec "bluetooth"
 run btmgmt info
+run btmgmt le on
 run btmgmt power on
+run btmgmt info
 run timeout 15 btmgmt find
 sec "audio"
 run cat /proc/asound/cards
 run aplay -l
-run amixer -c 0 scontents
+# Internal speakers/headphones: the PCH card (the other HDA card is HDMI/DP)
+PCH="$(sed -n 's/^ *\([0-9]*\) \[PCH *\].*/\1/p' /proc/asound/cards | head -1)"
+echo "PCH card: ${PCH:-none}"
+if [ -n "$PCH" ]; then
+  for c in Master Speaker Headphone PCM; do amixer -c "$PCH" -q sset "$c" 80% unmute 2>/dev/null; done
+  run amixer -c "$PCH" scontents
+fi
 } > $R/report.txt 2>&1
 
 # 4. Interactive part: test pattern on the internal panel + touch/pen capture + test tone
@@ -109,6 +117,27 @@ if [ -n "$EDP" ] && [ -n "$MODE" ]; then
   MT=$!
 fi
 sleep 2
+sec "i2c / hid devices"
+run ls /sys/bus/i2c/devices
+for d in /sys/bus/i2c/devices/*; do [ -e "$d/name" ] && echo "$(basename $d): $(cat $d/name) driver=$(basename "$(readlink $d/driver)" 2>/dev/null)"; done
+run ls /sys/bus/hid/devices
+sec "input device properties (for Android touchscreen classification)"
+# Android treats a device as a touchscreen when it reports INPUT_PROP_DIRECT (properties bit 1)
+# plus ABS_MT_POSITION_X/Y; without DIRECT it becomes a pointer/touchpad unless an .idc overrides it.
+for i in /sys/class/input/input*; do
+  [ -e "$i/name" ] || continue
+  echo "--- $(basename $i): $(cat $i/name)"
+  echo "    id: bus=$(cat $i/id/bustype) vendor=$(cat $i/id/vendor) product=$(cat $i/id/product) version=$(cat $i/id/version)"
+  echo "    driver: $(basename "$(readlink -f $i/device/driver)" 2>/dev/null)  phys: $(cat $i/phys 2>/dev/null)"
+  echo "    properties=$(cat $i/properties) ev=$(cat $i/capabilities/ev) abs=$(cat $i/capabilities/abs) key=$(cat $i/capabilities/key | cut -c1-60)"
+  ls -d $i/event* 2>/dev/null | sed 's/^/    /'
+done
+for e in /dev/input/event*; do
+  n="$(cat /sys/class/input/$(basename $e)/device/name 2>/dev/null)"
+  case "$n" in *[Nn][Tt][Rr][Gg]*|*[Nn]-[Tt]rig*|*1B96*|*Touch*|*Pen*)
+    echo "--- evtest capabilities: $e ($n)"; timeout 2 evtest $e < /dev/null 2>&1 | sed -n '1,80p' | grep -v '^Testing';;
+  esac
+done
 sec "touch / pen events (20 s)"
 for ev in /sys/class/input/event*; do
   n="$(cat $ev/device/name 2>/dev/null)"
@@ -120,7 +149,7 @@ for ev in /sys/class/input/event*; do
 done
 sleep 4
 sec "test tone"
-run timeout 8 speaker-test -D plughw:0,0 -c 2 -t sine -f 440 -l 1
+[ -n "$PCH" ] && run timeout 8 speaker-test -D plughw:$PCH,0 -c 2 -t sine -f 440 -l 1
 sleep 18
 for f in $R/evtest-*.txt; do [ -e "$f" ] && echo "$(basename $f): $(grep -c '^Event:' $f) events"; done
 [ -n "$MT" ] && wait $MT

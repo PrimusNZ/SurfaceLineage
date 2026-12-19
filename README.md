@@ -86,7 +86,7 @@ The USB image is a raw GPT disk image. Write it to a stick with `dd`, Rufus or b
 (Secure Boot off; hold Volume Down while pressing Power). systemd-boot starts the kernel with a busybox
 initramfs, which loads all vendor modules and then tests the hardware:
 
-- a colour test pattern on the panel (touch and draw on it with a finger and the pen while it shows)
+- a colour test pattern on the panel (touch and drag on it with your fingers, and the pen if you have one, while it shows)
 - a test tone
 - Wi-Fi scan and Bluetooth discovery
 - sensors, battery and AC, input devices, and the dock (USB Ethernet, DisplayPort)

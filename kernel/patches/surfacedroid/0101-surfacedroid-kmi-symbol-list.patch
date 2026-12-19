@@ -1,4 +1,4 @@
-From b93f4612ffe6c23b878ae76f4db8c239b8cdff31 Mon Sep 17 00:00:00 2001
+From c2ad48647b4e53a1326fc52c027f01d68f1e1042 Mon Sep 17 00:00:00 2001
 From: SurfaceDroid Build <build@surfacedroid.invalid>
 Date: Sat, 19 Dec 2026 14:15:21 +1300
 Subject: [PATCH] SurfaceDroid: 0101-surfacedroid-kmi-symbol-list.patch
@@ -6,8 +6,8 @@ Subject: [PATCH] SurfaceDroid: 0101-surfacedroid-kmi-symbol-list.patch
 Change-Id: I0d122663cf90a80f8502f9c0666ce506a7dbc005
 ---
  BUILD.bazel                     |    1 +
- gki/x86_64/symbols/surfacedroid | 1895 +++++++++++++++++++++++++++++++
- 2 files changed, 1896 insertions(+)
+ gki/x86_64/symbols/surfacedroid | 1980 +++++++++++++++++++++++++++++++
+ 2 files changed, 1981 insertions(+)
  create mode 100644 gki/x86_64/symbols/surfacedroid
 
 diff --git a/BUILD.bazel b/BUILD.bazel
@@ -24,10 +24,10 @@ index a22354023..36290b513 100644
      visibility = ["//visibility:public"],
 diff --git a/gki/x86_64/symbols/surfacedroid b/gki/x86_64/symbols/surfacedroid
 new file mode 100644
-index 000000000..1b62a16f0
+index 000000000..9047d7814
 --- /dev/null
 +++ b/gki/x86_64/symbols/surfacedroid
-@@ -0,0 +1,1895 @@
+@@ -0,0 +1,1980 @@
 +[abi_symbol_list]
 +# commonly used symbols
 +  acpi_bus_generate_netlink_event
@@ -101,11 +101,14 @@ index 000000000..1b62a16f0
 +  clear_page_erms
 +  clear_page_orig
 +  clear_page_rep
++  clkdev_create
++  clkdev_drop
 +  clk_disable
 +  clk_enable
 +  clk_get_rate
 +  clk_prepare
 +  clk_unprepare
++  clk_unregister
 +  complete
 +  complete_all
 +  component_bind_all
@@ -138,9 +141,12 @@ index 000000000..1b62a16f0
 +  device_del
 +  device_for_each_child
 +  device_for_each_child_reverse
++  device_get_match_data
 +  device_initialize
 +  device_link_add
++  device_property_read_bool
 +  device_property_read_u32_array
++  device_set_node
 +  device_set_wakeup_capable
 +  device_unregister
 +  device_wakeup_disable
@@ -149,6 +155,8 @@ index 000000000..1b62a16f0
 +  dev_kfree_skb_any_reason
 +  devm_acpi_dev_add_driver_gpios
 +  __devm_add_action
++  devm_clk_get_optional
++  devm_gpiochip_add_data_with_key
 +  devm_gpiod_get
 +  devm_gpiod_get_optional
 +  devm_hwmon_device_register_with_info
@@ -157,7 +165,11 @@ index 000000000..1b62a16f0
 +  devm_kfree
 +  devm_kmalloc
 +  devm_kmemdup
++  devm_pinctrl_get
++  devm_pinctrl_register
++  devm_platform_ioremap_resource
 +  devm_power_supply_register
++  __devm_regmap_init
 +  __devm_regmap_init_i2c
 +  devm_regulator_get
 +  devm_request_threaded_irq
@@ -211,6 +223,7 @@ index 000000000..1b62a16f0
 +  eth_type_trans
 +  fasync_helper
 +  _find_first_bit
++  _find_next_bit
 +  finish_wait
 +  firmware_request_nowarn
 +  flush_delayed_work
@@ -222,10 +235,21 @@ index 000000000..1b62a16f0
 +  free_pages
 +  fwnode_graph_get_next_endpoint
 +  fwnode_handle_get
++  generic_handle_domain_irq
 +  get_device
 +  get_free_pages_noprof
 +  get_random_bytes
 +  get_random_u32
++  gpiochip_add_pin_range_with_pins
++  gpiochip_disable_irq
++  gpiochip_dup_line_label
++  gpiochip_enable_irq
++  gpiochip_generic_config
++  gpiochip_generic_free
++  gpiochip_generic_request
++  gpiochip_get_data
++  gpiochip_irq_relres
++  gpiochip_irq_reqres
 +  gpiod_add_lookup_table
 +  gpiod_count
 +  gpiod_get
@@ -233,6 +257,9 @@ index 000000000..1b62a16f0
 +  gpiod_remove_lookup_table
 +  gpiod_set_value_cansleep
 +  gpiod_to_irq
++  handle_bad_irq
++  handle_edge_irq
++  handle_level_irq
 +  hci_alloc_dev_priv
 +  __hci_cmd_send
 +  __hci_cmd_sync
@@ -249,6 +276,8 @@ index 000000000..1b62a16f0
 +  hid_add_device
 +  hid_allocate_device
 +  hid_destroy_device
++  hid_driver_reset_resume
++  hid_driver_suspend
 +  hid_hw_request
 +  hid_hw_start
 +  hid_hw_stop
@@ -262,6 +291,7 @@ index 000000000..1b62a16f0
 +  i2c_acpi_get_i2c_resource
 +  i2c_acpi_new_device_by_fwnode
 +  i2c_add_adapter
++  i2c_add_numbered_adapter
 +  i2c_del_adapter
 +  i2c_del_driver
 +  i2c_register_driver
@@ -380,8 +410,10 @@ index 000000000..1b62a16f0
 +  __netdev_alloc_skb
 +  netif_rx
 +  ns_to_timespec64
++  of_fwnode_ops
 +  of_match_node
 +  of_property_read_variable_u16_array
++  of_property_read_variable_u32_array
 +  of_property_read_variable_u8_array
 +  page_offset_base
 +  param_ops_bool
@@ -419,6 +451,9 @@ index 000000000..1b62a16f0
 +  perf_trace_buf_alloc
 +  perf_trace_run_bpf_submit
 +  phys_base
++  pinctrl_dev_get_drvdata
++  pinctrl_gpio_direction_input
++  pinctrl_gpio_direction_output
 +  platform_device_add
 +  platform_device_alloc
 +  platform_device_put
@@ -426,6 +461,9 @@ index 000000000..1b62a16f0
 +  platform_device_unregister
 +  __platform_driver_register
 +  platform_driver_unregister
++  platform_get_irq
++  platform_get_irq_optional
++  platform_get_resource
 +  pm_runtime_allow
 +  __pm_runtime_disable
 +  pm_runtime_enable
@@ -461,6 +499,7 @@ index 000000000..1b62a16f0
 +  pv_ops
 +  queue_delayed_work_on
 +  queue_work_on
++  radix_tree_lookup
 +  ___ratelimit
 +  _raw_spin_lock
 +  _raw_spin_lock_bh
@@ -585,6 +624,7 @@ index 000000000..1b62a16f0
 +  __trace_set_current_state
 +  __trace_trigger_soft_disabled
 +  try_module_get
++  try_wait_for_completion
 +  __udelay
 +  unregister_acpi_notifier
 +  unregister_pm_notifier
@@ -800,6 +840,20 @@ index 000000000..1b62a16f0
 +  hdmi_drm_infoframe_init
 +  wait_woken
 +
++# required by dw_dmac.ko
++  __dma_request_channel
++  do_dw_dma_disable
++  do_dw_dma_enable
++  dw_dma_acpi_controller_free
++  dw_dma_acpi_controller_register
++  dw_dma_filter
++  dw_dma_probe
++  dw_dma_remove
++  idma32_dma_probe
++  idma32_dma_remove
++  of_dma_controller_free
++  of_dma_controller_register
++
 +# required by hid-ntrig.ko
 +  hid_is_usb
 +  input_set_abs_params
@@ -819,8 +873,33 @@ index 000000000..1b62a16f0
 +  __module_get
 +
 +# required by i2c-algo-bit.ko
-+  i2c_add_numbered_adapter
 +  yield
++
++# required by i2c-designware-core.ko
++  i2c_acpi_find_bus_speed
++  i2c_generic_scl_recovery
++  i2c_parse_fw_timings
++  i2c_recover_bus
++  is_acpi_data_node
++
++# required by i2c-designware-platform.ko
++  __dev_fwnode_const
++  dev_get_regmap
++  device_property_present
++  fwnode_property_match_string
++  syscon_node_to_regmap
++
++# required by i2c-hid-acpi.ko
++  acpi_device_fix_up_power
++  acpi_device_set_power
++
++# required by i2c-hid.ko
++  drm_is_panel_follower
++  drm_panel_add_follower
++  drm_panel_remove_follower
++  hid_safe_input_report
++  i2c_smbus_read_byte
++  irq_get_irq_data
 +
 +# required by i915.ko
 +  acpi_target_system_state
@@ -880,7 +959,6 @@ index 000000000..1b62a16f0
 +  __devm_drm_dev_alloc
 +  __devm_drm_panel_alloc
 +  devm_gpiod_get_index
-+  devm_pinctrl_get
 +  devm_pinctrl_put
 +  __devm_request_region
 +  _dev_notice
@@ -1179,7 +1257,6 @@ index 000000000..1b62a16f0
 +  drm_vma_offset_remove
 +  fc_mount_longterm
 +  fd_install
-+  _find_next_bit
 +  find_vma
 +  __folio_alloc_noprof
 +  __folio_batch_release
@@ -1339,7 +1416,6 @@ index 000000000..1b62a16f0
 +  radix_tree_delete
 +  radix_tree_insert
 +  radix_tree_iter_delete
-+  radix_tree_lookup
 +  radix_tree_next_chunk
 +  _raw_read_lock
 +  _raw_read_unlock
@@ -1422,7 +1498,6 @@ index 000000000..1b62a16f0
 +  __tracepoint_mmap_lock_acquire_returned
 +  __tracepoint_mmap_lock_released
 +  __tracepoint_mmap_lock_start_locking
-+  try_wait_for_completion
 +  tsc_khz
 +  ttm_bo_eviction_valuable
 +  ttm_bo_init_reserved
@@ -1508,11 +1583,26 @@ index 000000000..1b62a16f0
 +  set_pages_uc
 +  set_pages_wb
 +
++# required by intel-lpss-pci.ko
++  pci_try_set_mwi
++
++# required by intel-lpss.ko
++  __clk_get_name
++  clk_get_parent
++  clk_register_fixed_rate
++  clk_register_fractional_divider
++  clk_register_gate
++  clk_set_rate
++  debugfs_create_x32
++  devm_ioremap_uc
++  dev_pm_qos_expose_latency_tolerance
++  dev_pm_qos_hide_latency_tolerance
++  ida_destroy
++
 +# required by intel-thc.ko
 +  acpi_dev_add_driver_gpios
 +  acpi_dev_gpio_irq_wake_get_by
 +  acpi_dev_remove_driver_gpios
-+  __devm_regmap_init
 +  dev_pm_clear_wake_irq
 +  dev_pm_set_dedicated_wake_irq
 +  sg_copy_from_buffer
@@ -1522,10 +1612,7 @@ index 000000000..1b62a16f0
 +
 +# required by intel_skl_int3472_discrete.ko
 +  acpi_gpio_get_io_resource
-+  clkdev_create
-+  clkdev_drop
 +  clk_register
-+  clk_unregister
 +  led_add_lookup
 +  led_remove_lookup
 +  regulator_register
@@ -1638,7 +1725,6 @@ index 000000000..1b62a16f0
 +  acpi_check_resource_conflict
 +  device_add_software_node
 +  device_remove_software_node
-+  device_set_node
 +  irq_create_mapping_affinity
 +  of_device_is_available
 +  of_device_is_compatible
@@ -1667,7 +1753,6 @@ index 000000000..1b62a16f0
 +  netif_device_detach
 +  netif_tx_stop_all_queues
 +  netif_tx_wake_queue
-+  of_property_read_variable_u32_array
 +  param_ops_ushort
 +  simple_strtol
 +  skb_complete_wifi_ack
@@ -1695,6 +1780,12 @@ index 000000000..1b62a16f0
 +
 +# required by ov8865.ko
 +  __v4l2_ctrl_s_ctrl_int64
++
++# required by pinctrl-intel.ko
++  gpiochip_line_is_irq
++
++# required by pinctrl-lynxpoint.ko
++  devm_ioport_map
 +
 +# required by platform_profile.ko
 +  acpi_kobj
@@ -1841,7 +1932,6 @@ index 000000000..1b62a16f0
 +  fwnode_get_name
 +  fwnode_get_next_child_node
 +  fwnode_irq_get
-+  of_fwnode_ops
 +  serdev_acpi_get_uart_resource
 +  serdev_device_close
 +  __serdev_device_driver_register
@@ -1874,9 +1964,7 @@ index 000000000..1b62a16f0
 +  fwnode_remove_software_node
 +
 +# required by surface_hid_core.ko
-+  hid_driver_reset_resume
 +  hid_driver_resume
-+  hid_driver_suspend
 +
 +# required by surface_hotplug.ko
 +  gpiod_get_value_cansleep
@@ -1884,9 +1972,6 @@ index 000000000..1b62a16f0
 +# required by surface_kbd.ko
 +  hid_field_extract
 +  hidinput_get_led_field
-+
-+# required by surface_platform_profile.ko
-+  device_property_read_bool
 +
 +# required by tps68470-regulator.ko
 +  devm_clk_get

@@ -1,4 +1,4 @@
-From 68e9775b7047bc31570677fd142b4b26e42d3fd5 Mon Sep 17 00:00:00 2001
+From 5dca6848fc4cbaa320f051e68d0337b1cc781a6f Mon Sep 17 00:00:00 2001
 From: SurfaceDroid Build <build@surfacedroid.invalid>
 Date: Sat, 19 Dec 2026 14:16:58 +1300
 Subject: [PATCH] SurfaceDroid: 0102-i915-gki-denied-symbols.patch

@@ -18,6 +18,15 @@ CONFIG_BT_HCIBTUSB=m
 CONFIG_BT_MRVL=m
 # Touchscreen + pen: N-trig digitiser
 CONFIG_HID_NTRIG=m
+# I2C buses: the SP3 touchscreen/pen (NTRG0001) and sensor hub are HID-over-I2C on the
+# Lynxpoint LPSS I2C controllers (ACPI mode); later Surfaces use LPSS in PCI mode
+CONFIG_I2C_DESIGNWARE_CORE=m
+CONFIG_I2C_DESIGNWARE_PLATFORM=m
+CONFIG_I2C_HID_ACPI=m
+CONFIG_PINCTRL_LYNXPOINT=m
+CONFIG_MFD_INTEL_LPSS_ACPI=m
+CONFIG_MFD_INTEL_LPSS_PCI=m
+CONFIG_DW_DMAC=m
 # Sensors: HID sensor hub
 CONFIG_HID_SENSOR_HUB=m
 CONFIG_HID_SENSOR_ACCEL_3D=m
