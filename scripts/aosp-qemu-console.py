@@ -49,7 +49,7 @@ if alive:
     run("", 2)  # wake the console
     run("su 0 dmesg -n 1", 2)  # keep kernel messages off the console while we talk to the shell
     cmds = [
-        ("boot state", "getprop sys.boot_completed; getprop ro.boot.slot_suffix; getprop ro.hardware.egl; getenforce", 4),
+        ("boot state", "getprop sys.boot_completed; getprop ro.boot.selinux; getprop ro.hardware.egl; getenforce", 4),
         ("services", "getprop | grep -E 'init.svc\\.' | grep -v running", 4),
         ("running services", "getprop | grep -E 'init.svc\\.' | grep -c running", 3),
         ("vendor modules", "getprop vendor.dlkm.modules.ready; cat /proc/modules | wc -l", 3),

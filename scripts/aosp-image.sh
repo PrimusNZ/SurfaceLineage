@@ -3,12 +3,13 @@
 #   1 EFI      FAT32: systemd-boot, kernel, vendor ramdisk + generic ramdisk, bootconfig per entry
 #   2 misc     boot control / bootloader messages
 #   3 metadata ext4 (metadata encryption, Virtual A/B state)
-#   4 super    dynamic partitions (system, system_ext, product, vendor, vendor_dlkm, system_dlkm; slot a)
+#   4 super    dynamic partitions (system, system_ext, product, vendor, vendor_dlkm, system_dlkm; single slot)
 #   5 userdata formatted by Android on first boot
 # systemd-boot entries:
 #   SurfaceDroid                  Intel graphics (Mesa)
 #   SurfaceDroid (safe graphics)  SwiftShader, serial console on ttyS0 (VMs, unsupported GPUs)
-#   SurfaceDroid (debug)          Intel graphics, SELinux permissive, logs saved to /metadata/bootlog
+#   SurfaceDroid (debug)          Intel graphics, logs saved to /metadata/bootlog
+# SELinux is permissive on every entry; single slot, no A/B.
 # Usage: scripts/aosp-image.sh [out-image] [userdata-GiB]
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -36,7 +37,7 @@ CMDLINE="firmware_class.path=/vendor/firmware log_buf_len=1M"
 rm -rf "$WORK"; mkdir -p "$WORK" "$(dirname "$IMG")"
 
 # Android bootconfig appended to the initrd (scripts/mkbootconfig.py)
-BOOTCONFIG_COMMON=(androidboot.hardware=surfacedroid androidboot.slot_suffix=_a
+BOOTCONFIG_COMMON=(androidboot.hardware=surfacedroid androidboot.selinux=permissive
   "androidboot.boot_part_uuid=$ESP_UUID" androidboot.force_normal_boot=1
   androidboot.verifiedbootstate=orange androidboot.veritymode=enforcing androidboot.serialno=SURFACEDROID)
 bootconfig() { # <out> <gpu> [extra params...]
@@ -47,7 +48,7 @@ bootconfig() { # <out> <gpu> [extra params...]
 }
 bootconfig "$WORK/bootconfig-intel.img" intel
 bootconfig "$WORK/bootconfig-safe.img" swiftshader
-bootconfig "$WORK/bootconfig-debug.img" intel androidboot.selinux=permissive androidboot.surfacedroid.bootlog=1
+bootconfig "$WORK/bootconfig-debug.img" intel androidboot.surfacedroid.bootlog=1
 
 # ESP
 E="$WORK/esp.img"
@@ -81,7 +82,7 @@ initrd  /surfacedroid/bootconfig-safe.img
 options $CMDLINE 8250.nr_uarts=4 console=ttyS0,115200 earlycon
 EOF
 cat > "$WORK/surfacedroid-debug.conf" <<EOF
-title   SurfaceDroid (debug: permissive, logs to metadata)
+title   SurfaceDroid (debug: logs saved to metadata)
 version $KREL
 linux   /surfacedroid/kernel
 initrd  /surfacedroid/vendor_ramdisk.img

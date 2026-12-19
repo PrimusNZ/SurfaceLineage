@@ -1,15 +1,14 @@
 # SurfaceDroid fstab: one GPT disk (USB stick or the internal SATA/NVMe drive) holding
 #   EFI (systemd-boot, kernel, ramdisks), misc, metadata, super (dynamic partitions), userdata.
 # The loader passes androidboot.boot_part_uuid, so first-stage init picks partitions from our disk only.
-# A/B (Virtual A/B): logical partitions are slot-selected (system_a ...); the loader passes
-# androidboot.slot_suffix. Bring-up: no AVB/dm-verity yet (systemd-boot cannot verify AVB).
+# Single slot (no A/B, no OTA updater). No AVB/dm-verity (systemd-boot cannot verify AVB).
 #<src>                      <mnt_point>   <type> <mnt_flags>                       <fs_mgr_flags>
-system                      /system       erofs  ro                                wait,slotselect,logical,first_stage_mount
-system_ext                  /system_ext   erofs  ro                                wait,slotselect,logical,first_stage_mount
-product                     /product      erofs  ro                                wait,slotselect,logical,first_stage_mount
-vendor                      /vendor       erofs  ro                                wait,slotselect,logical,first_stage_mount
-vendor_dlkm                 /vendor_dlkm  erofs  ro                                wait,slotselect,logical,first_stage_mount
-system_dlkm                 /system_dlkm  erofs  ro                                wait,slotselect,logical,first_stage_mount
+system                      /system       erofs  ro                                wait,logical,first_stage_mount
+system_ext                  /system_ext   erofs  ro                                wait,logical,first_stage_mount
+product                     /product      erofs  ro                                wait,logical,first_stage_mount
+vendor                      /vendor       erofs  ro                                wait,logical,first_stage_mount
+vendor_dlkm                 /vendor_dlkm  erofs  ro                                wait,logical,first_stage_mount
+system_dlkm                 /system_dlkm  erofs  ro                                wait,logical,first_stage_mount
 /dev/block/by-name/metadata /metadata     ext4   noatime,nosuid,nodev,discard      wait,check,formattable,first_stage_mount
 /dev/block/by-name/userdata /data         f2fs   noatime,nosuid,nodev,discard,reserve_root=32768,resgid=1065,inlinecrypt latemount,wait,check,quota,formattable,fileencryption=aes-256-xts:aes-256-cts:inlinecrypt_optimized,keydirectory=/metadata/vold/metadata_encryption,checkpoint=fs
 /dev/block/by-name/misc     /misc         emmc   defaults                          defaults

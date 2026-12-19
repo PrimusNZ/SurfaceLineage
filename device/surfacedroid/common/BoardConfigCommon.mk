@@ -50,6 +50,8 @@ BOARD_VENDOR_BOOTIMAGE_PARTITION_SIZE := 67108864
 BOARD_FLASH_BLOCK_SIZE := 4096
 BOARD_KERNEL_CMDLINE += firmware_class.path=/vendor/firmware log_buf_len=1M
 BOARD_BOOTCONFIG += androidboot.hardware=surfacedroid
+# SELinux permissive by default (the policy files are kept). Honoured on userdebug/eng.
+BOARD_BOOTCONFIG += androidboot.selinux=permissive
 
 # ------------------------------------------------------------------ partitions
 BOARD_SYSTEMIMAGE_FILE_SYSTEM_TYPE := erofs
@@ -73,11 +75,9 @@ BOARD_SURFACEDROID_DYNAMIC_PARTITIONS_PARTITION_LIST := system system_ext produc
 BOARD_SURFACEDROID_DYNAMIC_PARTITIONS_SIZE := 8585740288
 BOARD_BUILD_SUPER_IMAGE_BY_DEFAULT := true
 
-# A/B with Virtual A/B compression (Android's default): super holds slot A only; the other slot's
-# data lives as copy-on-write snapshots in /data during an update. systemd-boot boots slot _a
-# (androidboot.slot_suffix) until a boot-control-aware loader is added.
-AB_OTA_UPDATER := true
-AB_OTA_PARTITIONS += boot init_boot vendor_boot system system_ext product vendor vendor_dlkm system_dlkm
+# Single slot, no OTA updater: no A/B, no Virtual A/B, no update_engine.
+AB_OTA_UPDATER := false
+TARGET_NO_RECOVERY := true
 
 # Bring-up: no AVB (systemd-boot cannot verify it); added with signed images later.
 BOARD_AVB_ENABLE := false

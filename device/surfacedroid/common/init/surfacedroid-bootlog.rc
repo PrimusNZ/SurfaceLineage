@@ -1,5 +1,5 @@
 # SurfaceDroid bring-up (userdebug only): with androidboot.surfacedroid.bootlog=1 (the "debug" boot
-# entry, SELinux permissive) save the kernel log and logcat to /metadata/bootlog every 30 s for the
+# entry) save the kernel log and logcat to /metadata/bootlog every 30 s for the
 # first 5 minutes. /metadata is ext4 and not encrypted, so the disk can be read on another computer.
 on property:ro.boot.surfacedroid.bootlog=1 && property:ro.debuggable=1
     mkdir /metadata/bootlog 0770 root system

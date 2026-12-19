@@ -16,11 +16,11 @@ TEST_IMG="$OUT/test.img"
 cp --sparse=always "$IMG" "$TEST_IMG"
 printf 'default surfacedroid-safe.conf\ntimeout 1\nconsole-mode keep\n' > "$OUT/loader.conf"
 "$MT/mcopy" -o -i "$TEST_IMG@@1M" "$OUT/loader.conf" ::/loader/loader.conf
-# Bring-up: SELinux permissive in the test copy (userdebug honours androidboot.selinux), so one run
+# SELinux: permissive like the image (QEMU_SELINUX=enforcing to test the policy), so one run
 # shows every denial without blocking boot. Same params as the image's safe entry otherwise.
 ESP_UUID="$(sfdisk --part-uuid "$TEST_IMG" 1)"
 python3 -I "$REPO_ROOT/scripts/mkbootconfig.py" "$OUT/bootconfig-safe.img" androidboot.hardware=surfacedroid \
-  androidboot.slot_suffix=_a "androidboot.boot_part_uuid=${ESP_UUID,,}" androidboot.force_normal_boot=1 \
+  "androidboot.boot_part_uuid=${ESP_UUID,,}" androidboot.force_normal_boot=1 \
   androidboot.verifiedbootstate=orange androidboot.veritymode=enforcing androidboot.serialno=SURFACEDROID \
   androidboot.hardware.gpu=swiftshader androidboot.console=ttyS0 \
   "androidboot.selinux=${QEMU_SELINUX:-permissive}"
