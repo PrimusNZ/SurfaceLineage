@@ -72,6 +72,29 @@ symbols yet.
 `vmlinux`, the GKI `.config` (`kernel_x86_64_dot_config`), the vendor `.config` (`surfacedroid_x86_64_dot_config`),
 the vendor modules (`*.ko`, listed in `vendor_modules.list`/`.load`), and `system_dlkm` images holding the GKI modules.
 
+## Testing the kernel
+
+Two test stages run before there is any Android userspace:
+
+```sh
+scripts/kernel-test-qemu.sh   # boots the kernel in QEMU (q35, KVM, OVMF) and loads every vendor module
+                              # against the GKI; fails on unknown symbols or version mismatches
+scripts/kernel-test-usb.sh    # builds ../out/test-usb/surfacedroid-kernel-test.img for the Surface Pro 3
+```
+
+The USB image is a raw GPT disk image. Write it to a stick with `dd`, Rufus or balenaEtcher. Boot the SP3 from it
+(Secure Boot off; hold Volume Down while pressing Power). systemd-boot starts the kernel with a busybox
+initramfs, which loads all vendor modules and then tests the hardware:
+
+- a colour test pattern on the panel (touch and draw on it with a finger and the pen while it shows)
+- a test tone
+- Wi-Fi scan and Bluetooth discovery
+- sensors, battery and AC, input devices, and the dock (USB Ethernet, DisplayPort)
+
+It writes `reports/<n>/` (`report.txt`, `dmesg.txt`, `modules.txt`, `init.log`, evtest captures) back to the stick,
+then powers off. It only mounts the stick's own partition and never writes to the internal SSD. The image
+downloads its userspace tools and the Marvell 88W8897 firmware from Debian (nothing is installed on the build host).
+
 ## Credits and licences
 
 - Kernel patches and `surface-6.18.config` are from the
