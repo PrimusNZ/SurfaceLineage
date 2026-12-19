@@ -1,4 +1,4 @@
-From c2ad48647b4e53a1326fc52c027f01d68f1e1042 Mon Sep 17 00:00:00 2001
+From 6e103b64ad3229de5b5784264ca209e5beb16ecf Mon Sep 17 00:00:00 2001
 From: SurfaceDroid Build <build@surfacedroid.invalid>
 Date: Sat, 19 Dec 2026 14:15:21 +1300
 Subject: [PATCH] SurfaceDroid: 0101-surfacedroid-kmi-symbol-list.patch
@@ -6,8 +6,8 @@ Subject: [PATCH] SurfaceDroid: 0101-surfacedroid-kmi-symbol-list.patch
 Change-Id: I0d122663cf90a80f8502f9c0666ce506a7dbc005
 ---
  BUILD.bazel                     |    1 +
- gki/x86_64/symbols/surfacedroid | 1980 +++++++++++++++++++++++++++++++
- 2 files changed, 1981 insertions(+)
+ gki/x86_64/symbols/surfacedroid | 2057 +++++++++++++++++++++++++++++++
+ 2 files changed, 2058 insertions(+)
  create mode 100644 gki/x86_64/symbols/surfacedroid
 
 diff --git a/BUILD.bazel b/BUILD.bazel
@@ -24,10 +24,10 @@ index a22354023..36290b513 100644
      visibility = ["//visibility:public"],
 diff --git a/gki/x86_64/symbols/surfacedroid b/gki/x86_64/symbols/surfacedroid
 new file mode 100644
-index 000000000..9047d7814
+index 000000000..b4c3a1ae7
 --- /dev/null
 +++ b/gki/x86_64/symbols/surfacedroid
-@@ -0,0 +1,1980 @@
+@@ -0,0 +1,2057 @@
 +[abi_symbol_list]
 +# commonly used symbols
 +  acpi_bus_generate_netlink_event
@@ -69,6 +69,7 @@ index 000000000..9047d7814
 +  __alloc_pages_noprof
 +  __alloc_skb
 +  alloc_workqueue_noprof
++  autoremove_wake_function
 +  backlight_device_register
 +  backlight_device_unregister
 +  bcmp
@@ -89,7 +90,9 @@ index 000000000..9047d7814
 +  bus_unregister
 +  cancel_delayed_work
 +  cancel_delayed_work_sync
++  cancel_work
 +  cancel_work_sync
++  capable
 +  cec_fill_conn_info_from_drm
 +  cec_notifier_conn_register
 +  cec_notifier_conn_unregister
@@ -144,6 +147,7 @@ index 000000000..9047d7814
 +  device_get_match_data
 +  device_initialize
 +  device_link_add
++  device_link_remove
 +  device_property_read_bool
 +  device_property_read_u32_array
 +  device_set_node
@@ -177,12 +181,15 @@ index 000000000..9047d7814
 +  devres_add
 +  __devres_alloc_node
 +  devres_free
++  devres_open_group
++  devres_release_group
 +  dev_set_name
 +  _dev_warn
 +  disable_irq
 +  disable_irq_nosync
 +  dma_alloc_attrs
 +  dma_free_attrs
++  dmam_alloc_attrs
 +  dma_map_page_attrs
 +  dma_map_sg_attrs
 +  dma_map_sgtable
@@ -323,6 +330,7 @@ index 000000000..9047d7814
 +  input_unregister_device
 +  int_pow
 +  iomem_resource
++  ioread16
 +  ioread32
 +  ioread8
 +  ioremap
@@ -364,6 +372,7 @@ index 000000000..9047d7814
 +  kstrtobool_from_user
 +  kstrtoint
 +  kstrtou8
++  kstrtouint
 +  kstrtouint_from_user
 +  kstrtoull
 +  kthread_create_on_node
@@ -430,6 +439,7 @@ index 000000000..9047d7814
 +  pci_disable_msi
 +  pci_enable_device
 +  pci_enable_msi
++  pci_free_irq_vectors
 +  pci_get_device
 +  pci_iounmap
 +  pci_irq_vector
@@ -437,10 +447,14 @@ index 000000000..9047d7814
 +  pci_mem_start
 +  pcim_enable_device
 +  pcim_iomap_region
++  pcim_iomap_regions
++  pcim_iomap_table
++  pcim_pin_device
 +  pci_read_config_byte
 +  pci_read_config_dword
 +  pci_read_config_word
 +  __pci_register_driver
++  pci_restore_state
 +  pci_save_state
 +  pci_set_master
 +  pci_set_power_state
@@ -487,14 +501,17 @@ index 000000000..9047d7814
 +  power_supply_unregister
 +  __preempt_count
 +  preempt_schedule_notrace_thunk
++  preempt_schedule_thunk
 +  prepare_to_wait
 +  prepare_to_wait_event
 +  print_hex_dump
 +  _printk
++  __printk_ratelimit
 +  put_device
 +  __put_task_struct
 +  __put_user_2
 +  __put_user_4
++  __put_user_8
 +  pv_mmio
 +  pv_ops
 +  queue_delayed_work_on
@@ -541,15 +558,20 @@ index 000000000..9047d7814
 +  rtnl_unlock
 +  schedule
 +  schedule_timeout
++  schedule_timeout_uninterruptible
 +  scnprintf
 +  seq_printf
 +  seq_putc
 +  seq_write
++  set_primary_fwnode
 +  set_secondary_fwnode
 +  sg_alloc_table
++  sg_copy_from_buffer
++  sg_copy_to_buffer
 +  sg_free_table
 +  simple_open
 +  simple_read_from_buffer
++  simple_strtoul
 +  sized_strscpy
 +  skb_clone
 +  skb_dequeue
@@ -589,6 +611,7 @@ index 000000000..9047d7814
 +  strchr
 +  strcmp
 +  stream_open
++  strim
 +  strlen
 +  strncasecmp
 +  strncmp
@@ -604,6 +627,7 @@ index 000000000..9047d7814
 +  sysfs_emit_at
 +  sysfs_remove_group
 +  sysfs_remove_link
++  system_highpri_wq
 +  system_long_wq
 +  system_percpu_wq
 +  system_unbound_wq
@@ -620,6 +644,7 @@ index 000000000..9047d7814
 +  trace_handle_return
 +  __traceiter_sched_set_state_tp
 +  __tracepoint_sched_set_state_tp
++  trace_print_symbols_seq
 +  trace_raw_output_prep
 +  __trace_set_current_state
 +  __trace_trigger_soft_disabled
@@ -658,6 +683,7 @@ index 000000000..9047d7814
 +  video_firmware_drivers_only
 +  vmap
 +  vmemmap_base
++  vscnprintf
 +  vunmap
 +  vzalloc_noprof
 +  wait_for_completion
@@ -672,6 +698,14 @@ index 000000000..9047d7814
 +  woken_wake_function
 +  __x86_indirect_thunk_r11
 +  __x86_return_thunk
++
++# required by ahci.ko
++  dmi_get_date
++  pcim_iomap
++  pcim_request_all_regions
++  pm_suspend_default_s2idle
++  sysfs_add_file_to_group
++  sysfs_remove_file_from_group
 +
 +# required by apds9960.ko
 +  devm_regmap_field_alloc
@@ -910,7 +944,6 @@ index 000000000..9047d7814
 +  arch_phys_wc_add
 +  arch_phys_wc_del
 +  _atomic_dec_and_lock_irqsave
-+  autoremove_wake_function
 +  __auxiliary_device_add
 +  auxiliary_device_init
 +  backlight_device_get_by_name
@@ -929,8 +962,6 @@ index 000000000..9047d7814
 +  bus_unregister_notifier
 +  cachemode2protval
 +  call_rcu
-+  cancel_work
-+  capable
 +  cc_mkdec
 +  check_move_unevictable_folios
 +  compat_vma_mmap_prepare
@@ -954,7 +985,6 @@ index 000000000..9047d7814
 +  device_create_bin_file
 +  device_get_next_child_node
 +  device_link_del
-+  device_link_remove
 +  device_remove_bin_file
 +  __devm_drm_dev_alloc
 +  __devm_drm_panel_alloc
@@ -1313,7 +1343,6 @@ index 000000000..9047d7814
 +  intel_graphics_stolen_res
 +  intlog10
 +  int_sqrt
-+  ioread16
 +  io_schedule_timeout
 +  iosf_mbi_assert_punit_acquired
 +  iosf_mbi_punit_acquire
@@ -1334,7 +1363,6 @@ index 000000000..9047d7814
 +  kobj_sysfs_ops
 +  kstrtoint_from_user
 +  kstrtou16
-+  kstrtouint
 +  ktime_get_raw
 +  ktime_get_raw_fast_ns
 +  list_sort
@@ -1405,12 +1433,10 @@ index 000000000..9047d7814
 +  pm_suspend_target_state
 +  pnp_range_reserved
 +  power_group_name
-+  preempt_schedule_thunk
 +  proc_dointvec_minmax
 +  put_fs_context
 +  put_pid
 +  put_unused_fd
-+  __put_user_8
 +  __put_user_nocheck_8
 +  queue_rcu_work
 +  radix_tree_delete
@@ -1438,7 +1464,6 @@ index 000000000..9047d7814
 +  reservation_ww_class
 +  round_jiffies_up
 +  round_jiffies_up_relative
-+  schedule_timeout_uninterruptible
 +  __SCK__tp_func_dma_fence_signaled
 +  __SCT__tp_func_dma_fence_signaled
 +  seq_buf_printf
@@ -1465,7 +1490,6 @@ index 000000000..9047d7814
 +  sort_r
 +  static_key_enable
 +  stop_machine
-+  strim
 +  strrchr
 +  strreplace
 +  __supported_pte_mask
@@ -1480,7 +1504,6 @@ index 000000000..9047d7814
 +  sysfs_create_files
 +  sysfs_merge_group
 +  sysfs_remove_bin_file
-+  system_highpri_wq
 +  __tasklet_hi_schedule
 +  tasklet_kill
 +  __tasklet_schedule
@@ -1546,7 +1569,6 @@ index 000000000..9047d7814
 +  __vma_start_write
 +  vm_get_page_prot
 +  vm_mmap
-+  vscnprintf
 +  vsnprintf
 +  wake_up_var
 +  writeback_iter
@@ -1605,8 +1627,6 @@ index 000000000..9047d7814
 +  acpi_dev_remove_driver_gpios
 +  dev_pm_clear_wake_irq
 +  dev_pm_set_dedicated_wake_irq
-+  sg_copy_from_buffer
-+  sg_copy_to_buffer
 +  sgl_alloc
 +  sgl_free
 +
@@ -1702,15 +1722,9 @@ index 000000000..9047d7814
 +  __video_register_device
 +
 +# required by ithc.ko
-+  devres_open_group
-+  devres_release_group
-+  dmam_alloc_attrs
 +  __dma_sync_sg_for_cpu
 +  __dma_sync_sg_for_device
 +  memcpy_and_pad
-+  pcim_iomap_regions
-+  pcim_iomap_table
-+  simple_strtoul
 +
 +# required by kfifo_buf.ko
 +  iio_buffer_init
@@ -1720,6 +1734,74 @@ index 000000000..9047d7814
 +# required by leds-tps68470.ko
 +  devm_led_classdev_register_ext
 +  devm_led_classdev_unregister
++
++# required by libahci.ko
++  acpi_storage_d3
++  pm_suspend_global_flags
++
++# required by libata.ko
++  acpi_bus_set_power
++  acpi_initialize_hp_context
++  acpi_pm_device_sleep_state
++  add_timer
++  async_schedule_node
++  async_synchronize_cookie
++  attribute_container_register
++  attribute_container_unregister
++  blk_abort_request
++  devm_free_irq
++  devres_remove_group
++  glob_match
++  ioread16_rep
++  ioread32_rep
++  iowrite16_rep
++  iowrite32_rep
++  iowrite8
++  of_get_next_available_child
++  param_ops_string
++  round_jiffies_relative
++  __scsi_add_device
++  scsi_add_host_with_dma
++  scsi_build_sense
++  scsi_build_sense_buffer
++  scsi_change_queue_depth
++  scsi_check_sense
++  scsi_command_size_tbl
++  scsi_device_get
++  scsi_device_put
++  scsi_device_set_state
++  scsi_done
++  scsi_eh_finish_cmd
++  scsi_eh_flush_done_q
++  scsi_execute_cmd
++  __scsi_format_command
++  scsi_host_alloc
++  scsi_host_put
++  scsi_remove_device
++  scsi_remove_host
++  scsi_rescan_device
++  scsi_resume_device
++  scsi_schedule_eh
++  scsi_sense_desc_find
++  scsi_set_sense_field_pointer
++  scsi_set_sense_information
++  sdev_evt_send_simple
++  sg_init_one
++  sg_miter_next
++  sg_miter_start
++  sg_miter_stop
++  stpcpy
++  system_entering_hibernation
++  system_state
++  trace_seq_printf
++  trace_seq_putc
++  transport_add_device
++  transport_class_register
++  transport_class_unregister
++  transport_configure_device
++  transport_destroy_device
++  transport_remove_device
++  transport_setup_device
 +
 +# required by mfd-core.ko
 +  acpi_check_resource_conflict
@@ -1734,7 +1816,6 @@ index 000000000..9047d7814
 +  platform_device_add_resources
 +  regulator_bulk_register_supply_alias
 +  regulator_bulk_unregister_supply_alias
-+  set_primary_fwnode
 +
 +# required by mwifiex.ko
 +  alloc_netdev_mqs
@@ -1769,7 +1850,6 @@ index 000000000..9047d7814
 +  pci_release_region
 +  pci_request_region
 +  pci_reset_function
-+  pci_restore_state
 +  pci_try_reset_function
 +  vmalloc_noprof
 +
@@ -1844,7 +1924,6 @@ index 000000000..9047d7814
 +  device_release_driver
 +  get_device_system_crosststamp
 +  kvasprintf
-+  __printk_ratelimit
 +  regcache_mark_dirty
 +  __request_module
 +  snd_card_rw_proc_new
@@ -1891,7 +1970,6 @@ index 000000000..9047d7814
 +  param_get_int
 +  param_ops_bint
 +  param_set_int
-+  pci_free_irq_vectors
 +  snd_card_disconnect
 +  snd_card_free
 +  snd_card_new
@@ -1944,7 +2022,6 @@ index 000000000..9047d7814
 +  synchronize_srcu
 +  system_wq
 +  trace_print_flags_seq
-+  trace_print_symbols_seq
 +
 +# required by surface_aggregator_cdev.ko
 +  platform_device_del

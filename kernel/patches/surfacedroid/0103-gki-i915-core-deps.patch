@@ -1,4 +1,4 @@
-From d757ef279196e31327abb40930aafe57e26e83f8 Mon Sep 17 00:00:00 2001
+From 53e37c800568168dbb9d8e844f4092952c3d85fb Mon Sep 17 00:00:00 2001
 From: SurfaceDroid Build <build@surfacedroid.invalid>
 Date: Sat, 19 Dec 2026 14:33:54 +1300
 Subject: [PATCH] SurfaceDroid: 0103-gki-i915-core-deps.patch

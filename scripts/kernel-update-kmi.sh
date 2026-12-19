@@ -14,10 +14,11 @@ git_c() { git -c user.name="SurfaceDroid Build" -c user.email="build@surfacedroi
 
 cp "$REPO_ROOT"/kernel/devices/surfacedroid/* "$KSRC/devices/surfacedroid/"
 cd "$KSRC"
-for attempt in 1 2 3; do
+ok=0
+for attempt in $(seq 1 12); do
   echo "== abi_update_symbol_list (attempt $attempt)"
   if ./tools/bazel run --notrim //devices/surfacedroid:surfacedroid_x86_64_abi_update_symbol_list > "$LOG" 2>&1; then
-    break
+    ok=1; break
   fi
   new="$(awk '/built but not copied/{f=1;next} f && /^    "[^"]+\.ko",$/{gsub(/[ ",]/,""); print} f && !/^    "/{f=0}' "$LOG" | sort -u)"
   [ -n "$new" ] || { grep -E '^ERROR' "$LOG" | head -20; echo "symbol list update failed (see $LOG)"; exit 1; }
@@ -34,6 +35,7 @@ print(f"  {len(mods)} vendor modules")
 PY
   cp "$BUILD_FILE" "$KSRC/devices/surfacedroid/"
 done
+[ "$ok" = 1 ] || { echo "symbol list update did not succeed (see $LOG)"; exit 1; }
 
 cd "$KSRC/common"
 if git diff --quiet -- gki/x86_64/symbols/surfacedroid; then
