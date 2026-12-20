@@ -1,0 +1,5 @@
+// SurfaceDroid defaults for SettingsProvider (applied on first boot / factory reset)
+runtime_resource_overlay {
+    name: "SurfaceDroidSettingsProviderOverlay",
+    product_specific: true,
+}

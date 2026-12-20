@@ -1,0 +1,4 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.surfacedroid.overlay.settingsprovider">
+    <overlay android:targetPackage="com.android.providers.settings" android:isStatic="true" />
+</manifest>

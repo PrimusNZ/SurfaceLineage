@@ -99,10 +99,14 @@ $(call inherit-product, hardware/interfaces/audio/aidl/default/audio_effects.mk)
 
 # ------------------------------------------------------------------ Wi-Fi (wpa_supplicant, nl80211)
 # AOSP's supplicant APEX: wpa_supplicant + hostapd, their init scripts and wpa_supplicant.conf
+# No vendor Wi-Fi HAL (mwifiex has no vendor library): the framework drives wpa_supplicant and
+# wificond directly over nl80211. The Marvell driver names its interfaces mlan0 and p2p0.
 PRODUCT_PACKAGES += \
     com.android.hardware.wpa_supplicant \
-    android.hardware.wifi-service
-PRODUCT_VENDOR_PROPERTIES += wifi.interface=wlan0
+    SurfaceDroidSettingsProviderOverlay
+PRODUCT_VENDOR_PROPERTIES += \
+    wifi.interface=mlan0 \
+    wifi.direct.interface=p2p0
 
 # ------------------------------------------------------------------ Bluetooth (HCI user channel)
 PRODUCT_PACKAGES += android.hardware.bluetooth-service.default

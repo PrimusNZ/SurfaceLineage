@@ -47,3 +47,18 @@ The kernel already reports the touchscreen as a direct-touch device (`properties
 classify it as a touchscreen. The `.idc` file stays in the plan as a safeguard.
 
 `surface_gpe` does not load on the SP3: it only supports the Pro 4 and later (the SP3 lid works via ACPI).
+
+## Open: Wi-Fi blocks suspend on the Surface Pro 3 (kernel task)
+
+On the SP3 the Marvell 88W8897 driver (`mwifiex_pcie`) fails every suspend attempt:
+`mwifiex_pcie: cmd: failed to suspend`, `hs_activate_wait_q terminated`,
+`pci_pm_suspend returns -14`, so s2idle is aborted (7 of 9 attempts in the first SP3 Android boot).
+linux-surface carries mwifiex suspend quirks (`QUIRK_FW_RST_D3COLD`, `QUIRK_DO_FLR_ON_BRIDGE`) for the
+Surface Pro 4 and later, but none for the Pro 3 ("no quirks enabled" in dmesg).
+
+Workaround (2026-12-20): `init.surfacedroid.rc`
+takes a kernel wake lock (`surfacedroid_no_suspend`) at boot, so the tablet never suspends; the display
+still turns off and on. Costs battery with the screen off.
+
+Proper fix, to do: make mwifiex suspend correctly on the SP3 (a driver quirk, or unloading/reloading the
+module around suspend), then drop the wake lock.

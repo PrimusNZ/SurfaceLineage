@@ -42,6 +42,12 @@ on boot
     chown bluetooth bluetooth /dev/rfkill
     chmod 0660 /dev/rfkill
 
+on boot
+    # SP3: the Marvell Wi-Fi driver (mwifiex) fails to suspend, which aborts every suspend attempt
+    # and makes the power button unreliable. Until that is fixed in the kernel, keep the system
+    # awake with a kernel wake lock; the display still turns off and on normally.
+    write /sys/power/wake_lock surfacedroid_no_suspend
+
 on property:sys.boot_completed=1
     # Allow the CPU to boost after boot
     write /sys/devices/system/cpu/intel_pstate/no_turbo 0
