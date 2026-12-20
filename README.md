@@ -1,15 +1,20 @@
-# SurfaceDroid
+# SurfaceLineage
 
-SurfaceDroid is Android built from the latest AOSP (Android 17 QPR2) for Microsoft
-Surface tablets, starting with the Surface Pro 3 and expanding to later models. It runs
+SurfaceLineage (formerly SurfaceDroid) is [LineageOS](https://lineageos.org) 24.0 (Android 17) for
+Microsoft Surface tablets, starting with the Surface Pro 3 and expanding to later models. It runs
 the AOSP `android17-6.18` common kernel (GKI) with the
 [linux-surface](https://github.com/linux-surface/linux-surface) patch set and a set of
 Surface vendor modules, with the goal of full hardware support: fully accelerated
 graphics, Wi-Fi, Bluetooth, touch screen and pen, sound, sensors and docks. It ships as a
 live USB `.img` that boots straight into Android and includes a graphical installer, which
-wipes the selected drive and installs SurfaceDroid using all of its space. Root is provided
-by KernelSU, with its manager app as the root UI. SurfaceDroid is built from AOSP directly
-and is not based on BlissOS or other x86 Android forks.
+wipes the selected drive and installs SurfaceLineage using all of its space. Root is provided
+by KernelSU, with its manager app as the root UI. It is built from the LineageOS sources with its
+own Surface device tree; it is not based on BlissOS or other x86 Android forks.
+
+Status (2026-12-20): the device tree was brought up on plain AOSP 17 QPR2 first (boots to the UI on
+the Surface Pro 3 with GPU acceleration, touch and Bluetooth); it is being ported to LineageOS 24.0.
+Some internal names (kernel device, scripts) still say "surfacedroid" and will be renamed as they are
+ported.
 
 ## Repository layout
 
