@@ -23,3 +23,11 @@
 
 # Firmware the kernel loads directly (firmware_class.path=/vendor/firmware): Wi-Fi, regulatory db
 /vendor/firmware(/.*)?                           u:object_r:vendor_firmware_file:s0
+
+# Graphics HALs: AOSP's minigbm and drm_hwcomposer ship no file labels; without them init cannot
+# start the services (no domain transition), even with SELinux permissive.
+/vendor/bin/hw/android\.hardware\.graphics\.allocator-service\.minigbm  u:object_r:hal_graphics_allocator_default_exec:s0
+/vendor/bin/hw/android\.hardware\.composer\.hwc3-service\.drm           u:object_r:hal_graphics_composer_default_exec:s0
+/vendor/lib64/hw/mapper\.minigbm\.so                                    u:object_r:same_process_hal_file:s0
+/vendor/lib64/libminigbm_gralloc\.so                                    u:object_r:same_process_hal_file:s0
+/vendor/lib64/libminigbm_gralloc4_utils\.so                             u:object_r:same_process_hal_file:s0

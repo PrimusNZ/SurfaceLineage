@@ -15,5 +15,6 @@ modalias_handling enabled
 /sys/bus/iio/devices/iio:device* *_sampling_frequency     0664 system system
 /sys/bus/iio/devices/iio:device* trigger/current_trigger  0664 system system
 
-# Backlight (intel_backlight) for the lights HAL
-/sys/class/backlight/* brightness 0664 system system
+# Backlight (intel_backlight): lights HAL and drm_hwcomposer (backlight on/off)
+/sys/class/backlight/* brightness 0664 system graphics
+/sys/class/backlight/* bl_power   0664 system graphics

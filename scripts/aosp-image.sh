@@ -8,7 +8,9 @@
 # systemd-boot entries:
 #   SurfaceDroid                  Intel graphics (Mesa)
 #   SurfaceDroid (safe graphics)  SwiftShader, serial console on ttyS0 (VMs, unsupported GPUs)
-#   SurfaceDroid (debug)          Intel graphics, logs saved to /metadata/bootlog
+#   SurfaceDroid (debug)          Intel graphics, verbose kernel log
+# Every entry saves boot logs to /metadata/bootlog (userdebug). The Intel entry falls back to safe
+# graphics after 3 boots that never complete (systemd-boot boot counting).
 # SELinux is permissive on every entry; single slot, no A/B.
 # Usage: scripts/aosp-image.sh [out-image] [userdata-GiB]
 set -euo pipefail
@@ -39,7 +41,8 @@ rm -rf "$WORK"; mkdir -p "$WORK" "$(dirname "$IMG")"
 # Android bootconfig appended to the initrd (scripts/mkbootconfig.py)
 BOOTCONFIG_COMMON=(androidboot.hardware=surfacedroid androidboot.selinux=permissive
   "androidboot.boot_part_uuid=$ESP_UUID" androidboot.force_normal_boot=1
-  androidboot.verifiedbootstate=orange androidboot.veritymode=enforcing androidboot.serialno=SURFACEDROID)
+  androidboot.verifiedbootstate=orange androidboot.veritymode=enforcing androidboot.serialno=SURFACEDROID
+  androidboot.surfacedroid.bootlog=1)
 bootconfig() { # <out> <gpu> [extra params...]
   local out="$1" gpu="$2"; shift 2
   local extra=(); [ "$gpu" = swiftshader ] && extra+=(androidboot.console=ttyS0)
@@ -48,7 +51,7 @@ bootconfig() { # <out> <gpu> [extra params...]
 }
 bootconfig "$WORK/bootconfig-intel.img" intel
 bootconfig "$WORK/bootconfig-safe.img" swiftshader
-bootconfig "$WORK/bootconfig-debug.img" intel androidboot.surfacedroid.bootlog=1
+bootconfig "$WORK/bootconfig-debug.img" intel
 
 # ESP
 E="$WORK/esp.img"
@@ -62,9 +65,14 @@ mkfs.fat -F 32 -n SDBOOT -C "$E" $((ESP_MB * 1024)) >/dev/null
 "$MT/mcopy" -i "$E" "$WORK/bootconfig-intel.img" ::/surfacedroid/bootconfig-intel.img
 "$MT/mcopy" -i "$E" "$WORK/bootconfig-safe.img" ::/surfacedroid/bootconfig-safe.img
 "$MT/mcopy" -i "$E" "$WORK/bootconfig-debug.img" ::/surfacedroid/bootconfig-debug.img
-printf 'default surfacedroid.conf\ntimeout 3\nconsole-mode keep\n' > "$WORK/loader.conf"
+# Entries sort by sort-key: Intel (10), safe graphics (20), debug (30). The Intel entry has a boot
+# counter (+3): after 3 boots that never reach sys.boot_completed it is marked bad, sorts last, and
+# "safe graphics" becomes the default without a keyboard. Android resets the counter after a
+# completed boot (product/etc/surfacedroid/bootbless.sh).
+printf 'default surfacedroid*\ntimeout 5\nconsole-mode keep\n' > "$WORK/loader.conf"
 cat > "$WORK/surfacedroid.conf" <<EOF
 title   SurfaceDroid
+sort-key 10
 version $KREL
 linux   /surfacedroid/kernel
 initrd  /surfacedroid/vendor_ramdisk.img
@@ -74,6 +82,7 @@ options $CMDLINE
 EOF
 cat > "$WORK/surfacedroid-safe.conf" <<EOF
 title   SurfaceDroid (safe graphics)
+sort-key 20
 version $KREL
 linux   /surfacedroid/kernel
 initrd  /surfacedroid/vendor_ramdisk.img
@@ -82,17 +91,18 @@ initrd  /surfacedroid/bootconfig-safe.img
 options $CMDLINE 8250.nr_uarts=4 console=ttyS0,115200 earlycon
 EOF
 cat > "$WORK/surfacedroid-debug.conf" <<EOF
-title   SurfaceDroid (debug: logs saved to metadata)
+title   SurfaceDroid (debug: verbose kernel log)
+sort-key 30
 version $KREL
 linux   /surfacedroid/kernel
 initrd  /surfacedroid/vendor_ramdisk.img
 initrd  /surfacedroid/ramdisk.img
 initrd  /surfacedroid/bootconfig-debug.img
-options $CMDLINE
+options $CMDLINE loglevel=7 ignore_loglevel
 EOF
 "$MT/mcopy" -i "$E" "$WORK/surfacedroid-debug.conf" ::/loader/entries/surfacedroid-debug.conf
 "$MT/mcopy" -i "$E" "$WORK/loader.conf" ::/loader/loader.conf
-"$MT/mcopy" -i "$E" "$WORK/surfacedroid.conf" ::/loader/entries/surfacedroid.conf
+"$MT/mcopy" -i "$E" "$WORK/surfacedroid.conf" "::/loader/entries/surfacedroid+3.conf"
 "$MT/mcopy" -i "$E" "$WORK/surfacedroid-safe.conf" ::/loader/entries/surfacedroid-safe.conf
 
 # metadata (ext4) and super (unsparsed)

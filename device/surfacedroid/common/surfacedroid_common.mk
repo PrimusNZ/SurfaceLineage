@@ -59,6 +59,9 @@ PRODUCT_PACKAGES += \
     libGLESv1_CM_angle \
     libGLESv2_angle
 PRODUCT_REQUIRES_INSECURE_EXECMEM_FOR_SWIFTSHADER := true
+# minigbm: build its gralloc library with the Intel (i915/xe) backend; the default "generic"
+# backend cannot allocate on i915 ("Failed to initialize driver").
+$(call soong_config_set,minigbm,platform,intel)
 PRODUCT_VENDOR_PROPERTIES += ro.vendor.hwc.use_overlay_planes=false
 PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.vulkan.level-0.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.vulkan.level.xml \
@@ -79,7 +82,7 @@ PRODUCT_PACKAGES += \
     com.android.hardware.memtrack \
     com.android.hardware.power \
     com.android.hardware.thermal \
-    com.android.hardware.health \
+    android.hardware.health-service.example \
     android.hardware.usb-service.example \
     android.hardware.lights-service.example
 PRODUCT_VENDOR_PROPERTIES += ro.hardware.keystore_desede=true
@@ -95,9 +98,9 @@ $(call inherit-product, frameworks/av/services/audiopolicy/audio_policy_config_v
 $(call inherit-product, hardware/interfaces/audio/aidl/default/audio_effects.mk)
 
 # ------------------------------------------------------------------ Wi-Fi (wpa_supplicant, nl80211)
+# AOSP's supplicant APEX: wpa_supplicant + hostapd, their init scripts and wpa_supplicant.conf
 PRODUCT_PACKAGES += \
-    wpa_supplicant \
-    wpa_supplicant.conf \
+    com.android.hardware.wpa_supplicant \
     android.hardware.wifi-service
 PRODUCT_VENDOR_PROPERTIES += wifi.interface=wlan0
 
@@ -111,8 +114,11 @@ PRODUCT_PACKAGES += android.hardware.camera.provider-V1-external-service
 # ------------------------------------------------------------------ debugging (userdebug)
 ifneq ($(TARGET_BUILD_VARIANT),user)
 PRODUCT_PRODUCT_PROPERTIES += persist.logd.logpersistd=logcatd persist.logd.logpersistd.size=16
-# "SurfaceDroid (debug)" boot entry: logs saved to /metadata/bootlog
-PRODUCT_COPY_FILES += device/surfacedroid/common/init/surfacedroid-bootlog.rc:$(TARGET_COPY_OUT_PRODUCT)/etc/init/surfacedroid-bootlog.rc
+# Bring-up: boot logs to /metadata/bootlog and systemd-boot boot assessment (scripts/aosp-image.sh)
+PRODUCT_COPY_FILES += \
+    device/surfacedroid/common/init/surfacedroid-bootlog.rc:$(TARGET_COPY_OUT_PRODUCT)/etc/init/surfacedroid-bootlog.rc \
+    device/surfacedroid/common/init/surfacedroid-bootlog.sh:$(TARGET_COPY_OUT_PRODUCT)/etc/surfacedroid/bootlog.sh \
+    device/surfacedroid/common/init/surfacedroid-bootbless.sh:$(TARGET_COPY_OUT_PRODUCT)/etc/surfacedroid/bootbless.sh
 endif
 PRODUCT_PRODUCT_PROPERTIES += ro.adb.secure=1
 PRODUCT_VENDOR_PROPERTIES += media.c2.hal.selection=aidl

@@ -12,6 +12,7 @@ shift $(( $# > 2 ? 2 : $# )); [ "${1:-}" = "--" ] && shift
 [ -e "$AOSP/vendor/surfacedroid/kernel/kernel" ] || { echo "kernel not staged: run scripts/aosp-stage-kernel.sh"; exit 1; }
 [ -e "$AOSP/vendor/surfacedroid/mesa/Android.bp" ] || { echo "Mesa not staged: run scripts/mesa-build.sh"; exit 1; }
 "$REPO_ROOT/scripts/aosp-sync-device.sh" "$AOSP"
+"$REPO_ROOT/scripts/aosp-apply-patches.sh" "$AOSP"
 cd "$AOSP"
 set +u
 source build/envsetup.sh >/dev/null
