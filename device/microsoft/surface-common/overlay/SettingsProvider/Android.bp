@@ -1,0 +1,5 @@
+// SurfaceLineage defaults for SettingsProvider (applied on first boot / factory reset)
+runtime_resource_overlay {
+    name: "SurfaceLineageSettingsProviderOverlay",
+    product_specific: true,
+}

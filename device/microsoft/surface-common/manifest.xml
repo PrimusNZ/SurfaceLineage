@@ -1,0 +1,3 @@
+<!-- SurfaceLineage vendor manifest. Most HALs install their own VINTF fragments. -->
+<manifest version="1.0" type="device" target-level="202604">
+</manifest>

@@ -1,25 +1,25 @@
 #!/usr/bin/env bash
-# Build Mesa for SurfaceDroid (Android x86_64, NDK cross build in a Docker container) and stage it
-# as AOSP prebuilts.
+# Build Mesa for SurfaceLineage (Android x86_64, NDK cross build in a Docker container) and stage it
+# as Android prebuilts.
 #   Surface Pro 3 (Haswell, Gen7.5): crocus (EGL/GLES) + hasvk (Vulkan).
 #   Later Surfaces (Gen9+): iris + anv, to be added to the driver lists.
 #   The Intel drivers precompile internal OpenCL C shaders, so a host mesa_clc/vtn_bindgen2 is built
 #   first (stage 1, with LLVM 19, cached in ../work/mesa/clc).
 #
-# Usage: scripts/mesa-build.sh [aosp-dir]
-#   Builds into ../work/mesa, stages into <aosp-dir>/vendor/surfacedroid/mesa (default ../aosp) if it exists.
+# Usage: scripts/mesa-build.sh [tree-dir]
+#   Builds into ../work/mesa, stages into <tree-dir>/vendor/surfacelineage/mesa (default ../lineage) if it exists.
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TOP="$(cd "$REPO_ROOT/.." && pwd)"
-AOSP="${1:-${AOSP_DIR:-$TOP/aosp}}"
+TREE="${1:-${LINEAGE_DIR:-$TOP/lineage}}"
 WORK="${MESA_WORK:-$TOP/work/mesa}"
 MESA_TAG="${MESA_TAG:-mesa-26.3.2}"
 NDK="${NDK_DIR:-$TOP/kernel-src/prebuilts/ndk-r27}"
 API=35
-IMAGE=surfacedroid-mesa-build:3
+IMAGE=surfacelineage-mesa-build:3
 
 stage() {
-  D="$AOSP/vendor/surfacedroid/mesa"
+  D="$TREE/vendor/surfacelineage/mesa"
   rm -rf "$D"; mkdir -p "$D/lib64"
   # Mesa's bundled libdrm* stay out: AOSP's vendor libdrm provides them
   for f in "$WORK"/staging/vendor/lib64/*.so; do case "$(basename "$f")" in libdrm*) ;; *) cp -L "$f" "$D/lib64/";; esac; done
@@ -29,7 +29,7 @@ stage() {
   echo "$MESA_TAG" > "$D/VERSION"
   echo "== staged into $D"; ls "$D/lib64"
 }
-# MESA_STAGE_ONLY=1: only (re)stage an earlier build into the AOSP tree
+# MESA_STAGE_ONLY=1: only (re)stage an earlier build into the LineageOS tree
 if [ "${MESA_STAGE_ONLY:-0}" = 1 ]; then stage; exit 0; fi
 
 [ -x "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/clang" ] || { echo "NDK not found at $NDK"; exit 1; }
@@ -81,4 +81,4 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp \
 echo "== built $MESA_TAG:"
 find "$WORK/staging" -name '*.so*' -printf '  %P\n' | sort
 
-[ -d "$AOSP/build/soong" ] && stage
+[ -d "$TREE/build/soong" ] && stage

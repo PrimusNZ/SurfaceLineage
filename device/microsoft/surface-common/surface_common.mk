@@ -1,0 +1,129 @@
+# SurfaceLineage: product configuration shared by all Surface devices.
+# A tablet with an optional keyboard/touchpad (Type Cover), booted by systemd-boot from a GPT disk.
+
+# System, system_ext and product: the generic AOSP (GSI-style) partitions.
+$(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit_only.mk)
+$(call inherit-product, device/microsoft/surface-common/surface_system.mk)
+$(call inherit-product, $(SRC_TARGET_DIR)/product/handheld_system_ext.mk)
+$(call inherit-product, $(SRC_TARGET_DIR)/product/aosp_product.mk)
+
+# Vendor base, GKI generic ramdisk (init_boot), emulated storage.
+$(call inherit-product, $(SRC_TARGET_DIR)/product/handheld_vendor.mk)
+$(call inherit-product, $(SRC_TARGET_DIR)/product/generic_ramdisk.mk)
+$(call inherit-product, $(SRC_TARGET_DIR)/product/emulated_storage.mk)
+$(call inherit-product, frameworks/native/build/tablet-10in-xhdpi-2048-dalvik-heap.mk)
+
+PRODUCT_SHIPPING_API_LEVEL := 37
+PRODUCT_USE_DYNAMIC_PARTITIONS := true
+PRODUCT_COMPRESSED_APEX := false
+PRODUCT_CHARACTERISTICS := tablet
+DEVICE_MANIFEST_FILE += device/microsoft/surface-common/manifest.xml
+PRODUCT_SOONG_NAMESPACES += vendor/surfacelineage/mesa
+
+# ------------------------------------------------------------------ hardware features
+PRODUCT_COPY_FILES += \
+    frameworks/native/data/etc/tablet_core_hardware.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/tablet_core_hardware.xml \
+    frameworks/native/data/etc/android.hardware.touchscreen.multitouch.jazzhand.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.touchscreen.multitouch.jazzhand.xml \
+    frameworks/native/data/etc/android.hardware.usb.host.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.usb.host.xml \
+    frameworks/native/data/etc/android.hardware.wifi.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.xml \
+    frameworks/native/data/etc/android.hardware.wifi.direct.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.direct.xml \
+    frameworks/native/data/etc/android.hardware.bluetooth.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.bluetooth.xml \
+    frameworks/native/data/etc/android.hardware.bluetooth_le.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.bluetooth_le.xml \
+    frameworks/native/data/etc/android.hardware.sensor.accelerometer.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.accelerometer.xml \
+    frameworks/native/data/etc/android.hardware.sensor.gyroscope.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.gyroscope.xml \
+    frameworks/native/data/etc/android.hardware.sensor.light.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.light.xml \
+    frameworks/native/data/etc/android.hardware.sensor.compass.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.compass.xml \
+    frameworks/native/data/etc/android.hardware.camera.external.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.camera.external.xml \
+    frameworks/native/data/etc/android.software.verified_boot.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.software.verified_boot.xml
+
+# ------------------------------------------------------------------ boot, init, storage
+PRODUCT_PACKAGES += surface_dlkm_loader
+PRODUCT_COPY_FILES += \
+    device/microsoft/surface-common/fstab.surface:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/first_stage_ramdisk/fstab.surface \
+    device/microsoft/surface-common/fstab.surface:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.surface \
+    device/microsoft/surface-common/init/init.surface.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.surface.rc \
+    device/microsoft/surface-common/ueventd.surface.rc:$(TARGET_COPY_OUT_VENDOR)/etc/ueventd.rc
+
+# ------------------------------------------------------------------ graphics
+# Mesa (vendor/surfacelineage/mesa, scripts/mesa-build.sh): crocus GLES + hasvk Vulkan on Haswell.
+# minigbm allocates (i915 backend), drm_hwcomposer composes on the KMS device. SwiftShader is the
+# fallback for VMs and unsupported GPUs (ro.hardware.egl/vulkan chosen in init.surface.rc).
+PRODUCT_PACKAGES += \
+    surfacelineage_mesa_intel \
+    libdrm \
+    android.hardware.graphics.allocator-service.minigbm \
+    mapper.minigbm \
+    android.hardware.composer.hwc3-service.drm \
+    vulkan.pastel \
+    libEGL_angle \
+    libGLESv1_CM_angle \
+    libGLESv2_angle
+PRODUCT_REQUIRES_INSECURE_EXECMEM_FOR_SWIFTSHADER := true
+# minigbm: build its gralloc library with the Intel (i915/xe) backend; the default "generic"
+# backend cannot allocate on i915 ("Failed to initialize driver").
+$(call soong_config_set,minigbm,platform,intel)
+PRODUCT_VENDOR_PROPERTIES += ro.vendor.hwc.use_overlay_planes=false
+PRODUCT_COPY_FILES += \
+    frameworks/native/data/etc/android.hardware.vulkan.level-0.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.vulkan.level.xml \
+    frameworks/native/data/etc/android.hardware.vulkan.version-1_1.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.vulkan.version.xml \
+    frameworks/native/data/etc/android.hardware.opengles.aep.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.opengles.aep.xml
+
+# ------------------------------------------------------------------ input
+PRODUCT_COPY_FILES += \
+    device/microsoft/surface-common/input/Vendor_1b96_Product_1b05.idc:$(TARGET_COPY_OUT_VENDOR)/usr/idc/Vendor_1b96_Product_1b05.idc \
+    device/microsoft/surface-common/input/Vendor_045e_Product_07e8.idc:$(TARGET_COPY_OUT_VENDOR)/usr/idc/Vendor_045e_Product_07e8.idc
+
+# ------------------------------------------------------------------ base HALs
+PRODUCT_PACKAGES += \
+    com.android.hardware.keymint.rust_nonsecure \
+    com.android.hardware.gatekeeper.nonsecure \
+    com.android.hardware.authsecret \
+    com.android.hardware.dumpstate \
+    com.android.hardware.memtrack \
+    com.android.hardware.power \
+    com.android.hardware.thermal \
+    android.hardware.health-service.example \
+    android.hardware.usb-service.example \
+    android.hardware.lights-service.example
+PRODUCT_VENDOR_PROPERTIES += ro.hardware.keystore_desede=true
+
+# ------------------------------------------------------------------ audio (AOSP AIDL HAL, ALSA)
+PRODUCT_PACKAGES += com.android.hardware.audio
+PRODUCT_COPY_FILES += \
+    device/microsoft/surface-common/audio/audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio_policy_configuration.xml \
+    device/microsoft/surface-common/audio/primary_audio_policy_configuration.xml:$(TARGET_COPY_OUT_VENDOR)/etc/primary_audio_policy_configuration.xml \
+    frameworks/av/services/audiopolicy/config/bluetooth_with_le_audio_policy_configuration_7_0.xml:$(TARGET_COPY_OUT_VENDOR)/etc/bluetooth_with_le_audio_policy_configuration_7_0.xml
+# AOSP's r_submix, USB, volume tables and effects configs
+$(call inherit-product, frameworks/av/services/audiopolicy/audio_policy_config_vendor_1.mk)
+$(call inherit-product, hardware/interfaces/audio/aidl/default/audio_effects.mk)
+
+# ------------------------------------------------------------------ Wi-Fi (wpa_supplicant, nl80211)
+# AOSP's supplicant APEX: wpa_supplicant + hostapd, their init scripts and wpa_supplicant.conf
+# No vendor Wi-Fi HAL (mwifiex has no vendor library): the framework drives wpa_supplicant and
+# wificond directly over nl80211. The Marvell driver names its interfaces mlan0 and p2p0.
+PRODUCT_PACKAGES += \
+    com.android.hardware.wpa_supplicant \
+    SurfaceLineageSettingsProviderOverlay \
+    SurfaceLineageFrameworkOverlay
+PRODUCT_VENDOR_PROPERTIES += \
+    wifi.interface=mlan0 \
+    wifi.direct.interface=p2p0
+
+# ------------------------------------------------------------------ Bluetooth (HCI user channel)
+PRODUCT_PACKAGES += android.hardware.bluetooth-service.default
+PRODUCT_PRODUCT_PROPERTIES += bluetooth.device.class_of_device=90,1,12
+
+# ------------------------------------------------------------------ cameras (UVC)
+PRODUCT_PACKAGES += android.hardware.camera.provider-V1-external-service
+
+# ------------------------------------------------------------------ debugging (userdebug)
+ifneq ($(TARGET_BUILD_VARIANT),user)
+PRODUCT_PRODUCT_PROPERTIES += persist.logd.logpersistd=logcatd persist.logd.logpersistd.size=16
+# Bring-up: boot logs to /metadata/bootlog and systemd-boot boot assessment (scripts/aosp-image.sh)
+PRODUCT_COPY_FILES += \
+    device/microsoft/surface-common/init/surface-bootlog.rc:$(TARGET_COPY_OUT_PRODUCT)/etc/init/surface-bootlog.rc \
+    device/microsoft/surface-common/init/surface-bootlog.sh:$(TARGET_COPY_OUT_PRODUCT)/etc/surfacelineage/bootlog.sh \
+    device/microsoft/surface-common/init/surface-bootbless.sh:$(TARGET_COPY_OUT_PRODUCT)/etc/surfacelineage/bootbless.sh
+endif
+PRODUCT_PRODUCT_PROPERTIES += ro.adb.secure=1
+PRODUCT_VENDOR_PROPERTIES += media.c2.hal.selection=aidl

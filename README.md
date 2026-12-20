@@ -13,8 +13,8 @@ own Surface device tree; it is not based on BlissOS or other x86 Android forks.
 
 Status (2026-12-20): the device tree was brought up on plain AOSP 17 QPR2 first (boots to the UI on
 the Surface Pro 3 with GPU acceleration, touch and Bluetooth); it is being ported to LineageOS 24.0.
-Some internal names (kernel device, scripts) still say "surfacedroid" and will be renamed as they are
-ported.
+The Android side lives in `device/microsoft/{surface-common,sp3}` (product `lineage_sp3`); kernel-side names
+(`kernel/devices/surfacedroid`, the KMI symbol list) still say "surfacedroid" and will be renamed later.
 
 ## Repository layout
 

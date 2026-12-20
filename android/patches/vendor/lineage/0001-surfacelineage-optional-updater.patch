@@ -1,0 +1,22 @@
+diff --git a/config/common.mk b/config/common.mk
+index c3a9eed..07db0ca 100644
+--- a/config/common.mk
++++ b/config/common.mk
+@@ -152,11 +152,16 @@ PRODUCT_PACKAGES += \
+ endif
+ 
+ PRODUCT_PACKAGES += \
+-    LineageSettingsProvider \
++    LineageSettingsProvider
++
++# SurfaceLineage: products without OTA updates set SURFACELINEAGE_NO_UPDATER := true
++ifneq ($(SURFACELINEAGE_NO_UPDATER),true)
++PRODUCT_PACKAGES += \
+     Updater
+ 
+ PRODUCT_COPY_FILES += \
+     vendor/lineage/prebuilt/common/etc/init/init.lineage-updater.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/init.lineage-updater.rc
++endif
+ 
+ # Config
+ PRODUCT_PACKAGES += \

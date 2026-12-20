@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copy SurfaceDroid's saved boot logs (/metadata/bootlog, plus logd's persisted logs if readable)
+# Copy SurfaceLineage's saved boot logs (/metadata/bootlog, plus logd's persisted logs if readable)
 # from the approved USB stick, mounted read-only. Usage: scripts/usb-read-bootlog.sh [out-dir]
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"

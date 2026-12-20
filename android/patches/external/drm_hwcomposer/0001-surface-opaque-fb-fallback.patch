@@ -1,0 +1,105 @@
+diff --git a/drm/DrmFbImporter.cpp b/drm/DrmFbImporter.cpp
+index d8f5e1b..1fd75ee 100644
+--- a/drm/DrmFbImporter.cpp
++++ b/drm/DrmFbImporter.cpp
+@@ -73,19 +73,45 @@ auto DrmFbIdHandle::CreateInstance(BufferInfo *bo, GemHandle first_gem_handle,
+   }
+ 
+   /* Create framebuffer object */
+-  if (!has_modifiers) {
+-    err = drmModeAddFB2(*drm.GetFd(), bo->width, bo->height, bo->format,
+-                        local->gem_handles_.data(), &bo->pitches[0],
+-                        &bo->offsets[0], &local->fb_id_, 0);
+-  } else {
+-    err = drmModeAddFB2WithModifiers(*drm.GetFd(), bo->width, bo->height,
+-                                     bo->format, local->gem_handles_.data(),
+-                                     &bo->pitches[0], &bo->offsets[0],
+-                                     &bo->modifiers[0], &local->fb_id_,
+-                                     DRM_MODE_FB_MODIFIERS);
++  auto add_fb = [&](uint32_t format) {
++    if (!has_modifiers) {
++      return drmModeAddFB2(*drm.GetFd(), bo->width, bo->height, format,
++                           local->gem_handles_.data(), &bo->pitches[0],
++                           &bo->offsets[0], &local->fb_id_, 0);
++    }
++    return drmModeAddFB2WithModifiers(*drm.GetFd(), bo->width, bo->height,
++                                      format, local->gem_handles_.data(),
++                                      &bo->pitches[0], &bo->offsets[0],
++                                      &bo->modifiers[0], &local->fb_id_,
++                                      DRM_MODE_FB_MODIFIERS);
++  };
++  err = add_fb(bo->format);
++  /* SurfaceLineage: older Intel display engines (Haswell and earlier, e.g. the
++   * Surface Pro 3) have no plane that scans out alpha formats, so the kernel
++   * rejects ARGB/ABGR framebuffers with EINVAL. Retry with the opaque
++   * equivalent: alpha is irrelevant for scanout on the bottom plane. GPUs that
++   * accept the alpha format never take this path. */
++  if (err != 0) {
++    uint32_t opaque = 0;
++    switch (bo->format) {
++      case DRM_FORMAT_ABGR8888: opaque = DRM_FORMAT_XBGR8888; break;
++      case DRM_FORMAT_ARGB8888: opaque = DRM_FORMAT_XRGB8888; break;
++      case DRM_FORMAT_RGBA8888: opaque = DRM_FORMAT_RGBX8888; break;
++      case DRM_FORMAT_BGRA8888: opaque = DRM_FORMAT_BGRX8888; break;
++      case DRM_FORMAT_ABGR2101010: opaque = DRM_FORMAT_XBGR2101010; break;
++      case DRM_FORMAT_ARGB2101010: opaque = DRM_FORMAT_XRGB2101010; break;
++      default: break;
++    }
++    if (opaque != 0) {
++      err = add_fb(opaque);
++    }
+   }
+   if (err != 0) {
+-    ALOGE("could not create drm fb %d", err);
++    ALOGE("could not create drm fb %d (%ux%u format %c%c%c%c modifier 0x%" PRIx64
++          " pitch %u)",
++          err, bo->width, bo->height, bo->format & 0xff,
++          (bo->format >> 8) & 0xff, (bo->format >> 16) & 0xff,
++          (bo->format >> 24) & 0xff, bo->modifiers[0], bo->pitches[0]);
+     local.reset();
+   }
+ 
+diff --git a/drm/DrmPlane.cpp b/drm/DrmPlane.cpp
+index dc8ec8d..87ea934 100644
+--- a/drm/DrmPlane.cpp
++++ b/drm/DrmPlane.cpp
+@@ -16,6 +16,8 @@
+ 
+ #include "DrmPlane.h"
+ 
++#include <drm/drm_fourcc.h>
++
+ #include <algorithm>
+ #include <cerrno>
+ #include <cinttypes>
+@@ -336,9 +338,27 @@ bool DrmPlane::IsValidForLayer(const LayerData *layer) {
+ 
+   auto format = layer->bi->format;
+   if (!IsFormatSupported(format)) {
+-    ALOGV("Plane %d does not supports %c%c%c%c format", GetId(), format,
+-          format >> 8, format >> 16, format >> 24);
+-    return false;
++    /* SurfaceLineage: older Intel primary planes (Haswell and earlier) list only
++     * the opaque XRGB/XBGR formats. DrmFbImporter then creates the framebuffer
++     * in the opaque equivalent; alpha is meaningless on the bottom (primary)
++     * plane, so accept the layer there. Other planes keep the strict check so
++     * blending stays correct. */
++    uint32_t opaque = 0;
++    switch (format) {
++      case DRM_FORMAT_ABGR8888: opaque = DRM_FORMAT_XBGR8888; break;
++      case DRM_FORMAT_ARGB8888: opaque = DRM_FORMAT_XRGB8888; break;
++      case DRM_FORMAT_RGBA8888: opaque = DRM_FORMAT_RGBX8888; break;
++      case DRM_FORMAT_BGRA8888: opaque = DRM_FORMAT_BGRX8888; break;
++      case DRM_FORMAT_ABGR2101010: opaque = DRM_FORMAT_XBGR2101010; break;
++      case DRM_FORMAT_ARGB2101010: opaque = DRM_FORMAT_XRGB2101010; break;
++      default: break;
++    }
++    if (!(type_ == DRM_PLANE_TYPE_PRIMARY && opaque != 0 &&
++          IsFormatSupported(opaque))) {
++      ALOGV("Plane %d does not supports %c%c%c%c format", GetId(), format,
++            format >> 8, format >> 16, format >> 24);
++      return false;
++    }
+   }
+ 
+   return true;

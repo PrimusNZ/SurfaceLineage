@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Build SurfaceLineage in the LineageOS tree.
+# Usage: scripts/lineage-build.sh [product] [variant] [-- extra m arguments]
+#   default: lineage_sp3 userdebug, release config cp2a (LineageOS 24.0, vendor/lineage/vars/aosp_target_release)
+set -euo pipefail
+REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+TREE="${LINEAGE_DIR:-$REPO_ROOT/../lineage}"
+PRODUCT="${1:-lineage_sp3}"
+VARIANT="${2:-userdebug}"
+RELEASE="${LINEAGE_RELEASE:-cp2a}"
+shift $(( $# > 2 ? 2 : $# )); [ "${1:-}" = "--" ] && shift
+[ -e "$TREE/vendor/surfacelineage/kernel/kernel" ] || { echo "kernel not staged: run scripts/lineage-stage-kernel.sh"; exit 1; }
+[ -e "$TREE/vendor/surfacelineage/mesa/Android.bp" ] || { echo "Mesa not staged: run scripts/mesa-build.sh"; exit 1; }
+"$REPO_ROOT/scripts/lineage-sync-device.sh" "$TREE"
+"$REPO_ROOT/scripts/lineage-apply-patches.sh" "$TREE"
+cd "$TREE"
+set +u
+source build/envsetup.sh >/dev/null
+lunch "$PRODUCT-$RELEASE-$VARIANT"
+set -u
+start=$(date +%s)
+m "$@"
+echo "build finished in $(( ($(date +%s) - start) / 60 )) min: $TREE/out/target/product/$(get_build_var TARGET_DEVICE)"
