@@ -1,7 +1,7 @@
 # SurfaceLineage bring-up services (userdebug builds)
 
 # Boot logs to /metadata/bootlog (androidboot.surfacelineage.bootlog=1, set on every boot entry)
-on property:ro.boot.surfacelineage.bootlog=1 && property:ro.debuggable=1
+on property:ro.boot.surfacelineage.bootlog=1 && property:ro.build.type=userdebug
     start surfacelineage_bootlog
 
 service surfacelineage_bootlog /system/bin/sh /product/etc/surfacelineage/bootlog.sh
@@ -12,7 +12,7 @@ service surfacelineage_bootlog /system/bin/sh /product/etc/surfacelineage/bootlo
     disabled
 
 # Boot assessment: reset systemd-boot's try counter after a completed boot
-on property:sys.boot_completed=1 && property:ro.debuggable=1
+on property:sys.boot_completed=1 && property:ro.build.type=userdebug
     start surfacelineage_bootbless
 
 service surfacelineage_bootbless /system/bin/sh /product/etc/surfacelineage/bootbless.sh
