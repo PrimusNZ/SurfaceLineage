@@ -101,7 +101,10 @@ $(call inherit-product, hardware/interfaces/audio/aidl/default/audio_effects.mk)
 # AOSP's supplicant APEX: wpa_supplicant + hostapd, their init scripts and wpa_supplicant.conf
 # No vendor Wi-Fi HAL (mwifiex has no vendor library): the framework drives wpa_supplicant and
 # wificond directly over nl80211. The Marvell driver names its interfaces mlan0 and p2p0.
+# wificond: Android 17's RELEASE_DISABLE_WIFICOND leaves it out for devices shipping after API 33,
+# expecting a vendor Wi-Fi HAL instead; mwifiex has none, so add it back (as AOSP's desktop product does).
 PRODUCT_PACKAGES += \
+    wificond \
     com.android.hardware.wpa_supplicant \
     SurfaceLineageSettingsProviderOverlay \
     SurfaceLineageFrameworkOverlay
