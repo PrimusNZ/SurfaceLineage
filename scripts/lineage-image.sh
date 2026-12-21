@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Assemble a bootable SurfaceLineage disk image (raw GPT) from a LineageOS build:
-#   1 EFI      FAT32: systemd-boot, kernel, vendor ramdisk + generic ramdisk, bootconfig per entry
+#   1 EFI      FAT32: systemd-boot, kernel, initramfs (vendor + generic ramdisk), bootconfig per entry
 #   2 misc     boot control / bootloader messages
 #   3 metadata ext4 (metadata encryption, Virtual A/B state)
 #   4 super    dynamic partitions (system, system_ext, product, vendor, vendor_dlkm, system_dlkm; single slot)
@@ -60,8 +60,13 @@ mkfs.fat -F 32 -n SDBOOT -C "$E" $((ESP_MB * 1024)) >/dev/null
 "$MT/mcopy" -i "$E" "$SDBOOT" ::/EFI/BOOT/BOOTX64.EFI
 "$MT/mcopy" -i "$E" "$SDBOOT" ::/EFI/systemd/systemd-bootx64.efi
 "$MT/mcopy" -i "$E" "$P/kernel" ::/surfacelineage/kernel
-"$MT/mcopy" -i "$E" "$P/vendor_ramdisk.img" ::/surfacelineage/vendor_ramdisk.img
-"$MT/mcopy" -i "$E" "$P/ramdisk.img" ::/surfacelineage/ramdisk.img
+# One initramfs: the vendor ramdisk (first stage, fstab, SATA modules) followed by the generic ramdisk,
+# as one cpio in a single legacy-LZ4 stream. Two separately compressed ramdisks loaded back to back
+# can fail to decode in the kernel ("rootfs image is not initramfs (Decoding failed)").
+"$HOSTBIN/lz4" -dc "$P/vendor_ramdisk.img" > "$WORK/vendor_ramdisk.cpio"
+"$HOSTBIN/lz4" -dc "$P/ramdisk.img" > "$WORK/ramdisk.cpio"
+cat "$WORK/vendor_ramdisk.cpio" "$WORK/ramdisk.cpio" | "$HOSTBIN/lz4" -l -12 --favor-decSpeed -c > "$WORK/initramfs.img"
+"$MT/mcopy" -i "$E" "$WORK/initramfs.img" ::/surfacelineage/initramfs.img
 "$MT/mcopy" -i "$E" "$WORK/bootconfig-intel.img" ::/surfacelineage/bootconfig-intel.img
 "$MT/mcopy" -i "$E" "$WORK/bootconfig-safe.img" ::/surfacelineage/bootconfig-safe.img
 "$MT/mcopy" -i "$E" "$WORK/bootconfig-debug.img" ::/surfacelineage/bootconfig-debug.img
@@ -75,8 +80,7 @@ title   SurfaceLineage
 sort-key 10
 version $KREL
 linux   /surfacelineage/kernel
-initrd  /surfacelineage/vendor_ramdisk.img
-initrd  /surfacelineage/ramdisk.img
+initrd  /surfacelineage/initramfs.img
 initrd  /surfacelineage/bootconfig-intel.img
 options $CMDLINE
 EOF
@@ -85,8 +89,7 @@ title   SurfaceLineage (safe graphics)
 sort-key 20
 version $KREL
 linux   /surfacelineage/kernel
-initrd  /surfacelineage/vendor_ramdisk.img
-initrd  /surfacelineage/ramdisk.img
+initrd  /surfacelineage/initramfs.img
 initrd  /surfacelineage/bootconfig-safe.img
 options $CMDLINE 8250.nr_uarts=4 console=ttyS0,115200 earlycon
 EOF
@@ -95,8 +98,7 @@ title   SurfaceLineage (debug: verbose kernel log)
 sort-key 30
 version $KREL
 linux   /surfacelineage/kernel
-initrd  /surfacelineage/vendor_ramdisk.img
-initrd  /surfacelineage/ramdisk.img
+initrd  /surfacelineage/initramfs.img
 initrd  /surfacelineage/bootconfig-debug.img
 options $CMDLINE loglevel=7 ignore_loglevel
 EOF
