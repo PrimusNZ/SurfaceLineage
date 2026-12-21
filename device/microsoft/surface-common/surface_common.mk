@@ -5,7 +5,7 @@
 $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit_only.mk)
 $(call inherit-product, device/microsoft/surface-common/surface_system.mk)
 $(call inherit-product, $(SRC_TARGET_DIR)/product/handheld_system_ext.mk)
-$(call inherit-product, $(SRC_TARGET_DIR)/product/aosp_product.mk)
+$(call inherit-product, device/microsoft/surface-common/surface_product.mk)
 
 # Vendor base, GKI generic ramdisk (init_boot), emulated storage.
 $(call inherit-product, $(SRC_TARGET_DIR)/product/handheld_vendor.mk)
@@ -68,10 +68,18 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.vulkan.version-1_1.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.vulkan.version.xml \
     frameworks/native/data/etc/android.hardware.opengles.aep.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.opengles.aep.xml
 
+# ------------------------------------------------------------------ sensors (IIO: HID sensor hub)
+PRODUCT_PACKAGES += android.hardware.sensors-service.surface
+
+# ------------------------------------------------------------------ navigation
+# Always show the 3-button navigation bar (no hardware navigation keys; also with the Type Cover)
+PRODUCT_PRODUCT_PROPERTIES += qemu.hw.mainkeys=0
+
 # ------------------------------------------------------------------ input
 PRODUCT_COPY_FILES += \
     device/microsoft/surface-common/input/Vendor_1b96_Product_1b05.idc:$(TARGET_COPY_OUT_VENDOR)/usr/idc/Vendor_1b96_Product_1b05.idc \
-    device/microsoft/surface-common/input/Vendor_045e_Product_07e8.idc:$(TARGET_COPY_OUT_VENDOR)/usr/idc/Vendor_045e_Product_07e8.idc
+    device/microsoft/surface-common/input/Vendor_045e_Product_07e8.idc:$(TARGET_COPY_OUT_VENDOR)/usr/idc/Vendor_045e_Product_07e8.idc \
+    device/microsoft/surface-common/input/Surface_Pro_3_4_Buttons.kl:$(TARGET_COPY_OUT_VENDOR)/usr/keylayout/Surface_Pro_3_4_Buttons.kl
 
 # ------------------------------------------------------------------ base HALs
 PRODUCT_PACKAGES += \

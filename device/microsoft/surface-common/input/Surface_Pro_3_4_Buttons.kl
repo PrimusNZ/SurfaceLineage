@@ -1,0 +1,6 @@
+# Surface Pro 3/4 hardware buttons (surfacepro3_button driver, ACPI MSHW0028).
+# The Windows button under the screen sends KEY_LEFTMETA: use it as Home.
+key 116   POWER
+key 115   VOLUME_UP
+key 114   VOLUME_DOWN
+key 125   HOME

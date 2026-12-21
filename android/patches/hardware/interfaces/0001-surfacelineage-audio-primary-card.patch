@@ -1,0 +1,120 @@
+diff --git a/audio/aidl/default/include/core-impl/StreamPrimary.h b/audio/aidl/default/include/core-impl/StreamPrimary.h
+index 87dcc3b..52ac273 100644
+--- a/audio/aidl/default/include/core-impl/StreamPrimary.h
++++ b/audio/aidl/default/include/core-impl/StreamPrimary.h
+@@ -58,8 +58,10 @@ class StreamPrimary : public StreamAlsaMonoPipe {
+   private:
+     using AlsaDeviceId = std::pair<int, int>;
+ 
+-    static constexpr StreamPrimary::AlsaDeviceId kDefaultCardAndDeviceId{
+-            primary::PrimaryMixer::kAlsaCard, primary::PrimaryMixer::kAlsaDevice};
++    // SurfaceLineage: the default card is found at runtime (PrimaryMixer::getAlsaCard()).
++    static AlsaDeviceId defaultCardAndDeviceId() {
++        return {primary::PrimaryMixer::getAlsaCard(), primary::PrimaryMixer::kAlsaDevice};
++    }
+     static constexpr StreamPrimary::AlsaDeviceId kStubDeviceId{
+             primary::PrimaryMixer::kInvalidAlsaCard, primary::PrimaryMixer::kInvalidAlsaDevice};
+ 
+diff --git a/audio/aidl/default/primary/PrimaryMixer.cpp b/audio/aidl/default/primary/PrimaryMixer.cpp
+index 577d010..060b8d4 100644
+--- a/audio/aidl/default/primary/PrimaryMixer.cpp
++++ b/audio/aidl/default/primary/PrimaryMixer.cpp
+@@ -18,8 +18,55 @@
+ 
+ #include "PrimaryMixer.h"
+ 
++#include <android-base/file.h>
++#include <android-base/logging.h>
++#include <android-base/properties.h>
++#include <android-base/strings.h>
++#include <tinyalsa/asoundlib.h>
++
+ namespace aidl::android::hardware::audio::core::primary {
+ 
++// static
++int PrimaryMixer::getAlsaCard() {
++    static const int card = [] {
++        int prop = ::android::base::GetIntProperty("vendor.audio.primary.card", -1);
++        if (prop >= 0) return prop;
++        for (int c = 0; c < 8; c++) {
++            std::string info;
++            if (!::android::base::ReadFileToString(
++                        "/proc/asound/card" + std::to_string(c) + "/pcm0p/info", &info)) {
++                continue;
++            }
++            if (info.find("Analog") != std::string::npos) {
++                LOG(INFO) << "primary ALSA card: " << c << " (analog pcm0p)";
++                return c;
++            }
++        }
++        return kAlsaCard;
++    }();
++    return card;
++}
++
++// static
++void PrimaryMixer::initDefaultControls(int card) {
++    struct mixer* mixer = mixer_open(card);
++    if (mixer == nullptr) return;
++    for (const char* name : {"Master Playback Switch", "Speaker Playback Switch",
++                             "Headphone Playback Switch", "PCM Playback Switch"}) {
++        if (struct mixer_ctl* ctl = mixer_get_ctl_by_name(mixer, name)) {
++            for (unsigned i = 0; i < mixer_ctl_get_num_values(ctl); i++) mixer_ctl_set_value(ctl, i, 1);
++        }
++    }
++    for (const char* name : {"Master Playback Volume", "Speaker Playback Volume",
++                             "Headphone Playback Volume", "PCM Playback Volume"}) {
++        if (struct mixer_ctl* ctl = mixer_get_ctl_by_name(mixer, name)) {
++            mixer_ctl_set_percent(ctl, 0, 80);
++            for (unsigned i = 1; i < mixer_ctl_get_num_values(ctl); i++) mixer_ctl_set_percent(ctl, i, 80);
++        }
++    }
++    mixer_close(mixer);
++}
++
+ // static
+ PrimaryMixer& PrimaryMixer::getInstance() {
+     static PrimaryMixer gInstance;
+diff --git a/audio/aidl/default/primary/PrimaryMixer.h b/audio/aidl/default/primary/PrimaryMixer.h
+index 760d42f..13e1f8a 100644
+--- a/audio/aidl/default/primary/PrimaryMixer.h
++++ b/audio/aidl/default/primary/PrimaryMixer.h
+@@ -29,8 +29,15 @@ class PrimaryMixer : public alsa::Mixer {
+ 
+     static PrimaryMixer& getInstance();
+ 
++    // SurfaceLineage: the ALSA card of the built-in codec. vendor.audio.primary.card if set,
++    // otherwise the first card whose PCM device 0 is an analog playback device (so HDMI/DP-only
++    // cards are skipped), otherwise card 0. Resolved once.
++    static int getAlsaCard();
++
+   private:
+-    PrimaryMixer() : alsa::Mixer(kAlsaCard) {}
++    PrimaryMixer() : alsa::Mixer(getAlsaCard()) { initDefaultControls(getAlsaCard()); }
++    // Unmute the codec's master/speaker/headphone outputs at a sane level (HDA codecs start muted).
++    static void initDefaultControls(int card);
+ };
+ 
+ }  // namespace aidl::android::hardware::audio::core::primary
+diff --git a/audio/aidl/default/primary/StreamPrimary.cpp b/audio/aidl/default/primary/StreamPrimary.cpp
+index ac0d302..7c65566 100644
+--- a/audio/aidl/default/primary/StreamPrimary.cpp
++++ b/audio/aidl/default/primary/StreamPrimary.cpp
+@@ -178,7 +178,7 @@ bool StreamPrimary::isStubStream() {
+ StreamPrimary::AlsaDeviceId StreamPrimary::getCardAndDeviceId(
+         const std::vector<AudioDevice>& devices) {
+     if (devices.empty() || devices[0].address.getTag() != AudioDeviceAddress::id) {
+-        return kDefaultCardAndDeviceId;
++        return defaultCardAndDeviceId();
+     }
+     std::string deviceAddress = devices[0].address.get<AudioDeviceAddress::id>();
+     AlsaDeviceId cardAndDeviceId;
+@@ -186,7 +186,7 @@ StreamPrimary::AlsaDeviceId StreamPrimary::getCardAndDeviceId(
+         suffixPos == std::string::npos ||
+         sscanf(deviceAddress.c_str() + suffixPos, "CARD_%d_DEV_%d", &cardAndDeviceId.first,
+                &cardAndDeviceId.second) != 2) {
+-        return kDefaultCardAndDeviceId;
++        return defaultCardAndDeviceId();
+     }
+     LOG(DEBUG) << __func__ << ": parsed with card id " << cardAndDeviceId.first << ", device id "
+                << cardAndDeviceId.second;

@@ -31,3 +31,6 @@
 /vendor/lib64/hw/mapper\.minigbm\.so                                    u:object_r:same_process_hal_file:s0
 /vendor/lib64/libminigbm_gralloc\.so                                    u:object_r:same_process_hal_file:s0
 /vendor/lib64/libminigbm_gralloc4_utils\.so                             u:object_r:same_process_hal_file:s0
+
+# Sensors HAL (IIO)
+/vendor/bin/hw/android\.hardware\.sensors-service\.surface   u:object_r:hal_sensors_default_exec:s0

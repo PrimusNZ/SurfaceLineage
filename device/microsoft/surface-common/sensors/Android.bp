@@ -1,0 +1,31 @@
+// SurfaceLineage sensors HAL: AOSP's example AIDL sensors HAL (hardware/interfaces/sensors/aidl/default)
+// with its fake sensors replaced by IIO-backed ones (Surface HID sensor hub). Apache-2.0.
+cc_binary {
+    name: "android.hardware.sensors-service.surface",
+    relative_install_path: "hw",
+    vendor: true,
+    srcs: [
+        "main.cpp",
+        "Sensors.cpp",
+        "Sensor.cpp",
+        "IioSensors.cpp",
+    ],
+    local_include_dirs: ["include"],
+    shared_libs: [
+        "libbinder_ndk",
+        "liblog",
+        "libbase",
+        "libcutils",
+        "libfmq",
+        "libpower",
+        "libutils",
+    ],
+    static_libs: [
+        "android.hardware.common-V2-ndk",
+        "android.hardware.common.fmq-V1-ndk",
+        "android.hardware.sensors-V3-ndk",
+        "android.system.suspend-V1-ndk",
+    ],
+    init_rc: ["android.hardware.sensors-service.surface.rc"],
+    vintf_fragments: ["android.hardware.sensors-service.surface.xml"],
+}

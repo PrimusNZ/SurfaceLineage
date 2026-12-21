@@ -1,0 +1,4 @@
+# IIO sensors (HID sensor hub): sysfs channels under /sys/bus/iio/devices
+allow hal_sensors_default sysfs:dir r_dir_perms;
+allow hal_sensors_default sysfs:file r_file_perms;
+allow hal_sensors_default sysfs:lnk_file read;

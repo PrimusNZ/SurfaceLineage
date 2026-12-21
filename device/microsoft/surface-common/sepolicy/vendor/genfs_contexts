@@ -1,0 +1,15 @@
+# Intel integrated GPU: always PCI 00:02.0. Mesa/libdrm read these to identify the GPU.
+genfscon sysfs /devices/pci0000:00/0000:00:02.0/device           u:object_r:sysfs_gpu:s0
+genfscon sysfs /devices/pci0000:00/0000:00:02.0/subsystem_device u:object_r:sysfs_gpu:s0
+genfscon sysfs /devices/pci0000:00/0000:00:02.0/subsystem_vendor u:object_r:sysfs_gpu:s0
+genfscon sysfs /devices/pci0000:00/0000:00:02.0/uevent           u:object_r:sysfs_gpu:s0
+genfscon sysfs /devices/pci0000:00/0000:00:02.0/vendor           u:object_r:sysfs_gpu:s0
+
+# Panel backlight (i915 intel_backlight on the internal eDP panel)
+genfscon sysfs /devices/pci0000:00/0000:00:02.0/drm/card0/card0-eDP-1/intel_backlight u:object_r:sysfs_backlight:s0
+
+# Battery and AC adapter (ACPI): health HAL
+genfscon sysfs /devices/LNXSYSTM:00/LNXSYBUS:00/PNP0A08:00/PNP0C0A:00/power_supply u:object_r:sysfs_batteryinfo:s0
+genfscon sysfs /devices/LNXSYSTM:00/LNXSYBUS:00/PNP0A08:00/device:14/PNP0C0A:00/power_supply u:object_r:sysfs_batteryinfo:s0
+genfscon sysfs /devices/pci0000:00/ACPI0003:00/power_supply      u:object_r:sysfs_batteryinfo:s0
+genfscon sysfs /devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0003:00/power_supply u:object_r:sysfs_batteryinfo:s0

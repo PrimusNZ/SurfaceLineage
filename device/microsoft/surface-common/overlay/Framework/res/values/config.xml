@@ -2,4 +2,7 @@
 <resources>
     <!-- Long-press Power opens the power menu (global actions), not the digital assistant -->
     <integer name="config_longPressOnPowerBehavior">1</integer>
+    <!-- Always show the navigation bar, with 3-button navigation (0 = 3 buttons) by default -->
+    <bool name="config_showNavigationBar">true</bool>
+    <integer name="config_navBarInteractionMode">0</integer>
 </resources>
