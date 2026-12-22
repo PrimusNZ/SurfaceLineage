@@ -118,7 +118,7 @@ PRODUCT_PACKAGES += \
     SurfaceLineageFrameworkOverlay
 PRODUCT_VENDOR_PROPERTIES += \
     wifi.interface=mlan0 \
-    wifi.direct.interface=p2p0
+    wifi.direct.interface=p2p-dev-mlan0
 
 # ------------------------------------------------------------------ Bluetooth (HCI user channel)
 PRODUCT_PACKAGES += android.hardware.bluetooth-service.default
