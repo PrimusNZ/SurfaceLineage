@@ -1,0 +1,36 @@
+diff --git a/camera/device/default/ExternalCameraDevice.cpp b/camera/device/default/ExternalCameraDevice.cpp
+index 8e84748..f07913d 100644
+--- a/camera/device/default/ExternalCameraDevice.cpp
++++ b/camera/device/default/ExternalCameraDevice.cpp
+@@ -821,6 +821,31 @@ void ExternalCameraDevice::getFrameRateList(int fd, double fpsUpperBound,
+     for (frameInterval.index = 0;
+          TEMP_FAILURE_RETRY(ioctl(fd, VIDIOC_ENUM_FRAMEINTERVALS, &frameInterval)) == 0;
+          ++frameInterval.index) {
++        // SurfaceLineage: cameras that report a stepwise/continuous range of frame intervals
++        // (e.g. the Surface Pro 3 LifeCams) instead of a discrete list. Offer the standard rates
++        // that fall inside the range.
++        if (frameInterval.type == V4L2_FRMIVAL_TYPE_STEPWISE ||
++            frameInterval.type == V4L2_FRMIVAL_TYPE_CONTINUOUS) {
++            const v4l2_fract& minIv = frameInterval.stepwise.min;  // shortest interval: max fps
++            const v4l2_fract& maxIv = frameInterval.stepwise.max;  // longest interval: min fps
++            if (minIv.numerator == 0 || maxIv.numerator == 0) break;
++            double maxFps = double(minIv.denominator) / minIv.numerator;
++            double minFps = double(maxIv.denominator) / maxIv.numerator;
++            ALOGI("%s: %c%c%c%c %dx%d: %s frame intervals, %.2f-%.2f fps", __FUNCTION__,
++                  frameInterval.pixel_format & 0xFF, (frameInterval.pixel_format >> 8) & 0xFF,
++                  (frameInterval.pixel_format >> 16) & 0xFF,
++                  (frameInterval.pixel_format >> 24) & 0xFF, frameInterval.width,
++                  frameInterval.height,
++                  frameInterval.type == V4L2_FRMIVAL_TYPE_STEPWISE ? "stepwise" : "continuous",
++                  minFps, maxFps);
++            for (uint32_t fps : {30u, 24u, 15u, 10u, 5u}) {
++                if (fps > fpsUpperBound + 0.01 || fps > maxFps + 0.01 || fps < minFps - 0.01) {
++                    continue;
++                }
++                format->frameRates.push_back({1, fps});
++            }
++            break;  // a range is reported once, at index 0
++        }
+         if (frameInterval.type == V4L2_FRMIVAL_TYPE_DISCRETE) {
+             if (frameInterval.discrete.numerator != 0) {
+                 SupportedV4L2Format::FrameRate fr = {frameInterval.discrete.numerator,

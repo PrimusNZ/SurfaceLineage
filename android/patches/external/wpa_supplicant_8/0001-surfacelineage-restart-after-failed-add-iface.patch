@@ -1,0 +1,49 @@
+diff --git a/wpa_supplicant/aidl/supplicant.cpp b/wpa_supplicant/aidl/supplicant.cpp
+index 4565aee..d8b034c 100644
+--- a/wpa_supplicant/aidl/supplicant.cpp
++++ b/wpa_supplicant/aidl/supplicant.cpp
+@@ -13,6 +13,10 @@
+ #include "p2p_iface.h"
+ 
+ #include <android-base/file.h>
++extern "C"
++{
++#include "utils/eloop.h"
++}
+ #include <fcntl.h>
+ #include <sys/stat.h>
+ 
+@@ -473,6 +477,16 @@ Supplicant::addP2pInterfaceInternal(const std::string& name)
+ 		struct wpa_supplicant* wpa_s =
+ 			wpa_supplicant_add_iface(wpa_global_, &iface_params, NULL);
+ 		if (!wpa_s) {
++			// SurfaceLineage: a failed add can leave per-interface state
++			// behind (e.g. its control socket still bound), so every later
++			// add fails too ("ctrl_iface exists and seems to be in use").
++			// Exit shortly after replying; the framework sees supplicant
++			// death and the next attempt starts a fresh wpa_supplicant.
++			wpa_printf(MSG_ERROR,
++				   "Failed to add interface %s: restarting wpa_supplicant to clear stale state",
++				   name.c_str());
++			eloop_register_timeout(0, 200000, [](void*, void*) { eloop_terminate(); },
++					       NULL, NULL);
+ 			return {nullptr, createStatus(SupplicantStatusCode::FAILURE_UNKNOWN)};
+ 		}
+ 		// Request the current scan results from the driver and update
+@@ -542,6 +556,16 @@ Supplicant::addStaInterfaceInternal(const std::string& name)
+ 		struct wpa_supplicant* wpa_s =
+ 			wpa_supplicant_add_iface(wpa_global_, &iface_params, NULL);
+ 		if (!wpa_s) {
++			// SurfaceLineage: a failed add can leave per-interface state
++			// behind (e.g. its control socket still bound), so every later
++			// add fails too ("ctrl_iface exists and seems to be in use").
++			// Exit shortly after replying; the framework sees supplicant
++			// death and the next attempt starts a fresh wpa_supplicant.
++			wpa_printf(MSG_ERROR,
++				   "Failed to add interface %s: restarting wpa_supplicant to clear stale state",
++				   name.c_str());
++			eloop_register_timeout(0, 200000, [](void*, void*) { eloop_terminate(); },
++					       NULL, NULL);
+ 			return {nullptr, createStatus(SupplicantStatusCode::FAILURE_UNKNOWN)};
+ 		}
+ 		// Request the current scan results from the driver and update

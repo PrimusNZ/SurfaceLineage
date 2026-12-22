@@ -17,6 +17,11 @@ else
   mkdir -p $L
   echo "$(date) logger restarted (uptime $(cut -d' ' -f1 /proc/uptime))" >> $L/restarts.txt
 fi
+# Stream every log buffer (incl. kernel) to the stick from the start, so nothing is lost when
+# logd's small (256 KiB) ring buffers wrap. 4 x 2 MiB per boot; only the current and previous
+# boot keep their stream (/metadata is 64 MiB).
+rm -f $B/boot-$((n - 2))/logcat-stream*
+logcat -b all -v threadtime -f $L/logcat-stream.txt -r 2048 -n 4 &
 snap() {
   dmesg > $L/dmesg.txt
   logcat -d -b all -v threadtime > $L/logcat.txt
