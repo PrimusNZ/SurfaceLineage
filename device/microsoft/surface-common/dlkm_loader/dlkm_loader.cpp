@@ -57,7 +57,8 @@ void RebindHdaControllers() {
 }
 
 // HDA codecs come up with the master output muted at volume 0 (on desktop Linux, alsactl/PipeWire
-// unmute it). Unmute the playback outputs of every card at 80% so the speakers work.
+// unmute it). Unmute the playback outputs of every card at 100% (0 dB: these controls only
+// attenuate) and leave the volume to Android. 80% on both Master and Speaker was ~-26 dB.
 void UnmuteSoundCards() {
   for (int card = 0; card < 8; card++) {
     struct mixer* mixer = mixer_open(card);
@@ -75,7 +76,7 @@ void UnmuteSoundCards() {
                              "Line Out Playback Volume", "Bass Speaker Playback Volume",
                              "Headphone Playback Volume", "PCM Playback Volume"}) {
       if (struct mixer_ctl* ctl = mixer_get_ctl_by_name(mixer, name)) {
-        for (unsigned i = 0; i < mixer_ctl_get_num_values(ctl); i++) mixer_ctl_set_percent(ctl, i, 80);
+        for (unsigned i = 0; i < mixer_ctl_get_num_values(ctl); i++) mixer_ctl_set_percent(ctl, i, 100);
         changed++;
       }
     }

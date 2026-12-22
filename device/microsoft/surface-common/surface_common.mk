@@ -26,7 +26,6 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.touchscreen.multitouch.jazzhand.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.touchscreen.multitouch.jazzhand.xml \
     frameworks/native/data/etc/android.hardware.usb.host.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.usb.host.xml \
     frameworks/native/data/etc/android.hardware.wifi.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.xml \
-    frameworks/native/data/etc/android.hardware.wifi.direct.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.direct.xml \
     frameworks/native/data/etc/android.hardware.bluetooth.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.bluetooth.xml \
     frameworks/native/data/etc/android.hardware.bluetooth_le.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.bluetooth_le.xml \
     frameworks/native/data/etc/android.hardware.sensor.accelerometer.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.accelerometer.xml \
@@ -116,9 +115,10 @@ PRODUCT_PACKAGES += \
     com.android.hardware.wpa_supplicant \
     SurfaceLineageSettingsProviderOverlay \
     SurfaceLineageFrameworkOverlay
+# Wi-Fi Direct (P2P) is off for now: no wifi.direct feature or
+# interface, so wpa_supplicant only manages mlan0 while Wi-Fi bring-up is debugged.
 PRODUCT_VENDOR_PROPERTIES += \
-    wifi.interface=mlan0 \
-    wifi.direct.interface=p2p-dev-mlan0
+    wifi.interface=mlan0
 
 # ------------------------------------------------------------------ Bluetooth (HCI user channel)
 PRODUCT_PACKAGES += android.hardware.bluetooth-service.default
@@ -126,6 +126,8 @@ PRODUCT_PRODUCT_PROPERTIES += bluetooth.device.class_of_device=90,1,12
 
 # ------------------------------------------------------------------ cameras (UVC)
 PRODUCT_PACKAGES += android.hardware.camera.provider-V1-external-service
+PRODUCT_COPY_FILES += \
+    device/microsoft/surface-common/camera/external_camera_config.xml:$(TARGET_COPY_OUT_VENDOR)/etc/external_camera_config.xml
 
 # ------------------------------------------------------------------ debugging (userdebug)
 ifneq ($(TARGET_BUILD_VARIANT),user)

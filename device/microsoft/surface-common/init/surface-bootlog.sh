@@ -13,7 +13,11 @@ snap() {
   logcat -d -b all -v threadtime > $L/logcat.txt
   getprop > $L/props.txt
   ps -A > $L/ps.txt
-  ls -l /dev/dri /dev/input /dev/snd /dev/dma_heap /sys/class/drm /sys/class/net /sys/class/bluetooth > $L/dev.txt 2>&1
+  ls -l /dev/dri /dev/input /dev/snd /dev/dma_heap /dev/video* /sys/class/drm /sys/class/net /sys/class/bluetooth > $L/dev.txt 2>&1
+  { for v in /sys/class/video4linux/*; do echo "$v: $(cat $v/name) index=$(cat $v/index 2>/dev/null)"; done
+    ls -lZ /dev/video* ; echo; dumpsys media.camera; } > $L/camera.txt 2>&1
+  { service list | grep -iE 'supplicant|wifi|camera'; echo; ls -lZ /data/vendor/wifi/wpa /data/vendor/wifi/wpa/sockets;
+    echo; cat /proc/$(pidof wpa_supplicant)/status 2>/dev/null | head -8; logcat -g; } > $L/services.txt 2>&1
   { cat /proc/cmdline; echo; cat /proc/asound/cards; echo; ip -d link; echo; ip addr;
     echo; cat /sys/class/rfkill/*/name /sys/class/rfkill/*/soft /sys/class/rfkill/*/hard; } > $L/state.txt 2>&1
   dumpsys wifi > $L/dumpsys-wifi.txt 2>&1
@@ -35,4 +39,6 @@ while true; do
   if [ $i -lt 10 ]; then sleep 30; else sleep 120; fi
   i=$((i + 1))
   snap
+  # keep the first minutes of logcat: later snapshots overwrite logcat.txt once the buffers wrap
+  [ $i -le 4 ] && cp $L/logcat.txt $L/logcat-early-$i.txt
 done
