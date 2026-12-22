@@ -97,6 +97,7 @@ _SURFACEDROID_MODULES = [
     "drivers/regulator/tps68470-regulator.ko",
     "drivers/rtc/rtc-surface.ko",
     "lib/crc/crc-itu-t.ko",
+    "net/bluetooth/bnep/bnep.ko",
     "net/wireless/cfg80211.ko",
     "sound/core/snd-ctl-led.ko",
     "sound/hda/codecs/hdmi/snd-hda-codec-atihdmi.ko",
