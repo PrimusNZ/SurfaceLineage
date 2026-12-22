@@ -1,8 +1,17 @@
 diff --git a/camera/device/default/ExternalCameraDevice.cpp b/camera/device/default/ExternalCameraDevice.cpp
-index 8e84748..f07913d 100644
+index 8e84748..b0b8b1f 100644
 --- a/camera/device/default/ExternalCameraDevice.cpp
 +++ b/camera/device/default/ExternalCameraDevice.cpp
-@@ -821,6 +821,31 @@ void ExternalCameraDevice::getFrameRateList(int fd, double fpsUpperBound,
+@@ -23,6 +23,8 @@
+ #include <aidl/android/hardware/camera/common/Status.h>
+ #include <convert.h>
+ #include <linux/videodev2.h>
++#include <cerrno>
++#include <cstring>
+ #include <regex>
+ #include <set>
+ 
+@@ -821,11 +823,43 @@ void ExternalCameraDevice::getFrameRateList(int fd, double fpsUpperBound,
      for (frameInterval.index = 0;
           TEMP_FAILURE_RETRY(ioctl(fd, VIDIOC_ENUM_FRAMEINTERVALS, &frameInterval)) == 0;
           ++frameInterval.index) {
@@ -34,3 +43,37 @@ index 8e84748..f07913d 100644
          if (frameInterval.type == V4L2_FRMIVAL_TYPE_DISCRETE) {
              if (frameInterval.discrete.numerator != 0) {
                  SupportedV4L2Format::FrameRate fr = {frameInterval.discrete.numerator,
+                                                      frameInterval.discrete.denominator};
+                 double framerate = fr.getFramesPerSecond();
++                // SurfaceLineage: log what the camera reports (bring-up diagnostics)
++                ALOGI("%s: %c%c%c%c %dx%d: %.3f fps (limit %.1f)%s", __FUNCTION__,
++                      frameInterval.pixel_format & 0xFF, (frameInterval.pixel_format >> 8) & 0xFF,
++                      (frameInterval.pixel_format >> 16) & 0xFF,
++                      (frameInterval.pixel_format >> 24) & 0xFF, frameInterval.width,
++                      frameInterval.height, framerate, fpsUpperBound,
++                      framerate > fpsUpperBound ? " - over the limit, skipped" : "");
+                 if (framerate > fpsUpperBound) {
+                     continue;
+                 }
+@@ -839,6 +873,21 @@ void ExternalCameraDevice::getFrameRateList(int fd, double fpsUpperBound,
+         }
+     }
+ 
++    if (format->frameRates.empty()) {
++        // SurfaceLineage: log why the enumeration ended (errno of the last VIDIOC_ENUM_FRAMEINTERVALS)
++        // and fall back to 30 fps (or the configured limit if lower) instead of dropping the size.
++        int err = errno;
++        ALOGW("%s: %c%c%c%c %dx%d: no usable frame rate (enum stopped at index %u, errno %d: %s); "
++              "assuming %s fps", __FUNCTION__, frameInterval.pixel_format & 0xFF,
++              (frameInterval.pixel_format >> 8) & 0xFF, (frameInterval.pixel_format >> 16) & 0xFF,
++              (frameInterval.pixel_format >> 24) & 0xFF, frameInterval.width, frameInterval.height,
++              frameInterval.index, err, strerror(err), fpsUpperBound >= 30.0 ? "30" : "the limit");
++        if (fpsUpperBound >= 30.0 || fpsUpperBound <= 0) {
++            format->frameRates.push_back({1, 30});
++        } else {
++            format->frameRates.push_back({100, static_cast<uint32_t>(fpsUpperBound * 100)});
++        }
++    }
+     if (format->frameRates.empty()) {
+         ALOGE("%s: failed to get supported frame rates for format:%c%c%c%c w %d h %d", __FUNCTION__,
+               frameInterval.pixel_format & 0xFF, (frameInterval.pixel_format >> 8) & 0xFF,
