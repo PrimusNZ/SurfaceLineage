@@ -1,2 +1,4 @@
-# init.surface.rc takes the surfacelineage_no_suspend wake lock (mwifiex suspend workaround)
-wakelock_use(vendor_init)
+# init.surface.rc takes the surfacelineage_no_suspend wake lock (mwifiex suspend workaround).
+# Only the sysfs wake lock: wakelock_use() also adds binder to system_suspend, which vendor_init may not use.
+allow vendor_init self:capability2 block_suspend;
+allow vendor_init sysfs_wake_lock:file rw_file_perms;
