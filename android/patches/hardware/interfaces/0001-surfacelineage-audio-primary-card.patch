@@ -1,3 +1,23 @@
+diff --git a/audio/aidl/default/Configuration.cpp b/audio/aidl/default/Configuration.cpp
+index 30c528c..59d6396 100644
+--- a/audio/aidl/default/Configuration.cpp
++++ b/audio/aidl/default/Configuration.cpp
+@@ -257,10 +257,11 @@ std::unique_ptr<Configuration> getPrimaryConfiguration() {
+ 
+         AudioPort primaryInMix =
+                 createPort(c.nextPortId++, "primary input", 0, true, createPortMixExt(0, 1));
+-        primaryInMix.profiles.push_back(
+-                createProfile(PcmType::INT_16_BIT,
+-                              {AudioChannelLayout::LAYOUT_MONO, AudioChannelLayout::LAYOUT_STEREO},
+-                              {8000, 11025, 16000, 32000, 44100, 48000}));
++        // SurfaceLineage: HDA codecs (e.g. the Surface Pro 3's ALC288) only capture in stereo
++        // at 44.1/48 kHz; offering mono or lower rates made the microphone fail to open. The
++        // audio server converts for apps that ask for mono or other rates.
++        primaryInMix.profiles.push_back(createProfile(
++                PcmType::INT_16_BIT, {AudioChannelLayout::LAYOUT_STEREO}, {44100, 48000}));
+         c.ports.push_back(primaryInMix);
+ 
+         AudioPort telephonyTxOutMix =
 diff --git a/audio/aidl/default/include/core-impl/StreamPrimary.h b/audio/aidl/default/include/core-impl/StreamPrimary.h
 index 87dcc3b..52ac273 100644
 --- a/audio/aidl/default/include/core-impl/StreamPrimary.h
