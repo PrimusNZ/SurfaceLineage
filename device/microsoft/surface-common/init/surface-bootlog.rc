@@ -4,11 +4,11 @@
 on property:ro.boot.surfacelineage.bootlog=1 && property:ro.build.type=userdebug
     start surfacelineage_bootlog
 
+# Not oneshot: init restarts the logger if it dies (it then continues in the same boot folder)
 service surfacelineage_bootlog /system/bin/sh /product/etc/surfacelineage/bootlog.sh
     user root
     group root system log
     seclabel u:r:su:s0
-    oneshot
     disabled
 
 # Boot assessment: reset systemd-boot's try counter after a completed boot

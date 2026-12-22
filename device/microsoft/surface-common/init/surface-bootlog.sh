@@ -2,12 +2,21 @@
 # (/metadata is ext4 and unencrypted: readable from another computer). Every 30 s for the first
 # 5 minutes, then every 2 minutes for as long as the system runs (latest snapshot per boot).
 # One folder per boot (boot-N), the last 5 kept.
+# init restarts this service if it exits; a restart continues in the same boot folder.
 B=/metadata/bootlog
 mkdir -p $B
-n=$(cat $B/boot_count 2>/dev/null || echo 0); n=$((n + 1)); echo $n > $B/boot_count
-L=$B/boot-$n
-mkdir -p $L
-rm -rf $B/boot-$((n - 5))
+n=$(getprop debug.surfacelineage.bootlog.boot)
+if [ -z "$n" ]; then
+  n=$(cat $B/boot_count 2>/dev/null || echo 0); n=$((n + 1)); echo $n > $B/boot_count
+  setprop debug.surfacelineage.bootlog.boot $n
+  L=$B/boot-$n
+  mkdir -p $L
+  rm -rf $B/boot-$((n - 5))
+else
+  L=$B/boot-$n
+  mkdir -p $L
+  echo "$(date) logger restarted (uptime $(cut -d' ' -f1 /proc/uptime))" >> $L/restarts.txt
+fi
 snap() {
   dmesg > $L/dmesg.txt
   logcat -d -b all -v threadtime > $L/logcat.txt
@@ -26,6 +35,7 @@ snap() {
     for n in 0 1 2; do [ -e /dev/snd/controlC$n ] && { echo "== tinymix -D $n"; tinymix -D $n; }; done; } > $L/audio-mixer.txt 2>&1
   dumpsys bluetooth_manager > $L/dumpsys-bt.txt 2>&1
   date > $L/last_snapshot.txt
+  echo "$(date) uptime=$(cut -d' ' -f1 /proc/uptime) cycle=$i" >> $L/heartbeat.txt
   sync
 }
 # Bring-up: verbose Wi-Fi logging (framework + wpa_supplicant debug level follows it),
