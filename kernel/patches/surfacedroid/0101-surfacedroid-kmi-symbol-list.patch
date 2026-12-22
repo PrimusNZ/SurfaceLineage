@@ -1,4 +1,4 @@
-From 6e103b64ad3229de5b5784264ca209e5beb16ecf Mon Sep 17 00:00:00 2001
+From ee00ac340d1a6a27b5f44b36449768ab5df4b57d Mon Sep 17 00:00:00 2001
 From: SurfaceDroid Build <build@surfacedroid.invalid>
 Date: Sat, 19 Dec 2026 14:15:21 +1300
 Subject: [PATCH] SurfaceDroid: 0101-surfacedroid-kmi-symbol-list.patch
@@ -6,8 +6,8 @@ Subject: [PATCH] SurfaceDroid: 0101-surfacedroid-kmi-symbol-list.patch
 Change-Id: I0d122663cf90a80f8502f9c0666ce506a7dbc005
 ---
  BUILD.bazel                     |    1 +
- gki/x86_64/symbols/surfacedroid | 2057 +++++++++++++++++++++++++++++++
- 2 files changed, 2058 insertions(+)
+ gki/x86_64/symbols/surfacedroid | 2092 +++++++++++++++++++++++++++++++
+ 2 files changed, 2093 insertions(+)
  create mode 100644 gki/x86_64/symbols/surfacedroid
 
 diff --git a/BUILD.bazel b/BUILD.bazel
@@ -24,10 +24,10 @@ index a22354023..36290b513 100644
      visibility = ["//visibility:public"],
 diff --git a/gki/x86_64/symbols/surfacedroid b/gki/x86_64/symbols/surfacedroid
 new file mode 100644
-index 000000000..b4c3a1ae7
+index 000000000..f94f2551d
 --- /dev/null
 +++ b/gki/x86_64/symbols/surfacedroid
-@@ -0,0 +1,2057 @@
+@@ -0,0 +1,2092 @@
 +[abi_symbol_list]
 +# commonly used symbols
 +  acpi_bus_generate_netlink_event
@@ -66,6 +66,7 @@ index 000000000..b4c3a1ae7
 +  acpi_walk_namespace
 +  add_uevent_var
 +  add_wait_queue
++  alloc_netdev_mqs
 +  __alloc_pages_noprof
 +  __alloc_skb
 +  alloc_workqueue_noprof
@@ -135,6 +136,7 @@ index 000000000..b4c3a1ae7
 +  default_llseek
 +  delayed_work_timer_fn
 +  destroy_workqueue
++  dev_addr_mod
 +  dev_close
 +  dev_driver_string
 +  _dev_err
@@ -227,7 +229,9 @@ index 000000000..b4c3a1ae7
 +  __drm_printfn_dbg
 +  drm_property_create_enum
 +  enable_irq
++  ether_setup
 +  eth_type_trans
++  eth_validate_addr
 +  fasync_helper
 +  _find_first_bit
 +  _find_next_bit
@@ -237,7 +241,9 @@ index 000000000..b4c3a1ae7
 +  flush_work
 +  __flush_workqueue
 +  __fortify_panic
++  fput
 +  free_irq
++  free_netdev
 +  __free_pages
 +  free_pages
 +  fwnode_graph_get_next_endpoint
@@ -247,6 +253,7 @@ index 000000000..b4c3a1ae7
 +  get_free_pages_noprof
 +  get_random_bytes
 +  get_random_u32
++  __get_user_4
 +  gpiochip_add_pin_range_with_pins
 +  gpiochip_disable_irq
 +  gpiochip_dup_line_label
@@ -316,6 +323,7 @@ index 000000000..b4c3a1ae7
 +  iio_device_unregister
 +  iio_get_time_ns
 +  iio_push_to_buffers
++  init_net
 +  __init_rwsem
 +  init_srcu_struct
 +  __init_swait_queue_head
@@ -405,6 +413,7 @@ index 000000000..b4c3a1ae7
 +  misc_register
 +  mod_delayed_work_on
 +  mod_timer
++  __module_get
 +  module_layout
 +  module_put
 +  __msecs_to_jiffies
@@ -418,6 +427,7 @@ index 000000000..b4c3a1ae7
 +  mutex_unlock
 +  __netdev_alloc_skb
 +  netif_rx
++  netif_tx_wake_queue
 +  ns_to_timespec64
 +  of_fwnode_ops
 +  of_match_node
@@ -507,6 +517,7 @@ index 000000000..b4c3a1ae7
 +  print_hex_dump
 +  _printk
 +  __printk_ratelimit
++  __pskb_pull_tail
 +  put_device
 +  __put_task_struct
 +  __put_user_2
@@ -690,6 +701,7 @@ index 000000000..b4c3a1ae7
 +  wait_for_completion_interruptible
 +  wait_for_completion_interruptible_timeout
 +  wait_for_completion_timeout
++  wait_woken
 +  __wake_up
 +  wake_up_bit
 +  wake_up_process
@@ -720,6 +732,41 @@ index 000000000..b4c3a1ae7
 +  dmi_name_in_vendors
 +  dmi_walk
 +  power_supply_is_system_supplied
++
++# required by bnep.ko
++  baswap
++  bt_procfs_cleanup
++  bt_procfs_init
++  bt_sock_alloc
++  bt_sock_link
++  bt_sock_register
++  bt_sock_unlink
++  bt_sock_unregister
++  crc32_be
++  kernel_sendmsg
++  l2cap_conn_get
++  l2cap_conn_put
++  l2cap_is_socket
++  __module_put_and_kthread_exit
++  proto_register
++  proto_unregister
++  _raw_write_lock_bh
++  _raw_write_unlock_bh
++  register_netdev
++  set_user_nice
++  sk_free
++  sockfd_lookup
++  sock_no_accept
++  sock_no_bind
++  sock_no_connect
++  sock_no_getname
++  sock_no_listen
++  sock_no_mmap
++  sock_no_recvmsg
++  sock_no_sendmsg
++  sock_no_shutdown
++  sock_no_socketpair
++  unregister_netdev
 +
 +# required by btintel.ko
 +  bit_wait_timeout
@@ -795,7 +842,6 @@ index 000000000..b4c3a1ae7
 +  get_net_ns_by_fd
 +  get_net_ns_by_pid
 +  inet_csk_get_port
-+  init_net
 +  key_put
 +  keyring_alloc
 +  kfree_sensitive
@@ -815,7 +861,6 @@ index 000000000..b4c3a1ae7
 +  __nla_validate
 +  of_find_property
 +  of_prop_next_u32
-+  __pskb_pull_tail
 +  __put_net
 +  register_netdevice
 +  register_netdevice_notifier
@@ -872,7 +917,6 @@ index 000000000..b4c3a1ae7
 +  guid_gen
 +  guid_null
 +  hdmi_drm_infoframe_init
-+  wait_woken
 +
 +# required by dw_dmac.ko
 +  __dma_request_channel
@@ -904,7 +948,6 @@ index 000000000..b4c3a1ae7
 +  iio_trigger_free
 +  iio_trigger_register
 +  iio_trigger_unregister
-+  __module_get
 +
 +# required by i2c-algo-bit.ko
 +  yield
@@ -1294,7 +1337,6 @@ index 000000000..b4c3a1ae7
 +  folio_mark_dirty
 +  __folio_put
 +  folio_redirty_for_writepage
-+  fput
 +  fs_context_for_mount
 +  generic_file_llseek
 +  generic_handle_irq
@@ -1308,7 +1350,6 @@ index 000000000..b4c3a1ae7
 +  get_task_pid
 +  get_unused_fd_flags
 +  __get_user_2
-+  __get_user_4
 +  __get_user_8
 +  __get_user_nocheck_1
 +  __get_user_nocheck_8
@@ -1818,14 +1859,9 @@ index 000000000..b4c3a1ae7
 +  regulator_bulk_unregister_supply_alias
 +
 +# required by mwifiex.ko
-+  alloc_netdev_mqs
 +  __cpu_possible_mask
-+  dev_addr_mod
 +  dev_coredumpv
 +  device_set_wakeup_enable
-+  ether_setup
-+  eth_validate_addr
-+  free_netdev
 +  get_zeroed_page_noprof
 +  irq_of_parse_and_map
 +  netif_carrier_off
@@ -1833,7 +1869,6 @@ index 000000000..b4c3a1ae7
 +  netif_device_attach
 +  netif_device_detach
 +  netif_tx_stop_all_queues
-+  netif_tx_wake_queue
 +  param_ops_ushort
 +  simple_strtol
 +  skb_complete_wifi_ack
