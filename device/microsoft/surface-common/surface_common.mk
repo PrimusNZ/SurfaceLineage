@@ -149,7 +149,10 @@ PRODUCT_VENDOR_PROPERTIES += \
 # Note: Mesa's gralloc0 "CrOS API" path (gralloc.minigbm_intel + ro.hardware.gralloc) does NOT
 # work here: buffers come from the stable-C mapper and are never registered with the gralloc0
 # module, so every EGL image import failed and SurfaceFlinger crash-looped (2026-12-22).
-# YUV video frames still need another fix (Mesa only has the fallback gralloc for them).
+# Instead, gralloc.surfacelineage (gralloc_shim/) gives Mesa's fallback the YUV plane layout of
+# minigbm buffers through lock_ycbcr, so video frames can be imported.
+PRODUCT_PACKAGES += gralloc.surfacelineage
+PRODUCT_VENDOR_PROPERTIES += ro.hardware.gralloc=surfacelineage
 # Audio diagnostics (userdebug)
 PRODUCT_PACKAGES_DEBUG += tinymix tinyplay tinypcminfo
 

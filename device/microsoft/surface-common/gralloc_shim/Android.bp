@@ -1,0 +1,12 @@
+// Minimal gralloc0 module: YUV plane layout of minigbm buffers for Mesa's fallback u_gralloc
+// (see gralloc_shim.cpp). Selected with ro.hardware.gralloc=surfacelineage.
+cc_library_shared {
+    name: "gralloc.surfacelineage",
+    vendor: true,
+    relative_install_path: "hw",
+    srcs: ["gralloc_shim.cpp"],
+    include_dirs: ["external/minigbm/cros_gralloc"],
+    header_libs: ["libhardware_headers", "libcutils_headers", "libsystem_headers"],
+    shared_libs: ["liblog"],
+    cflags: ["-Wall", "-Werror"],
+}

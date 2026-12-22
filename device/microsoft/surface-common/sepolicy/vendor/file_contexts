@@ -34,3 +34,5 @@
 
 # Sensors HAL (IIO)
 /vendor/bin/hw/android\.hardware\.sensors-service\.surface   u:object_r:hal_sensors_default_exec:s0
+# YCbCr-layout gralloc0 module, loaded by Mesa in every GL process (apps included)
+/vendor/lib64/hw/gralloc\.surfacelineage\.so        u:object_r:same_process_hal_file:s0
