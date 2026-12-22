@@ -24,8 +24,11 @@ snap() {
   date > $L/last_snapshot.txt
   sync
 }
-# Bring-up: verbose Wi-Fi logging (framework + wpa_supplicant) once the system is up
-( while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 5; done
+# Bring-up: verbose Wi-Fi logging (framework + wpa_supplicant debug level follows it),
+# as soon as the Wi-Fi service exists (before the setup wizard), and again after boot completes
+( for i in $(seq 1 120); do service check wifi 2>/dev/null | grep -q ': found' && break; sleep 1; done
+  cmd wifi set-verbose-logging enabled -l 1
+  while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 5; done
   cmd wifi set-verbose-logging enabled -l 1 ) &
 i=0
 while true; do
