@@ -7,3 +7,9 @@ linux_surface_url=https://github.com/linux-surface/linux-surface
 linux_surface_patch_dir=patches/6.18
 linux_surface_base=v6.18.68
 linux_surface_commit=f08159aa07d6eb2675a8224dbc4b9d35944c4ea9
+# KernelSU (built into the GKI vmlinux; manager app version must match kernelsu_version)
+kernelsu_url=https://github.com/tiann/KernelSU
+kernelsu_tag=v3.3.2
+kernelsu_commit=fdd2012b811825045f757d6dc502707558f140f7
+kernelsu_version=32767
+kernelsu_manager_sha256=6ec8cf9be90b88328e9298702b43be42c1d12f8843c34dddf8de6bee38115790

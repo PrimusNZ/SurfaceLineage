@@ -1,0 +1,11 @@
+# SurfaceLineage: install the KernelSU manager (shipped unmodified in /product/etc/surfacelineage)
+# as a normal app once the system has booted, if it isn't installed yet.
+on property:sys.boot_completed=1 && property:ro.build.type=userdebug
+    start surfacelineage_ksu_install
+
+service surfacelineage_ksu_install /system/bin/sh /product/etc/surfacelineage/ksu-install.sh
+    user root
+    group root system
+    seclabel u:r:su:s0
+    oneshot
+    disabled

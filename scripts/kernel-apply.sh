@@ -59,7 +59,7 @@ fi
 for p in "$SD_DIR"/*.patch; do
   [ -e "$p" ] || continue
   name="$(basename "$p")"
-  if git log --format=%s | grep -qxF "SurfaceDroid: $name"; then
+  if git log --format=%s | grep -xF "SurfaceDroid: $name" >/dev/null; then
     echo "== $name already applied"; continue
   fi
   echo "== surfacedroid $name"
@@ -68,6 +68,28 @@ for p in "$SD_DIR"/*.patch; do
   git add -A
   git_c commit -q -m "SurfaceDroid: $name"
 done
+
+# KernelSU, built into the GKI vmlinux (one commit). The source is copied into drivers/kernelsu
+# (Kleaf does not follow KernelSU setup.sh's symlink out of common/); its version comes from the
+# manifest because the copy has no KernelSU git history. x86_64 needs the runtime syscall
+# dispatcher patch (KSU_X86_PATCH_SYSCALL_DISPATCHER, KernelSU >= 3.3.0).
+KSU_MSG="SurfaceDroid: KernelSU ${kernelsu_tag}"
+if ! git log --format=%s | grep -xF "$KSU_MSG" >/dev/null; then
+  echo "== KernelSU ${kernelsu_tag}"
+  KSU_SRC="$KSRC/KernelSU"
+  [ -d "$KSU_SRC/.git" ] || git clone -q "$kernelsu_url" "$KSU_SRC"
+  git -C "$KSU_SRC" fetch -q origin tag "$kernelsu_tag" 2>/dev/null || true
+  git -C "$KSU_SRC" checkout -q "$kernelsu_commit"
+  rm -rf drivers/kernelsu
+  cp -r "$KSU_SRC/kernel" drivers/kernelsu
+  sed -i "1i # SurfaceDroid: KernelSU ${kernelsu_tag} copied without git history; version pinned\\nKSU_GIT_VERSION := $((kernelsu_version - 30000))\\nKSU_GIT_VERSION_VALID := 1\\n" drivers/kernelsu/Kbuild
+  grep -q kernelsu drivers/Makefile || printf '\nobj-$(CONFIG_KSU) += kernelsu/\n' >> drivers/Makefile
+  grep -q 'drivers/kernelsu/Kconfig' drivers/Kconfig || sed -i '/^endmenu/i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
+  D=arch/x86/configs/gki_defconfig
+  grep -q '^CONFIG_KSU=y' "$D" || printf 'CONFIG_KSU=y\nCONFIG_KSU_X86_PATCH_SYSCALL_DISPATCHER=y\n' >> "$D"
+  git add -A
+  git_c commit -q -m "$KSU_MSG"
+fi
 
 # Device build files
 rm -rf "$KSRC/devices/surfacedroid"

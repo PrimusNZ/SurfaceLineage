@@ -141,3 +141,11 @@ PRODUCT_VENDOR_PROPERTIES += media.c2.hal.selection=aidl
 
 # Apps not shipped: Recorder, Twelve (music), Contacts (remove-packages/Android.mk)
 PRODUCT_PACKAGES += SurfaceLineageRemovePackages
+
+# Root: KernelSU is built into the kernel; the official manager app (scripts/kernelsu-stage.sh) is
+# shipped unmodified and installed as a normal app on first boot.
+PRODUCT_SOONG_NAMESPACES += vendor/surfacelineage/kernelsu
+PRODUCT_PACKAGES += surfacelineage_kernelsu_apk
+PRODUCT_COPY_FILES += \
+    device/microsoft/surface-common/init/surface-ksu-install.rc:$(TARGET_COPY_OUT_PRODUCT)/etc/init/surface-ksu-install.rc \
+    device/microsoft/surface-common/init/surface-ksu-install.sh:$(TARGET_COPY_OUT_PRODUCT)/etc/surfacelineage/ksu-install.sh
