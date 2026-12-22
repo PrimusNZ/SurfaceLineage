@@ -24,6 +24,9 @@ snap() {
   date > $L/last_snapshot.txt
   sync
 }
+# Bring-up: verbose Wi-Fi logging (framework + wpa_supplicant) once the system is up
+( while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 5; done
+  cmd wifi set-verbose-logging enabled -l 1 ) &
 i=0
 while true; do
   if [ $i -lt 10 ]; then sleep 30; else sleep 120; fi
