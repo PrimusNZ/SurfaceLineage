@@ -81,7 +81,7 @@ if ! git log --format=%s | grep -xF "$KSU_MSG" >/dev/null; then
   git -C "$KSU_SRC" fetch -q origin tag "$kernelsu_tag" 2>/dev/null || true
   git -C "$KSU_SRC" checkout -q "$kernelsu_commit"
   rm -rf drivers/kernelsu
-  cp -r "$KSU_SRC/kernel" drivers/kernelsu
+  cp -rL "$KSU_SRC/kernel" drivers/kernelsu   # -L: include/uapi is a symlink to ../../uapi
   sed -i "1i # SurfaceDroid: KernelSU ${kernelsu_tag} copied without git history; version pinned\\nKSU_GIT_VERSION := $((kernelsu_version - 30000))\\nKSU_GIT_VERSION_VALID := 1\\n" drivers/kernelsu/Kbuild
   grep -q kernelsu drivers/Makefile || printf '\nobj-$(CONFIG_KSU) += kernelsu/\n' >> drivers/Makefile
   grep -q 'drivers/kernelsu/Kconfig' drivers/Kconfig || sed -i '/^endmenu/i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
