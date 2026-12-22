@@ -51,3 +51,9 @@ on boot
 on property:sys.boot_completed=1
     # Allow the CPU to boost after boot
     write /sys/devices/system/cpu/intel_pstate/no_turbo 0
+
+# Wi-Fi: if the framework (zygote/system_server) restarts, the running wpa_supplicant still holds
+# mlan0 and the new framework can't add it ("ctrl_iface exists and seems to be in use"); stop it
+# so it is started fresh on demand.
+on property:init.svc.zygote=restarting
+    stop wpa_supplicant

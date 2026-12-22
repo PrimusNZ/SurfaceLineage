@@ -5,6 +5,6 @@ cc_binary {
     vendor: true,
     srcs: ["dlkm_loader.cpp"],
     static_libs: ["libbase", "libmodprobe"],
-    shared_libs: ["liblog"],
+    shared_libs: ["liblog", "libtinyalsa"],
     init_rc: ["dlkm_loader.rc"],
 }

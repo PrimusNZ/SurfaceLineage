@@ -20,3 +20,6 @@ allow kernel dlkm_loader:key search;
 # Rebind snd_hda_intel controllers whose codecs were probed before the codec drivers were loaded
 allow dlkm_loader sysfs:dir r_dir_perms;
 allow dlkm_loader sysfs:file w_file_perms;
+# Unmute the sound cards' playback controls after loading the HDA codec drivers
+allow dlkm_loader audio_device:dir r_dir_perms;
+allow dlkm_loader audio_device:chr_file rw_file_perms;

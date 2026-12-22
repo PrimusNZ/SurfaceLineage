@@ -3,6 +3,7 @@
 #include <android-base/logging.h>
 #include <android-base/properties.h>
 #include <modprobe/modprobe.h>
+#include <tinyalsa/asoundlib.h>
 
 #include <dirent.h>
 #include <unistd.h>
@@ -55,6 +56,34 @@ void RebindHdaControllers() {
   for (const auto& addr : missing) LOG(WARNING) << "HDA controller " << addr << " still has no card";
 }
 
+// HDA codecs come up with the master output muted at volume 0 (on desktop Linux, alsactl/PipeWire
+// unmute it). Unmute the playback outputs of every card at 80% so the speakers work.
+void UnmuteSoundCards() {
+  for (int card = 0; card < 8; card++) {
+    struct mixer* mixer = mixer_open(card);
+    if (mixer == nullptr) continue;
+    int changed = 0;
+    for (const char* name : {"Master Playback Switch", "Speaker Playback Switch",
+                             "Line Out Playback Switch", "Bass Speaker Playback Switch",
+                             "Headphone Playback Switch", "PCM Playback Switch"}) {
+      if (struct mixer_ctl* ctl = mixer_get_ctl_by_name(mixer, name)) {
+        for (unsigned i = 0; i < mixer_ctl_get_num_values(ctl); i++) mixer_ctl_set_value(ctl, i, 1);
+        changed++;
+      }
+    }
+    for (const char* name : {"Master Playback Volume", "Speaker Playback Volume",
+                             "Line Out Playback Volume", "Bass Speaker Playback Volume",
+                             "Headphone Playback Volume", "PCM Playback Volume"}) {
+      if (struct mixer_ctl* ctl = mixer_get_ctl_by_name(mixer, name)) {
+        for (unsigned i = 0; i < mixer_ctl_get_num_values(ctl); i++) mixer_ctl_set_percent(ctl, i, 80);
+        changed++;
+      }
+    }
+    mixer_close(mixer);
+    if (changed) LOG(INFO) << "sound card " << card << ": " << changed << " output controls unmuted";
+  }
+}
+
 }  // namespace
 
 int main(int, char** argv) {
@@ -64,6 +93,7 @@ int main(int, char** argv) {
   if (!m.LoadListedModules(false)) LOG(WARNING) << "some vendor modules failed to load";
   LOG(INFO) << "loaded " << m.GetModuleCount() << " vendor modules";
   RebindHdaControllers();
+  UnmuteSoundCards();
   android::base::SetProperty("vendor.dlkm.modules.ready", "true");
   return 0;
 }

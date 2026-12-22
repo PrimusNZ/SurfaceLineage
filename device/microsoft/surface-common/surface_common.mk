@@ -146,6 +146,10 @@ PRODUCT_VENDOR_PROPERTIES += media.c2.hal.selection=aidl
 PRODUCT_VENDOR_PROPERTIES += \
     debug.stagefright.c2inputsurface=-1 \
     debug.c2.use_dmabufheaps=1
+# Mesa reads YUV (video) buffers through minigbm's gralloc0 "CrOS API" module; with only the
+# fallback it can't ("Gralloc doesn't support lock_ycbcr") and SurfaceFlinger aborts on video.
+PRODUCT_PACKAGES += gralloc.minigbm_intel
+PRODUCT_VENDOR_PROPERTIES += ro.hardware.gralloc=minigbm_intel
 # Audio diagnostics (userdebug)
 PRODUCT_PACKAGES_DEBUG += tinymix tinyplay tinypcminfo
 

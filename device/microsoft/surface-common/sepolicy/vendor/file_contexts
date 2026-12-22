@@ -34,3 +34,6 @@
 
 # Sensors HAL (IIO)
 /vendor/bin/hw/android\.hardware\.sensors-service\.surface   u:object_r:hal_sensors_default_exec:s0
+# minigbm gralloc0 module, loaded by Mesa in every GL/Vulkan process (apps included)
+/vendor/lib64/hw/gralloc\.minigbm_intel\.so        u:object_r:same_process_hal_file:s0
+/vendor/lib64/libminigbm_gralloc_intel\.so          u:object_r:same_process_hal_file:s0

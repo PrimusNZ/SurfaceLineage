@@ -1,3 +1,10 @@
 <!-- SurfaceLineage vendor manifest. Most HALs install their own VINTF fragments. -->
 <manifest version="1.0" type="device" target-level="202604">
+    <!-- USB (UVC) cameras: the external camera provider has no VINTF fragment of its own; without
+         this entry it aborts on start ("Error while registering ext camera provider service"). -->
+    <hal format="aidl">
+        <name>android.hardware.camera.provider</name>
+        <version>1</version>
+        <fqname>ICameraProvider/external/0</fqname>
+    </hal>
 </manifest>
