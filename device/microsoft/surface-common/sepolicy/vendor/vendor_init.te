@@ -1,0 +1,2 @@
+# init.surface.rc takes the surfacelineage_no_suspend wake lock (mwifiex suspend workaround)
+wakelock_use(vendor_init)

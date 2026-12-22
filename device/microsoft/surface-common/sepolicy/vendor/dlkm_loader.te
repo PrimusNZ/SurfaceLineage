@@ -15,3 +15,5 @@ allow dlkm_loader kernel:process setsched;
 allow dlkm_loader self:capability sys_nice;
 allow dlkm_loader kmsg_device:chr_file rw_file_perms;
 set_prop(dlkm_loader, vendor_dlkm_prop)
+# The kernel searches the loader's keyring while verifying/loading modules (seen in QEMU)
+allow kernel dlkm_loader:key search;

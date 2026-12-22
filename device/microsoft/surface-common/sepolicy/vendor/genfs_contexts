@@ -4,6 +4,9 @@ genfscon sysfs /devices/pci0000:00/0000:00:02.0/subsystem_device u:object_r:sysf
 genfscon sysfs /devices/pci0000:00/0000:00:02.0/subsystem_vendor u:object_r:sysfs_gpu:s0
 genfscon sysfs /devices/pci0000:00/0000:00:02.0/uevent           u:object_r:sysfs_gpu:s0
 genfscon sysfs /devices/pci0000:00/0000:00:02.0/vendor           u:object_r:sysfs_gpu:s0
+genfscon sysfs /devices/pci0000:00/0000:00:02.0/revision         u:object_r:sysfs_gpu:s0
+genfscon sysfs /devices/pci0000:00/0000:00:02.0/config           u:object_r:sysfs_gpu:s0
+genfscon sysfs /devices/pci0000:00/0000:00:02.0/class            u:object_r:sysfs_gpu:s0
 
 # Panel backlight (i915 intel_backlight on the internal eDP panel)
 genfscon sysfs /devices/pci0000:00/0000:00:02.0/drm/card0/card0-eDP-1/intel_backlight u:object_r:sysfs_backlight:s0
