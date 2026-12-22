@@ -123,6 +123,18 @@ PRODUCT_VENDOR_PROPERTIES += \
 # ------------------------------------------------------------------ Bluetooth (HCI user channel)
 PRODUCT_PACKAGES += android.hardware.bluetooth-service.default
 PRODUCT_PRODUCT_PROPERTIES += bluetooth.device.class_of_device=90,1,12
+# Bluetooth profiles for a tablet without telephony: audio out with media controls, HID devices,
+# file sharing, tethering (needs CONFIG_BT_BNEP in the kernel, not yet), LE basics, hearing aids.
+# No HFP/PBAP/MAP (phone calls, contacts, messages).
+PRODUCT_PRODUCT_PROPERTIES += \
+    bluetooth.profile.a2dp.source.enabled=true \
+    bluetooth.profile.avrcp.target.enabled=true \
+    bluetooth.profile.hid.host.enabled=true \
+    bluetooth.profile.opp.enabled=true \
+    bluetooth.profile.pan.nap.enabled=true \
+    bluetooth.profile.pan.panu.enabled=true \
+    bluetooth.profile.gatt.enabled=true \
+    bluetooth.profile.asha.central.enabled=true
 
 # ------------------------------------------------------------------ cameras (UVC)
 PRODUCT_PACKAGES += android.hardware.camera.provider-V1-external-service

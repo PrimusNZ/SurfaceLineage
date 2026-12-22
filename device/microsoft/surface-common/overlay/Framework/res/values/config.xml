@@ -8,4 +8,28 @@
     <!-- User switching off by default; creating a user does not turn it on -->
     <bool name="config_showUserSwitcherByDefault">false</bool>
     <bool name="config_enableUserSwitcherUponUserCreation">false</bool>
+    <!-- Auto-brightness from the ambient light sensor (SP3: HID sensor hub ALS) -->
+    <bool name="config_automatic_brightness_available">true</bool>
+    <integer-array name="config_autoBrightnessLevels">
+        <item>10</item>
+        <item>40</item>
+        <item>100</item>
+        <item>300</item>
+        <item>600</item>
+        <item>1200</item>
+        <item>3000</item>
+        <item>6000</item>
+    </integer-array>
+    <!-- One more value than config_autoBrightnessLevels (0-255 backlight) -->
+    <integer-array name="config_autoBrightnessLcdBacklightValues">
+        <item>20</item>
+        <item>40</item>
+        <item>70</item>
+        <item>100</item>
+        <item>140</item>
+        <item>180</item>
+        <item>220</item>
+        <item>245</item>
+        <item>255</item>
+    </integer-array>
 </resources>

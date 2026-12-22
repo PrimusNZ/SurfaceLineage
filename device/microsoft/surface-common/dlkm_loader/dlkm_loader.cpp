@@ -80,8 +80,21 @@ void UnmuteSoundCards() {
         changed++;
       }
     }
+    // Internal microphone capture: also off at volume 0 by default (silent recordings).
+    if (struct mixer_ctl* ctl = mixer_get_ctl_by_name(mixer, "Capture Switch")) {
+      for (unsigned i = 0; i < mixer_ctl_get_num_values(ctl); i++) mixer_ctl_set_value(ctl, i, 1);
+      changed++;
+    }
+    if (struct mixer_ctl* ctl = mixer_get_ctl_by_name(mixer, "Capture Volume")) {
+      for (unsigned i = 0; i < mixer_ctl_get_num_values(ctl); i++) mixer_ctl_set_percent(ctl, i, 70);
+      changed++;
+    }
+    if (struct mixer_ctl* ctl = mixer_get_ctl_by_name(mixer, "Internal Mic Boost Volume")) {
+      for (unsigned i = 0; i < mixer_ctl_get_num_values(ctl); i++) mixer_ctl_set_value(ctl, i, 1);
+      changed++;
+    }
     mixer_close(mixer);
-    if (changed) LOG(INFO) << "sound card " << card << ": " << changed << " output controls unmuted";
+    if (changed) LOG(INFO) << "sound card " << card << ": " << changed << " playback/capture controls set";
   }
 }
 
