@@ -1,104 +1,163 @@
 # SurfaceLineage
 
-SurfaceLineage (formerly SurfaceDroid) is [LineageOS](https://lineageos.org) 24.0 (Android 17) for
-Microsoft Surface tablets, starting with the Surface Pro 3 and expanding to later models. It runs
-the AOSP `android17-6.18` common kernel (GKI) with the
-[linux-surface](https://github.com/linux-surface/linux-surface) patch set and a set of
-Surface vendor modules, with the goal of full hardware support: fully accelerated
-graphics, Wi-Fi, Bluetooth, touch screen and pen, sound, sensors and docks. It ships as a
-live USB `.img` that boots straight into Android and includes a graphical installer, which
-wipes the selected drive and installs SurfaceLineage using all of its space. Root is provided
-by KernelSU, with its manager app as the root UI. It is built from the LineageOS sources with its
-own Surface device tree; it is not based on BlissOS or other x86 Android forks.
+SurfaceLineage is [LineageOS](https://lineageos.org) 24.0 (Android 17) for Microsoft Surface tablets.
+The Surface Pro 3 is the currently supported device; other models are planned.
 
-Status (2026-12-20): the device tree was brought up on plain AOSP 17 QPR2 first (boots to the UI on
-the Surface Pro 3 with GPU acceleration, touch and Bluetooth); it is being ported to LineageOS 24.0.
-The Android side lives in `device/microsoft/{surface-common,sp3}` (product `lineage_sp3`); kernel-side names
-(`kernel/devices/surfacedroid`, the KMI symbol list) still say "surfacedroid" and will be renamed later.
+- **Kernel:** the AOSP `android17-6.18` common kernel (GKI) with the
+  [linux-surface](https://github.com/linux-surface/linux-surface) patches and a set of Surface vendor
+  modules.
+- **Graphics:** Mesa, using `crocus` for OpenGL ES and `hasvk` for Vulkan on Intel
+  Haswell GPUs.
+- **Root:** [KernelSU](https://github.com/tiann/KernelSU) is built into the kernel. Its manager app is
+  installed on first boot.
+- **Image:** a raw `.img` that runs Android directly from a USB stick. There is no installer for the
+  internal drive yet, and no over-the-air updater.
+
+Each device has a page with its hardware, what works and how it is set up:
+[Surface Pro 3](docs/devices/surface-pro-3.md). Planned work is in
+[docs/deferred-tasks.md](docs/deferred-tasks.md).
 
 ## Repository layout
 
 | Path | What |
 |---|---|
-| `kernel/manifest.txt` | Kernel source pins: AOSP manifest branch, `common` commit, linux-surface commit |
-| `kernel/patches/linux-surface/` | linux-surface `patches/6.18` series, unchanged |
-| `kernel/patches/surfacedroid/` | SurfaceDroid kernel patches (fix-ups for applying linux-surface on AOSP, KMI symbol list) |
-| `kernel/devices/surfacedroid/` | Kleaf mixed build (`BUILD.bazel`), linux-surface config, Surface Pro 3 fragment |
-| `scripts/` | Sync, patch and build scripts |
+| `android/patches/` | Patches to LineageOS source projects, in folders named after the project path |
+| `config/target-usb.conf` | The only USB stick the scripts may write to |
+| `device/microsoft/` | Android device tree. `surface-common/` holds the configuration, services, overlays and SELinux policy shared by all Surface models |
+| `docs/` | A hardware page for each device, and planned work |
+| `graphics/mesa/` | Build container and configuration for Mesa |
+| `kernel/manifest.txt` | Pinned kernel, linux-surface and KernelSU versions |
+| `kernel/patches/linux-surface/` | The linux-surface `patches/6.18` series, unchanged |
+| `kernel/patches/surfacedroid/` | SurfaceLineage's own kernel patches |
+| `kernel/devices/surfacedroid/` | Vendor module build: module list and kernel options |
+| `scripts/` | Sync, build, image, USB and test scripts |
 
-## Building the kernel
+Kernel paths, branches and build targets use the name `surfacedroid`.
 
-You need about 100 GB of free disk space. Kleaf brings its own clang, rust and bazel, so
-the host only needs `git`, `curl`, `python3` and
-[`repo`](https://storage.googleapis.com/git-repo-downloads/repo).
+## Requirements
 
-The kernel source tree is kept outside this repository, in `../kernel-src` by default
-(set `KERNEL_SRC` to change it).
+- A Debian or Ubuntu x86_64 host. The scripts download some packages with `apt-get download` without
+  installing them.
+- `git`, `git-lfs`, `curl`, `python3`, [`repo`](https://storage.googleapis.com/git-repo-downloads/repo)
+  and Docker (for Mesa).
+- `cpio`, `zstd`, `kmod`, `binutils`, `fdisk` and `dosfstools` for the images, and `wireless-regdb` for
+  the Wi-Fi regulatory database.
+- QEMU with KVM, and OVMF, for the virtual machine tests.
+- About 100 GB of free disk space for the kernel, plus space for the LineageOS source and build output.
+- A full Android build peaks at about 43 GB of memory.
+
+Sources and build output are kept next to this repository, not inside it:
+
+| Folder | Contents | Override |
+|---|---|---|
+| `../kernel-src` | Kernel source | `KERNEL_SRC` |
+| `../lineage` | LineageOS source and build output | `LINEAGE_DIR` |
+| `../out` | Finished kernels and images | |
+| `../work` | Temporary files and downloads | |
+
+## Building
+
+### 1. Kernel
 
 ```sh
-scripts/kernel-sync.sh     # repo init/sync common-android17-6.18, check out the pinned common commit
-scripts/kernel-apply.sh    # apply linux-surface + SurfaceDroid patches on branch surfacedroid-6.18,
-                           # install devices/surfacedroid into the kernel tree
-scripts/kernel-build.sh    # build the GKI, then the Surface vendor modules; dist goes to ../out/kernel-<date>/
+scripts/kernel-sync.sh       # download the kernel source at the pinned version
+scripts/kernel-apply.sh      # apply the linux-surface and SurfaceLineage patches and KernelSU
+scripts/kernel-build.sh      # build the kernel and Surface modules into ../out/kernel-<date>/
+scripts/kernel-test-usb.sh   # build the kernel test image
 ```
 
-Each script can be run again safely. `kernel-build.sh gki`, `kernel-build.sh surfacedroid` and
-`kernel-build.sh abi-update` run one step at a time. `abi-update` refreshes the KMI symbol list
-for the vendor modules.
+Run `kernel-test-usb.sh` at least once, even if you don't use its image: it also downloads the Marvell
+firmware, systemd-boot and mtools that the Android steps need.
 
-Four linux-surface patch sets (0005, 0010, 0013, 0016) have rejected hunks on the AOSP 6.18 base,
-because AOSP lacks some later stable context. `kernel-apply.sh` stops if any other hunk is rejected.
+### 2. Android
 
-SurfaceDroid's own kernel patches (`kernel/patches/surfacedroid/`), applied in order, one commit each:
+```sh
+scripts/lineage-sync.sh           # download LineageOS 24.0
+scripts/lineage-stage-kernel.sh   # copy the newest kernel, modules, firmware and device tree into it
+scripts/mesa-build.sh             # build Mesa and copy it in
+scripts/kernelsu-stage.sh         # download the KernelSU manager app and copy it in
+scripts/lineage-build.sh          # apply android/patches and build Android (userdebug)
+scripts/lineage-image.sh          # create the disk image in ../out/android/ and print its path
+```
+
+For later builds, only repeat the steps whose inputs changed, then run `lineage-build.sh` and
+`lineage-image.sh`. After a kernel rebuild, run `lineage-stage-kernel.sh` first. Edit the device tree in
+this repository, not in the LineageOS tree: `lineage-build.sh` copies it over on every build.
+
+`scripts/image-compress.sh` makes an optional `.img.xz` copy for sharing.
+
+### 3. USB stick
+
+```sh
+scripts/write-usb.sh <image>
+```
+
+This erases the stick. The script only writes to the stick named in `config/target-usb.conf`, checking
+its ID, serial number and size, and then verifies what it wrote. To use a different stick, change that
+file.
+
+## Booting on a Surface
+
+Turn Secure Boot off, then hold Volume Down while pressing Power to boot from the stick. The boot menu
+has three entries:
+
+| Entry | Use |
+|---|---|
+| SurfaceLineage | Normal start with Intel graphics |
+| SurfaceLineage (safe graphics) | Software rendering, for virtual machines and unsupported GPUs |
+| SurfaceLineage (debug) | Intel graphics with a detailed kernel log |
+
+If the normal entry fails to finish starting three times, safe graphics becomes the default. The Type
+Cover does not work in the boot menu, so these scripts change a written stick from the build computer:
+
+```sh
+scripts/usb-set-entry.sh <intel|safe|debug>             # choose the default boot entry
+scripts/usb-set-selinux.sh <permissive|enforcing>       # change the SELinux mode
+scripts/usb-read-bootlog.sh                             # copy the boot logs off the stick
+```
+
+SELinux is permissive by default. Userdebug builds save logs for the last five boots to the stick's
+metadata partition.
+
+## Testing
+
+```sh
+scripts/kernel-test-qemu.sh    # load every Surface module in a virtual machine and check for errors
+scripts/lineage-test-qemu.sh   # boot the Android image in a virtual machine and report how far it gets
+```
+
+The virtual machine has no display the kernel can use, so the second test checks startup, not the
+interface.
+
+`scripts/kernel-test-usb.sh` builds `../out/test-usb/surfacedroid-kernel-test.img`, which tests the kernel
+on a Surface without Android. It shows a touch test pattern, plays a tone, scans for Wi-Fi and
+Bluetooth, and checks the sensors, battery, input devices and dock. It writes its results to
+`reports/<n>/` on the stick and powers off. It never writes to the internal drive.
+
+## Adding a device
+
+- Add a hardware page in `docs/devices/`.
+- The built-in screen must always be a touchscreen in Android, never a mouse or touchpad. Add an input
+  configuration (`.idc`) file for its digitiser in `device/microsoft/surface-common/input/`. The kernel
+  test image records the ids and flags needed for it.
+
+## Kernel patches
+
+`kernel-apply.sh` applies the linux-surface series first. Parts of patches 0005, 0010, 0013 and 0016 do
+not apply to the AOSP kernel and are expected to be rejected; `0100` supplies what is missing. The script
+stops if anything else is rejected. It then applies SurfaceLineage's own patches:
 
 | Patch | Why |
 |---|---|
-| `0100-surfacedroid-fixups.patch` | Adds the hunks missing after the known linux-surface rejects, fixes an uninitialised `ret` in int3472 (rejected by `-Werror`), and keeps the linux-surface IOMMU switches out of AOSP's pKVM hypervisor build of `intel/iommu.c` |
-| `0101-surfacedroid-kmi-symbol-list.patch` | KMI symbol list `gki/x86_64/symbols/surfacedroid` (symbols the vendor modules import), so the trimmed GKI keeps exporting them |
-| `0102-i915-gki-denied-symbols.patch` | i915 may not import `kernel_write`, `__symbol_get` or `__symbol_put` as a GKI vendor module (`build/kernel/abi/symbols.deny`): fill shmem objects through a CPU mapping, and only look up `intel_ips` (Ironlake only) when it is enabled |
-| `0103-gki-i915-core-deps.patch` | i915 selects `RELAY` and `VMAP_PFN`, which are core kernel code. `DRM_I915_GKI_CORE_DEPS` builds them into the GKI |
+| `0100-surfacedroid-fixups.patch` | Adds the rejected linux-surface parts, fixes an uninitialised variable in the camera power driver (`int3472`), and keeps the linux-surface IOMMU options out of AOSP's pKVM hypervisor build |
+| `0101-surfacedroid-kmi-symbol-list.patch` | Lists the kernel symbols the Surface modules use, so the kernel keeps exporting them |
+| `0102-i915-gki-denied-symbols.patch` | Stops the Intel graphics driver using kernel functions that GKI modules may not call |
+| `0103-gki-i915-core-deps.patch` | Builds the core kernel features the Intel graphics driver needs into the kernel |
+| `0104-gki-x86-dmabuf-system-heap.patch` | Adds the memory heap Android's software video codecs need for playback and screen recording |
 
-### Updating the KMI symbol list
-
-After you add or change vendor modules:
-
-```sh
-cd ../kernel-src
-tools/bazel run --notrim //devices/surfacedroid:surfacedroid_x86_64_abi_update_symbol_list
-```
-
-Then commit the change to `common/gki/x86_64/symbols/surfacedroid` and regenerate `0101` with
-`git format-patch`. The update needs `--notrim`, because the trimmed GKI does not export the new
-symbols yet.
-
-### Output
-
-`scripts/kernel-build.sh` copies the dist to `../out/kernel-<date>/`: `bzImage`, `boot.img`, `System.map`,
-`vmlinux`, the GKI `.config` (`kernel_x86_64_dot_config`), the vendor `.config` (`surfacedroid_x86_64_dot_config`),
-the vendor modules (`*.ko`, listed in `vendor_modules.list`/`.load`), and `system_dlkm` images holding the GKI modules.
-
-## Testing the kernel
-
-Two test stages run before there is any Android userspace:
-
-```sh
-scripts/kernel-test-qemu.sh   # boots the kernel in QEMU (q35, KVM, OVMF) and loads every vendor module
-                              # against the GKI; fails on unknown symbols or version mismatches
-scripts/kernel-test-usb.sh    # builds ../out/test-usb/surfacedroid-kernel-test.img for the Surface Pro 3
-```
-
-The USB image is a raw GPT disk image. Write it to a stick with `dd`, Rufus or balenaEtcher. Boot the SP3 from it
-(Secure Boot off; hold Volume Down while pressing Power). systemd-boot starts the kernel with a busybox
-initramfs, which loads all vendor modules and then tests the hardware:
-
-- a colour test pattern on the panel (touch and drag on it with your fingers, and the pen if you have one, while it shows)
-- a test tone
-- Wi-Fi scan and Bluetooth discovery
-- sensors, battery and AC, input devices, and the dock (USB Ethernet, DisplayPort)
-
-It writes `reports/<n>/` (`report.txt`, `dmesg.txt`, `modules.txt`, `init.log`, evtest captures) back to the stick,
-then powers off. It only mounts the stick's own partition and never writes to the internal SSD. The image
-downloads its userspace tools and the Marvell 88W8897 firmware from Debian (nothing is installed on the build host).
+After adding or changing kernel modules or options, run `scripts/kernel-update-kmi.sh`. It updates the
+module list and symbol list and regenerates the patches from `0101` on. Then run
+`scripts/kernel-build.sh` and `scripts/kernel-test-qemu.sh`.
 
 ## Credits and licences
 
@@ -106,3 +165,6 @@ downloads its userspace tools and the Marvell 88W8897 firmware from Debian (noth
   [linux-surface](https://github.com/linux-surface/linux-surface) project, licensed GPL-2.0.
   Thank you to the linux-surface contributors.
 - The kernel is the [Android Common Kernel](https://android.googlesource.com/kernel/common), GPL-2.0.
+- Android is built from [LineageOS](https://github.com/LineageOS), graphics drivers from
+  [Mesa](https://mesa3d.org), and root from [KernelSU](https://github.com/tiann/KernelSU), each under its
+  own licence.
