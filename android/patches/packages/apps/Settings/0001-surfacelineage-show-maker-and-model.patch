@@ -1,0 +1,26 @@
+diff --git a/src/com/android/settings/deviceinfo/HardwareInfoPreferenceController.java b/src/com/android/settings/deviceinfo/HardwareInfoPreferenceController.java
+index 5f760bf..595ae43 100644
+--- a/src/com/android/settings/deviceinfo/HardwareInfoPreferenceController.java
++++ b/src/com/android/settings/deviceinfo/HardwareInfoPreferenceController.java
+@@ -59,7 +59,7 @@ public class HardwareInfoPreferenceController extends BasePreferenceController {
+         try {
+             // Wait for msv suffix value.
+             final String msvSuffix = msvSuffixTask.get();
+-            return Build.MODEL + msvSuffix;
++            return getMakerAndModel() + msvSuffix;
+         } catch (ExecutionException e) {
+             Log.e(TAG, "Execution error, so we only show model name");
+         } catch (InterruptedException e) {
+@@ -67,6 +67,11 @@ public class HardwareInfoPreferenceController extends BasePreferenceController {
+         }
+         // If we can't get an msv suffix value successfully,
+         // it's better to return model name.
+-        return Build.MODEL;
++        return getMakerAndModel();
++    }
++
++    // SurfaceLineage: show the maker with the model, e.g. "Microsoft Surface Pro 3"
++    private static String getMakerAndModel() {
++        return Build.MANUFACTURER + " " + Build.MODEL;
+     }
+ }

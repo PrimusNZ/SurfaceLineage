@@ -1,0 +1,37 @@
+diff --git a/init/property_service.cpp b/init/property_service.cpp
+index f35fb99..2a19eda 100644
+--- a/init/property_service.cpp
++++ b/init/property_service.cpp
+@@ -1337,6 +1337,24 @@ void CreateSerializedPropertyInfo() {
+ #endif
+ }
+ 
++// SurfaceLineage: one build runs on every Surface, so take the model name (e.g. "Surface Pro 3")
++// from the firmware. Other machines keep the model set by the build.
++static void SetSurfaceModelFromFirmware() {
++    std::string vendor;
++    std::string model;
++    if (!android::base::ReadFileToString("/sys/class/dmi/id/sys_vendor", &vendor) ||
++        !android::base::ReadFileToString("/sys/class/dmi/id/product_name", &model)) {
++        return;
++    }
++    vendor = android::base::Trim(vendor);
++    model = android::base::Trim(model);
++    if (vendor != "Microsoft Corporation" || !android::base::StartsWith(model, "Surface") ||
++        model.size() >= PROP_VALUE_MAX) {
++        return;
++    }
++    if (GetProperty("ro.product.model", "").empty()) InitPropertySet("ro.product.model", model);
++}
++
+ static void ExportKernelBootProps() {
+     constexpr const char* UNSET = "";
+     struct {
+@@ -1362,6 +1380,7 @@ static void ExportKernelBootProps() {
+         std::string value = GetProperty(prop.src_prop, prop.default_value);
+         if (value != UNSET) InitPropertySet(prop.dst_prop, value);
+     }
++    SetSurfaceModelFromFirmware();
+ }
+ 
+ static void ProcessKernelDt() {
