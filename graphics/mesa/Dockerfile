@@ -1,4 +1,4 @@
-# Build environment for SurfaceDroid's Android Mesa (NDK cross build). Host tools only;
+# Build environment for SurfaceLineage's Android Mesa (NDK cross build). Host tools only;
 # the NDK is mounted from the kernel tree's prebuilts at /ndk.
 # LLVM/clang/SPIR-V/libclc build the host mesa_clc and vtn_bindgen2, which the Intel drivers
 # (crocus, hasvk, iris, anv) need to precompile their internal OpenCL C shaders.

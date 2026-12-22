@@ -1,4 +1,4 @@
-# SurfaceDroid kernel: Kleaf mixed build.
+# SurfaceLineage kernel: Kleaf mixed build.
 # GKI (//common:kernel_x86_64) provides the core kernel and GKI modules;
 # this target builds the Surface vendor modules on top of it.
 
@@ -11,7 +11,7 @@ load(
     "kernel_modules_install",
 )
 
-_SURFACEDROID_MODULES = [
+_SURFACELINEAGE_MODULES = [
     # keep sorted; filled from Kleaf's module report
     "drivers/acpi/ac.ko",
     "drivers/acpi/battery.ko",
@@ -126,17 +126,17 @@ _SURFACEDROID_MODULES = [
 ]
 
 kernel_build(
-    name = "surfacedroid_x86_64",
+    name = "surfacelineage_x86_64",
     srcs = ["//common:kernel_x86_64_sources"],
     outs = [],
     arch = "x86_64",
     base_kernel = "//common:kernel_x86_64",
     # Symbols the vendor modules import from the GKI. Also listed in
     # //common:x86_64_additional_kmi_symbol_lists so the GKI keeps them exported.
-    kmi_symbol_list = "//common:gki/x86_64/symbols/surfacedroid",
+    kmi_symbol_list = "//common:gki/x86_64/symbols/surfacelineage",
     make_goals = ["modules"],
     makefile = "//common:Makefile",
-    module_outs = _SURFACEDROID_MODULES,
+    module_outs = _SURFACELINEAGE_MODULES,
     post_defconfig_fragments = [
         "surface-6.18.config",
         "surface.fragment",
@@ -145,21 +145,21 @@ kernel_build(
 )
 
 kernel_abi(
-    name = "surfacedroid_x86_64_abi",
-    kernel_build = ":surfacedroid_x86_64",
+    name = "surfacelineage_x86_64_abi",
+    kernel_build = ":surfacelineage_x86_64",
     kmi_symbol_list_add_only = True,
 )
 
 kernel_modules_install(
-    name = "surfacedroid_x86_64_modules_install",
-    kernel_build = ":surfacedroid_x86_64",
+    name = "surfacelineage_x86_64_modules_install",
+    kernel_build = ":surfacelineage_x86_64",
 )
 
 pkg_files(
-    name = "surfacedroid_x86_64_dist_files",
+    name = "surfacelineage_x86_64_dist_files",
     srcs = [
-        ":surfacedroid_x86_64",
-        ":surfacedroid_x86_64_modules_install",
+        ":surfacelineage_x86_64",
+        ":surfacelineage_x86_64_modules_install",
         "//common:kernel_x86_64",
         "//common:kernel_x86_64_additional_artifacts",
     ],
@@ -168,7 +168,7 @@ pkg_files(
 )
 
 pkg_install(
-    name = "surfacedroid_x86_64_dist",
-    srcs = [":surfacedroid_x86_64_dist_files"],
-    destdir = "out/surfacedroid_x86_64/dist",
+    name = "surfacelineage_x86_64_dist",
+    srcs = [":surfacelineage_x86_64_dist_files"],
+    destdir = "out/surfacelineage_x86_64/dist",
 )

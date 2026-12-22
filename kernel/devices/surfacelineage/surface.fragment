@@ -1,4 +1,4 @@
-# SurfaceDroid: Surface vendor-module fragment, applied on top of gki_defconfig
+# SurfaceLineage: Surface vendor-module fragment, applied on top of gki_defconfig
 # Vendor modules are unsigned (only GKI modules are signed); KMI tooling relies on this.
 # CONFIG_MODULE_SIG_ALL is not set
 # Graphics: Intel Haswell (Gen7.5)

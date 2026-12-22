@@ -1,4 +1,4 @@
-SurfaceDroid: x86 GKI builds in the DMA-BUF system heap (/dev/dma_heap/system).
+SurfaceLineage: x86 GKI builds in the DMA-BUF system heap (/dev/dma_heap/system).
 Without it every Codec2 software codec fails to allocate buffers (media playback, screen
 recording).
 

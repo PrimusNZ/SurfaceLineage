@@ -20,7 +20,7 @@ if [ -d common/.git ] || [ -f common/.git ]; then
 else
   cur=""
 fi
-if [ "$cur" != "surfacedroid-6.18" ]; then
+if [ "$cur" != "surfacelineage-6.18" ]; then
   repo sync -c -j"$(nproc)" --no-tags --optimized-fetch
 fi
 
@@ -29,10 +29,10 @@ if ! git cat-file -e "${common_commit}^{commit}" 2>/dev/null; then
   remote="$(git remote | head -1)"
   git fetch --depth=1 "$remote" "$common_commit"
 fi
-if [ "$cur" = "surfacedroid-6.18" ]; then
+if [ "$cur" = "surfacelineage-6.18" ]; then
   base="$(git merge-base HEAD "$common_commit" 2>/dev/null || true)"
-  [ "$base" = "$common_commit" ] || { echo "common is on surfacedroid-6.18 but not based on $common_commit"; exit 1; }
-  echo "common already on surfacedroid-6.18 (based on pinned commit)"
+  [ "$base" = "$common_commit" ] || { echo "common is on surfacelineage-6.18 but not based on $common_commit"; exit 1; }
+  echo "common already on surfacelineage-6.18 (based on pinned commit)"
 else
   git checkout -q --detach "$common_commit"
   echo "common at $(git log -1 --oneline)"

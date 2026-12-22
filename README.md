@@ -28,11 +28,9 @@ Each device has a page with its hardware, what works and how it is set up:
 | `graphics/mesa/` | Build container and configuration for Mesa |
 | `kernel/manifest.txt` | Pinned kernel, linux-surface and KernelSU versions |
 | `kernel/patches/linux-surface/` | The linux-surface `patches/6.18` series, unchanged |
-| `kernel/patches/surfacedroid/` | SurfaceLineage's own kernel patches |
-| `kernel/devices/surfacedroid/` | Vendor module build: module list and kernel options |
+| `kernel/patches/surfacelineage/` | SurfaceLineage's own kernel patches |
+| `kernel/devices/surfacelineage/` | Vendor module build: module list and kernel options |
 | `scripts/` | Sync, build, image, USB and test scripts |
-
-Kernel paths, branches and build targets use the name `surfacedroid`.
 
 ## Requirements
 
@@ -129,7 +127,7 @@ scripts/lineage-test-qemu.sh   # boot the Android image in a virtual machine and
 The virtual machine has no display the kernel can use, so the second test checks startup, not the
 interface.
 
-`scripts/kernel-test-usb.sh` builds `../out/test-usb/surfacedroid-kernel-test.img`, which tests the kernel
+`scripts/kernel-test-usb.sh` builds `../out/test-usb/surfacelineage-kernel-test.img`, which tests the kernel
 on a Surface without Android. It shows a touch test pattern, plays a tone, scans for Wi-Fi and
 Bluetooth, and checks the sensors, battery, input devices and dock. It writes its results to
 `reports/<n>/` on the stick and powers off. It never writes to the internal drive.
@@ -149,8 +147,8 @@ stops if anything else is rejected. It then applies SurfaceLineage's own patches
 
 | Patch | Why |
 |---|---|
-| `0100-surfacedroid-fixups.patch` | Adds the rejected linux-surface parts, fixes an uninitialised variable in the camera power driver (`int3472`), and keeps the linux-surface IOMMU options out of AOSP's pKVM hypervisor build |
-| `0101-surfacedroid-kmi-symbol-list.patch` | Lists the kernel symbols the Surface modules use, so the kernel keeps exporting them |
+| `0100-surfacelineage-fixups.patch` | Adds the rejected linux-surface parts, fixes an uninitialised variable in the camera power driver (`int3472`), and keeps the linux-surface IOMMU options out of AOSP's pKVM hypervisor build |
+| `0101-surfacelineage-kmi-symbol-list.patch` | Lists the kernel symbols the Surface modules use, so the kernel keeps exporting them |
 | `0102-i915-gki-denied-symbols.patch` | Stops the Intel graphics driver using kernel functions that GKI modules may not call |
 | `0103-gki-i915-core-deps.patch` | Builds the core kernel features the Intel graphics driver needs into the kernel |
 | `0104-gki-x86-dmabuf-system-heap.patch` | Adds the memory heap Android's software video codecs need for playback and screen recording |

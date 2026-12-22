@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stage 1 kernel test: boot the SurfaceDroid kernel in QEMU (q35, KVM, OVMF) with a busybox
+# Stage 1 kernel test: boot the SurfaceLineage kernel in QEMU (q35, KVM, OVMF) with a busybox
 # initramfs and load every vendor module against the real GKI.
 #
 # Missing-hardware errors (ENODEV and the like) are expected in a VM. Unknown symbols,
@@ -34,9 +34,9 @@ mount -t sysfs sys /sys
 # GKI: built-in cmdline has console=ttynull and no legacy UARTs by default
 # (8250.nr_uarts=4 on the cmdline creates ttyS0); write to it directly
 exec >/dev/ttyS0 2>&1
-echo "=== SURFACEDROID QEMU TEST: $(uname -r) ==="
+echo "=== SURFACELINEAGE QEMU TEST: $(uname -r) ==="
 /bin/load-vendor-modules /dev/ttyS0
-echo "=== SURFACEDROID QEMU TEST DONE ==="
+echo "=== SURFACELINEAGE QEMU TEST DONE ==="
 poweroff -f
 EOF
 chmod +x "$ROOT/init"
@@ -60,7 +60,7 @@ timeout 600 qemu-system-x86_64 \
   -nic user,model=e1000e \
   -display none -serial "file:$OUT/serial.log" -monitor none -no-reboot || true
 
-grep -q '=== SURFACEDROID QEMU TEST DONE ===' "$OUT/serial.log" || { echo "FAIL: test did not complete (see $OUT/serial.log)"; exit 1; }
+grep -q '=== SURFACELINEAGE QEMU TEST DONE ===' "$OUT/serial.log" || { echo "FAIL: test did not complete (see $OUT/serial.log)"; exit 1; }
 sed -n '/^RESULT /p; /^MODULE-FAIL /p; /^REAL-ERROR /p; /^SUMMARY /p' "$OUT/serial.log" | tr -d '\r' > "$OUT/result.txt"
 cat "$OUT/result.txt"
 grep -q '^SUMMARY real_errors=0 ' "$OUT/result.txt"

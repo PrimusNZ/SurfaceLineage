@@ -1,4 +1,4 @@
-# Shared helpers for the SurfaceDroid kernel test images (sourced, not run).
+# Shared helpers for the SurfaceLineage kernel test images (sourced, not run).
 
 # Download the static busybox .deb (never installs it on the host).
 fetch_busybox_static() {
@@ -36,7 +36,7 @@ mount -t devpts devpts /dev/pts 2>/dev/null
 EOF
   install -m755 /dev/stdin "$root/bin/load-vendor-modules" <<'EOF'
 #!/bin/sh
-# Load every SurfaceDroid vendor module and classify failures.
+# Load every SurfaceLineage vendor module and classify failures.
 # Real failures: unknown symbols, symbol version mismatches, bad module format.
 # Anything else (no such device, missing firmware) is expected without the hardware.
 out="${1:-/dev/console}"

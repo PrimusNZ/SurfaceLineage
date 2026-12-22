@@ -1,7 +1,7 @@
 From 53e37c800568168dbb9d8e844f4092952c3d85fb Mon Sep 17 00:00:00 2001
-From: SurfaceDroid Build <build@surfacedroid.invalid>
+From: SurfaceLineage Build <build@surfacelineage.invalid>
 Date: Sat, 19 Dec 2026 14:33:54 +1300
-Subject: [PATCH] SurfaceDroid: 0103-gki-i915-core-deps.patch
+Subject: [PATCH] SurfaceLineage: 0103-gki-i915-core-deps.patch
 
 i915 selects RELAY and VMAP_PFN, which are core kernel code. As a vendor module on a GKI kernel those are missing (KMI strict mode: relay_*, vmap_pfn missing from ksymtab). Add DRM_I915_GKI_CORE_DEPS, which selects both, and enable it in the x86_64 gki_defconfig.
 

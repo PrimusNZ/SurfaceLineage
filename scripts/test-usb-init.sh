@@ -1,5 +1,5 @@
 #!/bin/sh
-# /init of the SurfaceDroid kernel test stick (busybox sh).
+# /init of the SurfaceLineage kernel test stick (busybox sh).
 # Loads every vendor module, exercises the Surface hardware, writes a report to the stick
 # (its own FAT partition, found by the test files on it), then powers off. Never mounts or writes internal disks.
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
@@ -32,7 +32,7 @@ for i in $(seq 1 30); do
     readlink -f "$p" | grep -q /usb || continue
     d=/dev/$(basename "$p")
     if mount -t vfat -o ro "$d" /mnt/probe 2>/dev/null; then
-      [ -e /mnt/probe/surfacedroid/bzImage ] && [ -e /mnt/probe/README.txt ] && USB="$d"
+      [ -e /mnt/probe/surfacelineage/bzImage ] && [ -e /mnt/probe/README.txt ] && USB="$d"
       umount /mnt/probe
     fi
     [ -n "$USB" ] && break

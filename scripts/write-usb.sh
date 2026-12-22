@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Write a SurfaceDroid image to the one approved USB stick (config/target-usb.conf), verify by
+# Write a SurfaceLineage image to the one approved USB stick (config/target-usb.conf), verify by
 # read-back. Refuses unless the /dev/disk/by-id link exists and resolves to a removable USB
 # disk with the configured serial and size that has nothing mounted. Never takes a /dev/sdX argument.
 # Default: writes only the image's data (sparse; plus the first 16 MiB of each partition, so old

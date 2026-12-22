@@ -1,4 +1,4 @@
-# SurfaceDroid kernel source pins
+# SurfaceLineage kernel source pins
 manifest_url=https://android.googlesource.com/kernel/manifest
 manifest_branch=common-android17-6.18
 # android17-6.18 tip on 2026-12-18 (6.18.39)

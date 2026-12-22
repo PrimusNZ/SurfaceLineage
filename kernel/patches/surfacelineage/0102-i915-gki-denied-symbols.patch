@@ -1,7 +1,7 @@
 From f9e3039fb11db5b189da1a2ef6466f2033962eb5 Mon Sep 17 00:00:00 2001
-From: SurfaceDroid Build <build@surfacedroid.invalid>
+From: SurfaceLineage Build <build@surfacelineage.invalid>
 Date: Sat, 19 Dec 2026 14:16:58 +1300
-Subject: [PATCH] SurfaceDroid: 0102-i915-gki-denied-symbols.patch
+Subject: [PATCH] SurfaceLineage: 0102-i915-gki-denied-symbols.patch
 
 i915 as a GKI vendor module may not import kernel_write, __symbol_get or __symbol_put (build/kernel/abi/symbols.deny). Fill shmem objects created from data through a CPU mapping, and only look up intel_ips when CONFIG_INTEL_IPS is enabled.
 
@@ -33,7 +33,7 @@ index 1944db508..b429eb968 100644
 -	file = obj->base.filp;
 -	err = kernel_write(file, data, size, &pos);
 +	/*
-+	 * SurfaceDroid: fill the object through a CPU mapping instead of
++	 * SurfaceLineage: fill the object through a CPU mapping instead of
 +	 * kernel_write(), which GKI vendor modules may not use. flush_map
 +	 * marks the pages dirty so shmem keeps the contents.
 +	 */
@@ -71,7 +71,7 @@ index 4da94098b..cf5f0a5f8 100644
  ips_ping_for_i915_load(void)
  {
 +	/*
-+	 * SurfaceDroid: symbol_get()/symbol_put() are not allowed for GKI
++	 * SurfaceLineage: symbol_get()/symbol_put() are not allowed for GKI
 +	 * vendor modules; only look up intel_ips when it can exist at all
 +	 * (Ironlake only).
 +	 */

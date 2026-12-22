@@ -1,14 +1,14 @@
 From ee00ac340d1a6a27b5f44b36449768ab5df4b57d Mon Sep 17 00:00:00 2001
-From: SurfaceDroid Build <build@surfacedroid.invalid>
+From: SurfaceLineage Build <build@surfacelineage.invalid>
 Date: Sat, 19 Dec 2026 14:15:21 +1300
-Subject: [PATCH] SurfaceDroid: 0101-surfacedroid-kmi-symbol-list.patch
+Subject: [PATCH] SurfaceLineage: 0101-surfacelineage-kmi-symbol-list.patch
 
 Change-Id: I0d122663cf90a80f8502f9c0666ce506a7dbc005
 ---
  BUILD.bazel                     |    1 +
- gki/x86_64/symbols/surfacedroid | 2092 +++++++++++++++++++++++++++++++
+ gki/x86_64/symbols/surfacelineage | 2092 +++++++++++++++++++++++++++++++
  2 files changed, 2093 insertions(+)
- create mode 100644 gki/x86_64/symbols/surfacedroid
+ create mode 100644 gki/x86_64/symbols/surfacelineage
 
 diff --git a/BUILD.bazel b/BUILD.bazel
 index a22354023..36290b513 100644
@@ -18,15 +18,15 @@ index a22354023..36290b513 100644
          # keep sorted
          "gki/x86_64/symbols/desktop",
          "gki/x86_64/symbols/kunit",
-+        "gki/x86_64/symbols/surfacedroid",
++        "gki/x86_64/symbols/surfacelineage",
          "gki/x86_64/symbols/virtual_device",
      ],
      visibility = ["//visibility:public"],
-diff --git a/gki/x86_64/symbols/surfacedroid b/gki/x86_64/symbols/surfacedroid
+diff --git a/gki/x86_64/symbols/surfacelineage b/gki/x86_64/symbols/surfacelineage
 new file mode 100644
 index 000000000..f94f2551d
 --- /dev/null
-+++ b/gki/x86_64/symbols/surfacedroid
++++ b/gki/x86_64/symbols/surfacelineage
 @@ -0,0 +1,2092 @@
 +[abi_symbol_list]
 +# commonly used symbols

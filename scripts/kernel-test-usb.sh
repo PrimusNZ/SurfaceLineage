@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Stage 2 kernel test: build a raw GPT USB image that boots the SurfaceDroid kernel on a
+# Stage 2 kernel test: build a raw GPT USB image that boots the SurfaceLineage kernel on a
 # Surface (UEFI, Secure Boot off) into a busybox initramfs. The image loads every vendor
 # module, exercises the hardware, writes a report to the stick, then powers off.
 #
 # The test only mounts the stick's own partition (label SDTEST). It never touches internal disks.
 #
 # Usage: scripts/kernel-test-usb.sh [dist-dir]   (default: newest ../out/kernel-*)
-# Output: ../out/test-usb/surfacedroid-kernel-test.img
+# Output: ../out/test-usb/surfacelineage-kernel-test.img
 #
 # Host tools: apt-get (downloads only, nothing is installed), dpkg-deb, python3, readelf,
 # cpio, zstd, depmod, sfdisk, mkfs.fat.
@@ -16,7 +16,7 @@ DIST="${1:-$(ls -d "$REPO_ROOT"/../out/kernel-* | sort | tail -1)}"
 DIST="$(cd "$DIST" && pwd)"
 OUTDIR="${TEST_USB_OUT:-$REPO_ROOT/../out/test-usb}"
 WORK="${WORK_DIR:-$REPO_ROOT/../work/test-usb}"
-IMG="$OUTDIR/surfacedroid-kernel-test.img"
+IMG="$OUTDIR/surfacelineage-kernel-test.img"
 IMG_MB=1024
 KREL="$(sed -n 's/^kernel_release=//p' "$DIST/gki-info.txt")"
 [ -n "$KREL" ] || { echo "no kernel_release in $DIST/gki-info.txt"; exit 1; }
@@ -140,20 +140,20 @@ export MTOOLS_SKIP_CHECK=1
 ESP_MB=$((IMG_MB - 2))
 mkfs.fat -F 32 -n SDTEST -C "$WORK/esp.img" $((ESP_MB * 1024)) >/dev/null
 E="$WORK/esp.img"
-"$MT/mmd" -i "$E" ::/EFI ::/EFI/BOOT ::/EFI/systemd ::/loader ::/loader/entries ::/surfacedroid ::/reports
+"$MT/mmd" -i "$E" ::/EFI ::/EFI/BOOT ::/EFI/systemd ::/loader ::/loader/entries ::/surfacelineage ::/reports
 "$MT/mcopy" -i "$E" "$SDBOOT" ::/EFI/BOOT/BOOTX64.EFI
 "$MT/mcopy" -i "$E" "$SDBOOT" ::/EFI/systemd/systemd-bootx64.efi
-"$MT/mcopy" -i "$E" "$DIST/bzImage" ::/surfacedroid/bzImage
-"$MT/mcopy" -i "$E" "$WORK/initramfs.img" ::/surfacedroid/initramfs.img
-printf 'default surfacedroid-test.conf\ntimeout 3\nconsole-mode keep\n' > "$WORK/loader.conf"
+"$MT/mcopy" -i "$E" "$DIST/bzImage" ::/surfacelineage/bzImage
+"$MT/mcopy" -i "$E" "$WORK/initramfs.img" ::/surfacelineage/initramfs.img
+printf 'default surfacelineage-test.conf\ntimeout 3\nconsole-mode keep\n' > "$WORK/loader.conf"
 cat > "$WORK/entry.conf" <<EOF
-title   SurfaceDroid kernel test ($KREL)
-linux   /surfacedroid/bzImage
-initrd  /surfacedroid/initramfs.img
+title   SurfaceLineage kernel test ($KREL)
+linux   /surfacelineage/bzImage
+initrd  /surfacelineage/initramfs.img
 options 8250.nr_uarts=4 console=ttyS0,115200 loglevel=4 rdinit=/init
 EOF
 cat > "$WORK/README.txt" <<EOF
-SurfaceDroid kernel test stick
+SurfaceLineage kernel test stick
 Kernel: $KREL
 
 Boot the Surface from this stick (Secure Boot off; hold Volume Down while pressing Power).
@@ -164,7 +164,7 @@ for about 20 seconds; you will also hear a short test tone.
 Reports are written to reports/<n>/ on this stick. It never writes to the internal SSD.
 EOF
 "$MT/mcopy" -i "$E" "$WORK/loader.conf" ::/loader/loader.conf
-"$MT/mcopy" -i "$E" "$WORK/entry.conf" ::/loader/entries/surfacedroid-test.conf
+"$MT/mcopy" -i "$E" "$WORK/entry.conf" ::/loader/entries/surfacelineage-test.conf
 "$MT/mcopy" -i "$E" "$WORK/README.txt" ::/README.txt
 
 echo "== GPT image"
