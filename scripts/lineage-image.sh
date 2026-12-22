@@ -11,7 +11,7 @@
 #   SurfaceLineage (debug)          Intel graphics, verbose kernel log
 # Every entry saves boot logs to /metadata/bootlog (userdebug). The Intel entry falls back to safe
 # graphics after 3 boots that never complete (systemd-boot boot counting).
-# SELinux enforcing; single slot, no A/B.
+# SELinux permissive until hardware bring-up is done (policy kept); single slot, no A/B.
 # Usage: scripts/lineage-image.sh [out-image] [userdata-GiB]
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -39,7 +39,7 @@ CMDLINE="firmware_class.path=/vendor/firmware log_buf_len=1M"
 rm -rf "$WORK"; mkdir -p "$WORK" "$(dirname "$IMG")"
 
 # Android bootconfig appended to the initrd (scripts/mkbootconfig.py)
-BOOTCONFIG_COMMON=(androidboot.hardware=surface
+BOOTCONFIG_COMMON=(androidboot.hardware=surface androidboot.selinux=permissive
   "androidboot.boot_part_uuid=$ESP_UUID" androidboot.force_normal_boot=1
   androidboot.verifiedbootstate=orange androidboot.veritymode=enforcing androidboot.serialno=SURFACELINEAGE
   androidboot.surfacelineage.bootlog=1)

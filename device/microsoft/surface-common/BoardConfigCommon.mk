@@ -50,6 +50,8 @@ BOARD_VENDOR_BOOTIMAGE_PARTITION_SIZE := 67108864
 BOARD_FLASH_BLOCK_SIZE := 4096
 BOARD_KERNEL_CMDLINE += firmware_class.path=/vendor/firmware log_buf_len=1M
 BOARD_BOOTCONFIG += androidboot.hardware=surface
+# SELinux permissive until the hardware bring-up is done; the policy stays.
+BOARD_BOOTCONFIG += androidboot.selinux=permissive
 
 # ------------------------------------------------------------------ partitions
 BOARD_SYSTEMIMAGE_FILE_SYSTEM_TYPE := erofs
