@@ -36,6 +36,10 @@ on post-fs-data
     mkdir /data/vendor/wifi 0770 wifi wifi
     mkdir /data/vendor/wifi/wpa 0770 wifi wifi
     mkdir /data/vendor/wifi/wpa/sockets 0770 wifi wifi
+    # Start wpa_supplicant now, before the Wi-Fi service: when the framework started it on demand,
+    # its first (boot-time) Wi-Fi start raced the supplicant's startup and left mlan0 attached
+    # inside wpa_supplicant, so every later attempt failed ("Failed to add interface mlan0").
+    start wpa_supplicant
 
 on boot
     # Bluetooth: btusb exposes hci0; the AOSP HAL uses the HCI user channel
