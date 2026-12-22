@@ -86,7 +86,10 @@ if ! git log --format=%s | grep -xF "$KSU_MSG" >/dev/null; then
   grep -q kernelsu drivers/Makefile || printf '\nobj-$(CONFIG_KSU) += kernelsu/\n' >> drivers/Makefile
   grep -q 'drivers/kernelsu/Kconfig' drivers/Kconfig || sed -i '/^endmenu/i source "drivers/kernelsu/Kconfig"' drivers/Kconfig
   D=arch/x86/configs/gki_defconfig
-  grep -q '^CONFIG_KSU=y' "$D" || printf 'CONFIG_KSU=y\nCONFIG_KSU_X86_PATCH_SYSCALL_DISPATCHER=y\n' >> "$D"
+  # savedefconfig order (GKI checks it): CONFIG_KSU defaults to y; the dispatcher option goes
+  # after CONFIG_INTERCONNECT (drivers/kernelsu is sourced at the end of the drivers menu)
+  grep -q '^CONFIG_KSU_X86_PATCH_SYSCALL_DISPATCHER=y' "$D" || \
+    sed -i '/^CONFIG_INTERCONNECT=y$/a CONFIG_KSU_X86_PATCH_SYSCALL_DISPATCHER=y' "$D"
   git add -A
   git_c commit -q -m "$KSU_MSG"
 fi
