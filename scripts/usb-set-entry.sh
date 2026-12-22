@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Choose which systemd-boot entry the SP3 boots by default, by editing only loader/loader.conf on
+# Choose which systemd-boot entry the Surface boots by default, by editing only loader/loader.conf on
 # the approved stick's EFI partition (no keyboard needed on the tablet).
 # Usage: scripts/usb-set-entry.sh <intel|safe|debug>
 set -euo pipefail

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Build Mesa for SurfaceLineage (Android x86_64, NDK cross build in a Docker container) and stage it
 # as Android prebuilts.
-#   Surface Pro 3 (Haswell, Gen7.5): crocus (EGL/GLES) + hasvk (Vulkan).
+#   Haswell (Gen7.5): crocus (EGL/GLES) + hasvk (Vulkan).
 #   Later Surfaces (Gen9+): iris + anv, to be added to the driver lists.
 #   The Intel drivers precompile internal OpenCL C shaders, so a host mesa_clc/vtn_bindgen2 is built
 #   first (stage 1, with LLVM 19, cached in ../work/mesa/clc).

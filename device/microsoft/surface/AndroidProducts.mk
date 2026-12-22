@@ -1,6 +1,6 @@
 # SurfaceLineage products
 PRODUCT_MAKEFILES := \
-    $(LOCAL_DIR)/lineage_sp3.mk
+    $(LOCAL_DIR)/lineage_surface.mk
 
 COMMON_LUNCH_CHOICES := \
-    lineage_sp3-cp2a-userdebug
+    lineage_surface-cp2a-userdebug

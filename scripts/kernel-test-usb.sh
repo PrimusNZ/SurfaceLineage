@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Stage 2 kernel test: build a raw GPT USB image that boots the SurfaceDroid kernel on a
-# Surface Pro 3 (UEFI, Secure Boot off) into a busybox initramfs. The image loads every vendor
+# Surface (UEFI, Secure Boot off) into a busybox initramfs. The image loads every vendor
 # module, exercises the hardware, writes a report to the stick, then powers off.
 #
 # The test only mounts the stick's own partition (label SDTEST). It never touches internal disks.
@@ -156,7 +156,7 @@ cat > "$WORK/README.txt" <<EOF
 SurfaceDroid kernel test stick
 Kernel: $KREL
 
-Boot the Surface Pro 3 from this stick (Secure Boot off; hold Volume Down while pressing Power).
+Boot the Surface from this stick (Secure Boot off; hold Volume Down while pressing Power).
 The test runs by itself, takes about 3 minutes, and powers the tablet off when done.
 When a colour test pattern appears, touch and drag on the screen with your finger(s) (and the pen if you have one)
 for about 20 seconds; you will also hear a short test tone.

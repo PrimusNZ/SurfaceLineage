@@ -1,4 +1,4 @@
-<!-- SurfaceLineage: external (UVC) camera provider settings. Surface Pro 3: "Microsoft LifeCam
+<!-- SurfaceLineage: external (UVC) camera provider settings. The "Microsoft LifeCam
      Front" and "Microsoft LifeCam Rear" are USB UVC cameras. No video node is ignored (each UVC
      camera also has a metadata node, which the provider skips because it can't capture).
      Note: the stock provider reports every camera as LENS_FACING_EXTERNAL; front/rear needs a

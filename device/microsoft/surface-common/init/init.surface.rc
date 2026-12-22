@@ -47,7 +47,7 @@ on boot
     chmod 0660 /dev/rfkill
 
 on boot
-    # SP3: the Marvell Wi-Fi driver (mwifiex) fails to suspend, which aborts every suspend attempt
+    # The Marvell Wi-Fi driver (mwifiex) fails to suspend, which aborts every suspend attempt
     # and makes the power button unreliable. Until that is fixed in the kernel, keep the system
     # awake with a kernel wake lock; the display still turns off and on normally.
     write /sys/power/wake_lock surfacelineage_no_suspend

@@ -7,7 +7,7 @@ modalias_handling enabled
 /dev/rfkill               0660   bluetooth  bluetooth
 /dev/rtc0                 0640   system     system
 /dev/hidraw*              0660   system     system
-# UVC cameras (SP3: LifeCam Front/Rear): the external camera provider runs as cameraserver (group camera)
+# UVC cameras (LifeCam Front/Rear): the external camera provider runs as cameraserver (group camera)
 /dev/video*               0660   system     camera
 
 # IIO sensors (HID sensor hub): the sensor HAL reads and enables them through sysfs

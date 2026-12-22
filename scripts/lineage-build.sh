@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Build SurfaceLineage in the LineageOS tree.
 # Usage: scripts/lineage-build.sh [product] [variant] [-- extra m arguments]
-#   default: lineage_sp3 userdebug, release config cp2a (LineageOS 24.0, vendor/lineage/vars/aosp_target_release)
+#   default: lineage_surface userdebug, release config cp2a (LineageOS 24.0, vendor/lineage/vars/aosp_target_release)
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TREE="${LINEAGE_DIR:-$REPO_ROOT/../lineage}"
-PRODUCT="${1:-lineage_sp3}"
+PRODUCT="${1:-lineage_surface}"
 VARIANT="${2:-userdebug}"
 RELEASE="${LINEAGE_RELEASE:-cp2a}"
 shift $(( $# > 2 ? 2 : $# )); [ "${1:-}" = "--" ] && shift

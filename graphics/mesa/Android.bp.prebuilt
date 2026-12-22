@@ -1,5 +1,5 @@
 // SurfaceLineage Mesa prebuilts, staged by scripts/mesa-build.sh (do not edit in the AOSP tree).
-// Intel Gen7.5 (Surface Pro 3): crocus for EGL/GLES, hasvk for Vulkan.
+// Intel Gen7.5 (Haswell): crocus for EGL/GLES, hasvk for Vulkan.
 // Mesa's own libdrm is not shipped: AOSP's vendor libdrm provides the same libdrm core ABI.
 
 soong_namespace {}

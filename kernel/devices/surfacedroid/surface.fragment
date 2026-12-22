@@ -1,4 +1,4 @@
-# SurfaceDroid: Surface Pro 3 vendor-module fragment, applied on top of gki_defconfig
+# SurfaceDroid: Surface vendor-module fragment, applied on top of gki_defconfig
 # Vendor modules are unsigned (only GKI modules are signed); KMI tooling relies on this.
 # CONFIG_MODULE_SIG_ALL is not set
 # Graphics: Intel Haswell (Gen7.5)
@@ -22,7 +22,7 @@ CONFIG_BT_BNEP_MC_FILTER=y
 CONFIG_BT_BNEP_PROTO_FILTER=y
 # Touchscreen + pen: N-trig digitiser
 CONFIG_HID_NTRIG=m
-# I2C buses: the SP3 touchscreen/pen (NTRG0001) and sensor hub are HID-over-I2C on the
+# I2C buses: the Surface touchscreen/pen (NTRG0001) and sensor hub are HID-over-I2C on the
 # Lynxpoint LPSS I2C controllers (ACPI mode); later Surfaces use LPSS in PCI mode
 CONFIG_I2C_DESIGNWARE_CORE=m
 CONFIG_I2C_DESIGNWARE_PLATFORM=m
@@ -31,7 +31,7 @@ CONFIG_PINCTRL_LYNXPOINT=m
 CONFIG_MFD_INTEL_LPSS_ACPI=m
 CONFIG_MFD_INTEL_LPSS_PCI=m
 CONFIG_DW_DMAC=m
-# Storage: the SP3's internal SSD is SATA (AHCI). The GKI has no libata, so an installed
+# Storage: the Surface's internal SSD is SATA (AHCI). The GKI has no libata, so an installed
 # system needs these in the first-stage ramdisk (vendor_boot) to mount super/userdata.
 CONFIG_ATA=m
 CONFIG_SATA_AHCI=m

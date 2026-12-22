@@ -1,4 +1,4 @@
-# SurfaceLineage board configuration for the Surface Pro 3.
+# SurfaceLineage board configuration for Microsoft Surface devices.
 SURFACE_KERNEL_DIR := vendor/surfacelineage/kernel
 # First stage: SATA for the internal SSD (libata + AHCI are vendor modules on the GKI)
 SURFACE_RAMDISK_MODULES := libata.ko libahci.ko ahci.ko

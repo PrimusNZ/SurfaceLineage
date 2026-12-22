@@ -5,7 +5,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 source "$REPO_ROOT/scripts/lib-target-usb.sh"
 check_target_usb
-OUT="${1:-$REPO_ROOT/../out/sp3-android-$(date -u +%Y%m%d-%H%M)}"
+OUT="${1:-$REPO_ROOT/../out/surface-android-$(date -u +%Y%m%d-%H%M)}"
 META="$(target_part metadata)"
 MNT="$(mktemp -d)"
 mount -o ro,noload "$META" "$MNT"

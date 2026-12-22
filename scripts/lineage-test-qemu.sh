@@ -6,7 +6,7 @@
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TOP="$(cd "$REPO_ROOT/.." && pwd)"
-IMG="${1:-$TOP/out/android/surfacelineage-sp3.img}"
+IMG="${1:-$TOP/out/android/surfacelineage.img}"
 SECS="${2:-300}"
 OUT="${OUT_DIR:-$TOP/out/android/qemu-test}"
 MT="$TOP/work/test-usb/sysroot/usr/bin"

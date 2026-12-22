@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SurfaceLineage primary module (AOSP AIDL audio HAL on ALSA).
-     Surface Pro 3: Realtek ALC288 (speakers, headphone jack, built-in and headset mics) on the
+     Realtek ALC288 (speakers, headphone jack, built-in and headset mics) on the
      PCH HDA controller, and HDMI/DP audio on the Haswell display HDA controller. -->
 <module name="primary" halVersion="3.0">
     <attachedDevices>

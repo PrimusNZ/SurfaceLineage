@@ -4,6 +4,6 @@ allow hal_graphics_composer_default sysfs_backlight:dir r_dir_perms;
 allow hal_graphics_composer_default sysfs_backlight:file rw_file_perms;
 allow hal_graphics_composer_default sysfs_gpu:file r_file_perms;
 allow hal_graphics_composer_default hal_graphics_allocator_default_tmpfs:file { read write map getattr };
-# drm_hwcomposer imports gralloc buffers through the allocator/mapper (seen enforcing on the SP3:
+# drm_hwcomposer imports gralloc buffers through the allocator/mapper (seen enforcing on the Surface:
 # "gralloc-mapper is missing" when the IAllocator lookup was denied)
 hal_client_domain(hal_graphics_composer_default, hal_graphics_allocator)

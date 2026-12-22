@@ -139,7 +139,7 @@ kernel_build(
     module_outs = _SURFACEDROID_MODULES,
     post_defconfig_fragments = [
         "surface-6.18.config",
-        "surface-sp3.fragment",
+        "surface.fragment",
     ],
     strip_modules = True,
 )
