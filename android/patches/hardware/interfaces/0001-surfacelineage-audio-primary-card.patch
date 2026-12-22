@@ -16,10 +16,10 @@ index 87dcc3b..52ac273 100644
              primary::PrimaryMixer::kInvalidAlsaCard, primary::PrimaryMixer::kInvalidAlsaDevice};
  
 diff --git a/audio/aidl/default/primary/PrimaryMixer.cpp b/audio/aidl/default/primary/PrimaryMixer.cpp
-index 577d010..060b8d4 100644
+index 577d010..048a90b 100644
 --- a/audio/aidl/default/primary/PrimaryMixer.cpp
 +++ b/audio/aidl/default/primary/PrimaryMixer.cpp
-@@ -18,8 +18,55 @@
+@@ -18,8 +18,58 @@
  
  #include "PrimaryMixer.h"
  
@@ -56,19 +56,22 @@ index 577d010..060b8d4 100644
 +void PrimaryMixer::initDefaultControls(int card) {
 +    struct mixer* mixer = mixer_open(card);
 +    if (mixer == nullptr) return;
-+    for (const char* name : {"Master Playback Switch", "Speaker Playback Switch",
-+                             "Headphone Playback Switch", "PCM Playback Switch"}) {
++    for (const char* name : {"Master Playback Switch", "Speaker Playback Switch", "Line Out Playback Switch",
++                             "Bass Speaker Playback Switch", "Headphone Playback Switch",
++                             "PCM Playback Switch"}) {
 +        if (struct mixer_ctl* ctl = mixer_get_ctl_by_name(mixer, name)) {
 +            for (unsigned i = 0; i < mixer_ctl_get_num_values(ctl); i++) mixer_ctl_set_value(ctl, i, 1);
 +        }
 +    }
-+    for (const char* name : {"Master Playback Volume", "Speaker Playback Volume",
-+                             "Headphone Playback Volume", "PCM Playback Volume"}) {
++    for (const char* name : {"Master Playback Volume", "Speaker Playback Volume", "Line Out Playback Volume",
++                             "Bass Speaker Playback Volume", "Headphone Playback Volume",
++                             "PCM Playback Volume"}) {
 +        if (struct mixer_ctl* ctl = mixer_get_ctl_by_name(mixer, name)) {
 +            mixer_ctl_set_percent(ctl, 0, 80);
 +            for (unsigned i = 1; i < mixer_ctl_get_num_values(ctl); i++) mixer_ctl_set_percent(ctl, i, 80);
 +        }
 +    }
++    LOG(INFO) << "primary ALSA card " << card << ": output controls unmuted";
 +    mixer_close(mixer);
 +}
 +

@@ -1,19 +1,26 @@
 # SurfaceLineage bring-up: save the kernel log, logcat and device state to /metadata/bootlog
 # (/metadata is ext4 and unencrypted: readable from another computer). Every 30 s for the first
-# 5 minutes, then every 2 minutes for as long as the system runs (latest snapshot only).
-L=/metadata/bootlog
+# 5 minutes, then every 2 minutes for as long as the system runs (latest snapshot per boot).
+# One folder per boot (boot-N), the last 5 kept.
+B=/metadata/bootlog
+mkdir -p $B
+n=$(cat $B/boot_count 2>/dev/null || echo 0); n=$((n + 1)); echo $n > $B/boot_count
+L=$B/boot-$n
 mkdir -p $L
-n=$(cat $L/boot_count 2>/dev/null || echo 0); n=$((n + 1)); echo $n > $L/boot_count
+rm -rf $B/boot-$((n - 5))
 snap() {
   dmesg > $L/dmesg.txt
   logcat -d -b all -v threadtime > $L/logcat.txt
   getprop > $L/props.txt
   ps -A > $L/ps.txt
-  ls -l /dev/dri /dev/input /dev/snd /sys/class/drm > $L/dev.txt 2>&1
+  ls -l /dev/dri /dev/input /dev/snd /dev/dma_heap /sys/class/drm /sys/class/net /sys/class/bluetooth > $L/dev.txt 2>&1
   { cat /proc/cmdline; echo; cat /proc/asound/cards; echo; ip -d link; echo; ip addr;
     echo; cat /sys/class/rfkill/*/name /sys/class/rfkill/*/soft /sys/class/rfkill/*/hard; } > $L/state.txt 2>&1
   dumpsys wifi > $L/dumpsys-wifi.txt 2>&1
   dumpsys media.audio_flinger > $L/dumpsys-audio.txt 2>&1
+  { for c in /proc/asound/card*/codec#*; do echo "== $c"; cat $c; done
+    for n in 0 1 2; do [ -e /dev/snd/controlC$n ] && { echo "== tinymix -D $n"; tinymix -D $n; }; done; } > $L/audio-mixer.txt 2>&1
+  dumpsys bluetooth_manager > $L/dumpsys-bt.txt 2>&1
   date > $L/last_snapshot.txt
   sync
 }

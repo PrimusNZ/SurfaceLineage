@@ -130,6 +130,8 @@ PRODUCT_PACKAGES += android.hardware.camera.provider-V1-external-service
 # ------------------------------------------------------------------ debugging (userdebug)
 ifneq ($(TARGET_BUILD_VARIANT),user)
 PRODUCT_PRODUCT_PROPERTIES += persist.logd.logpersistd=logcatd persist.logd.logpersistd.size=16
+# Bigger log buffers so the boot log covers a whole test session
+PRODUCT_PRODUCT_PROPERTIES += ro.logd.size=16M
 # Bring-up: boot logs to /metadata/bootlog and systemd-boot boot assessment (scripts/aosp-image.sh)
 PRODUCT_COPY_FILES += \
     device/microsoft/surface-common/init/surface-bootlog.rc:$(TARGET_COPY_OUT_PRODUCT)/etc/init/surface-bootlog.rc \
@@ -138,6 +140,14 @@ PRODUCT_COPY_FILES += \
 endif
 PRODUCT_PRODUCT_PROPERTIES += ro.adb.secure=1
 PRODUCT_VENDOR_PROPERTIES += media.c2.hal.selection=aidl
+# Codec2 input surfaces (screen recording, camera/GPU-to-encoder) in-process: there is no OMX and
+# no Codec2 InputSurface service, and without this mediaserver crashes in createInputSurface().
+# Linear buffers from DMA-BUF heaps. Same as Cuttlefish.
+PRODUCT_VENDOR_PROPERTIES += \
+    debug.stagefright.c2inputsurface=-1 \
+    debug.c2.use_dmabufheaps=1
+# Audio diagnostics (userdebug)
+PRODUCT_PACKAGES_DEBUG += tinymix tinyplay tinypcminfo
 
 # Apps not shipped: Recorder, Twelve (music), Contacts (remove-packages/Android.mk)
 PRODUCT_PACKAGES += SurfaceLineageRemovePackages

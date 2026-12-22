@@ -15,7 +15,9 @@ rm -rf "$K"; mkdir -p "$K/system_dlkm" "$K/vendor_dlkm" "$K/firmware/mrvl"
 cp "$DIST/bzImage" "$K/kernel"
 echo "$KREL" > "$K/kernel_release"
 # GKI modules: signed by the same build as the kernel (MODULE_SIG_PROTECT)
-tar xzf "$DIST/system_dlkm_staging_archive.tar.gz" -C "$K/system_dlkm" --strip-components=4 --wildcards './flatten/lib/modules/*.ko'
+# -m: the archive stores 1970 mtimes; without fresh ones the build keeps the previous kernel's
+# (differently signed) GKI modules in system_dlkm.img
+tar xzmf "$DIST/system_dlkm_staging_archive.tar.gz" -C "$K/system_dlkm" --strip-components=4 --wildcards './flatten/lib/modules/*.ko'
 # Vendor modules
 while read -r ko; do cp "$DIST/$ko" "$K/vendor_dlkm/"; done < "$DIST/vendor_modules.load"
 # Firmware: Marvell 88W8897 from Debian's firmware-libertas (downloaded by kernel-test-usb.sh) and
