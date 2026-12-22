@@ -1,0 +1,16 @@
+SurfaceDroid: x86 GKI builds in the DMA-BUF system heap (/dev/dma_heap/system).
+Without it every Codec2 software codec fails to allocate buffers (media playback, screen
+recording).
+
+diff --git a/arch/x86/configs/gki_defconfig b/arch/x86/configs/gki_defconfig
+index 04bd7daa2..11e886d9e 100644
+--- a/arch/x86/configs/gki_defconfig
++++ b/arch/x86/configs/gki_defconfig
+@@ -584,6 +584,7 @@ CONFIG_RTC_LIB_KUNIT_TEST=m
+ CONFIG_SW_SYNC=y
+ CONFIG_UDMABUF=y
+ CONFIG_DMABUF_HEAPS=y
++CONFIG_DMABUF_HEAPS_SYSTEM=y
+ CONFIG_UIO=y
+ CONFIG_VIRTIO_PCI=m
+ CONFIG_VIRTIO_BALLOON=m

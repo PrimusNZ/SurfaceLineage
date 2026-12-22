@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- User switching off by default (AOSP turns it on for tablets); Settings > System > Users
+         "Allow multiple users" turns it on. -->
+    <bool name="config_showUserSwitcherByDefault">false</bool>
+</resources>

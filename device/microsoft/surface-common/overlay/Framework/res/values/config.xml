@@ -5,4 +5,7 @@
     <!-- Always show the navigation bar, with 3-button navigation (0 = 3 buttons) by default -->
     <bool name="config_showNavigationBar">true</bool>
     <integer name="config_navBarInteractionMode">0</integer>
+    <!-- User switching off by default; creating a user does not turn it on -->
+    <bool name="config_showUserSwitcherByDefault">false</bool>
+    <bool name="config_enableUserSwitcherUponUserCreation">false</bool>
 </resources>
