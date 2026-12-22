@@ -138,3 +138,6 @@ PRODUCT_COPY_FILES += \
 endif
 PRODUCT_PRODUCT_PROPERTIES += ro.adb.secure=1
 PRODUCT_VENDOR_PROPERTIES += media.c2.hal.selection=aidl
+
+# Apps not shipped: Recorder, Twelve (music), Contacts (remove-packages/Android.mk)
+PRODUCT_PACKAGES += SurfaceLineageRemovePackages

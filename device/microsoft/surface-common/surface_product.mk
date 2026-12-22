@@ -20,7 +20,7 @@
 
 # Includes all AOSP product packages
 $(call inherit-product, $(SRC_TARGET_DIR)/product/handheld_product.mk)
-# SurfaceLineage: Wi-Fi-only tablet, no Dialer (telephony_product.mk); Contacts is kept below
+# SurfaceLineage: Wi-Fi-only tablet, no Dialer (telephony_product.mk); no Contacts app (ContactsProvider stays)
 
 # Default AOSP sounds
 ifeq ($(LINEAGE_BUILD),)
@@ -47,5 +47,3 @@ PRODUCT_COPY_FILES += \
     device/sample/etc/apns-full-conf.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/apns-conf.xml
 endif
 
-# Contacts (from telephony_product.mk, without the Dialer)
-PRODUCT_PACKAGES += Contacts
