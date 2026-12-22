@@ -2,4 +2,6 @@
 <resources>
     <!-- 5 minutes screen timeout (AOSP default: 1 minute) -->
     <integer name="def_screen_off_timeout">300000</integer>
+    <!-- Auto-rotate on by default (tablet) -->
+    <bool name="def_accelerometer_rotation">true</bool>
 </resources>
