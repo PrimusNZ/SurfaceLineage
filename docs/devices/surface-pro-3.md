@@ -24,9 +24,9 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Screen recording | ❌ | Device sound records with clicks, and recordings with the microphone are silent. Fixes waiting for the next build |
 | Bluetooth pairing (Marvell 88W8897) | ✅ | |
 | Bluetooth audio, keyboards and mice | ❔ | |
-| Bluetooth internet sharing | ❌ | The link drops because Android treats the Bluetooth chip's older encryption as an attack. Fix waiting for the next build |
+| Bluetooth internet sharing | ✅ | Works, at the usual low Bluetooth speed |
 | Wi-Fi (Marvell 88W8897) | ✅ | Stays connected while the screen is off |
-| Cameras (front and rear, USB) | ❌ | Both are detected, but the camera app cannot start them. Fix waiting for the next build |
+| Cameras (front and rear, USB) | ✅ | Photos work. Video recording and front/rear labels: fixes waiting for the next build |
 | Battery | ✅ | |
 | Device name and maker | ✅ | Read from the firmware |
 | Suspend | ❌ | Turned off, see [Suspend](#suspend) |

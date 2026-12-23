@@ -1,0 +1,29 @@
+--- a/camera/device/default/ExternalCameraDevice.cpp
++++ b/camera/device/default/ExternalCameraDevice.cpp
+@@ -286,6 +286,26 @@
+         return ret;
+     }
+ 
++    // SurfaceLineage: report built-in cameras as front or back from their V4L2 name (Surface
++    // cameras are USB devices named e.g. "Microsoft LifeCam Front" / "... Rear"), so apps open
++    // the back camera by default and the switch button works. Other cameras stay external.
++    {
++        struct v4l2_capability cap = {};
++        if (ioctl(fd.get(), VIDIOC_QUERYCAP, &cap) == 0) {
++            const std::string card(reinterpret_cast<const char*>(cap.card));
++            uint8_t facing = ANDROID_LENS_FACING_EXTERNAL;
++            if (card.find("Front") != std::string::npos) {
++                facing = ANDROID_LENS_FACING_FRONT;
++            } else if (card.find("Rear") != std::string::npos ||
++                       card.find("Back") != std::string::npos) {
++                facing = ANDROID_LENS_FACING_BACK;
++            }
++            ALOGI("%s: %s \"%s\": lens facing %d", __FUNCTION__, mDevicePath.c_str(),
++                  card.c_str(), facing);
++            mCameraCharacteristics.update(ANDROID_LENS_FACING, &facing, 1);
++        }
++    }
++
+     ret = initCameraControlsCharsKeys(fd.get(), &mCameraCharacteristics);
+     if (ret != OK) {
+         ALOGE("%s: init camera control characteristics key failed: errorno %d", __FUNCTION__, ret);

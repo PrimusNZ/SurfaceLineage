@@ -17,7 +17,7 @@
         <FpsList>
             <Limit width="640" height="480" fpsBound="30.0"/>
             <Limit width="1280" height="720" fpsBound="30.0"/>
-            <Limit width="1920" height="1080" fpsBound="15.0"/>
+            <Limit width="1920" height="1080" fpsBound="30.0"/>
             <Limit width="3264" height="2448" fpsBound="15.0"/>
         </FpsList>
     </Device>

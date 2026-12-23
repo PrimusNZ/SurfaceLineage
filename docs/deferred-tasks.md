@@ -9,10 +9,6 @@ separate Wi-Fi Direct interface, so wpa_supplicant would use the main Wi-Fi inte
 and stop offering mlan0 as normal Wi-Fi. To bring it back, wpa_supplicant's Android interface code
 needs to register mlan0 as both a normal Wi-Fi and a Wi-Fi Direct interface.
 
-## Cameras reported as front and rear
-The USB camera provider reports every camera as "external". Once the cameras work, make it report
-the "Microsoft LifeCam Front" as the front camera and the "Rear" one as the back camera.
-
 ## Wi-Fi during suspend
 The Marvell Wi-Fi driver fails to suspend, so a wake lock keeps the tablet awake (the screen still
 turns off). Fix suspend and resume in the kernel driver, then remove the wake lock.
