@@ -7,5 +7,4 @@ prebuilt_etc {
     relative_install_path: "wifi",
     vendor: true,
     installable: false,
-    apex_available: ["com.android.hardware.wpa_supplicant"],
 }
