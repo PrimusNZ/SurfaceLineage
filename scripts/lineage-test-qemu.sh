@@ -14,8 +14,10 @@ export MTOOLS_SKIP_CHECK=1
 mkdir -p "$OUT"
 TEST_IMG="$OUT/test.img"
 cp --sparse=always "$IMG" "$TEST_IMG"
-printf 'default surfacelineage-safe.conf\ntimeout 1\nconsole-mode keep\n' > "$OUT/loader.conf"
-"$MT/mcopy" -o -i "$TEST_IMG@@1M" "$OUT/loader.conf" ::/loader/loader.conf
+# Boot the safe-graphics entry (rEFInd entry 2) after 1 second
+"$MT/mcopy" -o -i "$TEST_IMG@@1M" ::/EFI/BOOT/refind.conf "$OUT/refind.conf"
+sed -i -e 's/^default_selection .*/default_selection 2/' -e 's/^timeout .*/timeout 1/' "$OUT/refind.conf"
+"$MT/mcopy" -o -i "$TEST_IMG@@1M" "$OUT/refind.conf" ::/EFI/BOOT/refind.conf
 # SELinux: permissive like the image (QEMU_SELINUX=enforcing to test the policy), so one run
 # shows every denial without blocking boot. Same params as the image's safe entry otherwise.
 ESP_UUID="$(sfdisk --part-uuid "$TEST_IMG" 1)"

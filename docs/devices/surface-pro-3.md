@@ -58,6 +58,7 @@ The linux-surface suspend workarounds for this driver cover the Surface Pro 4 an
 
 ## Other details
 
-- The Type Cover does not work in the boot menu. Use `scripts/usb-set-entry.sh` to choose the default entry.
+- The Type Cover does not work in the boot menu; use touch, or `scripts/usb-set-entry.sh` to choose the
+  default entry.
 - `surface_gpe` does not load, which is expected: it only supports the Surface Pro 4 and later. The lid
   works through ACPI.

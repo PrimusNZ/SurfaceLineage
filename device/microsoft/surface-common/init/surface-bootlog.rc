@@ -10,14 +10,3 @@ service surfacelineage_bootlog /system/bin/sh /product/etc/surfacelineage/bootlo
     group root system log
     seclabel u:r:su:s0
     disabled
-
-# Boot assessment: reset systemd-boot's try counter after a completed boot
-on property:sys.boot_completed=1 && property:ro.build.type=userdebug
-    start surfacelineage_bootbless
-
-service surfacelineage_bootbless /system/bin/sh /product/etc/surfacelineage/bootbless.sh
-    user root
-    group root system
-    seclabel u:r:su:s0
-    oneshot
-    disabled

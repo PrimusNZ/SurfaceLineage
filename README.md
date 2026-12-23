@@ -65,7 +65,8 @@ scripts/kernel-test-usb.sh   # build the kernel test image
 ```
 
 Run `kernel-test-usb.sh` at least once, even if you don't use its image: it also downloads the Marvell
-firmware, systemd-boot and mtools that the Android steps need.
+firmware and mtools that the Android steps need. The Android image step downloads the rEFInd boot
+menu from Debian's package archive the first time it runs.
 
 ### 2. Android
 
@@ -97,7 +98,7 @@ file.
 ## Booting on a Surface
 
 Turn Secure Boot off, then hold Volume Down while pressing Power to boot from the stick. The boot menu
-has three entries:
+(rEFInd) works by touch or mouse and starts the first entry after 5 seconds. It has three entries:
 
 | Entry | Use |
 |---|---|
@@ -105,8 +106,7 @@ has three entries:
 | SurfaceLineage (safe graphics) | Software rendering, for virtual machines and unsupported GPUs |
 | SurfaceLineage (debug) | Intel graphics with a detailed kernel log |
 
-If the normal entry fails to finish starting three times, safe graphics becomes the default. The Type
-Cover does not work in the boot menu, so these scripts change a written stick from the build computer:
+These scripts change a written stick from the build computer:
 
 ```sh
 scripts/usb-set-entry.sh <intel|safe|debug>             # choose the default boot entry
