@@ -122,6 +122,13 @@ PRODUCT_PACKAGES += \
 PRODUCT_VENDOR_PROPERTIES += \
     wifi.interface=mlan0
 
+# ------------------------------------------------------------------ screen recording
+# No hardware video encoder: record the screen at 1080x720 and at most 30 fps so software
+# encoding keeps up (android/patches/frameworks/base).
+PRODUCT_SYSTEM_EXT_PROPERTIES += \
+    ro.surfacelineage.screenrecord.max_size=1080 \
+    ro.surfacelineage.screenrecord.max_fps=30
+
 # ------------------------------------------------------------------ time zone
 # No phone network or location source: set the time zone from the public IP address over HTTPS
 # (timezone/). Network time (NTP) is Android's default and needs nothing extra.

@@ -17,11 +17,11 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Auto-rotate | ✅ | |
 | Auto-brightness | ❔ | Turned on by default from the next build |
 | Speakers | ✅ | |
-| Microphone | ❌ | Records, but the audio service inserts short silences. Fix waiting for the next build |
+| Microphone | ❌ | Records, but drops about a sixth of the sound (stutters). Fix waiting for the next build |
 | Headphone jack | ❔ | |
 | HDMI/DisplayPort audio | ❔ | |
 | Media playback | ✅ | Picture and sound, including YouTube in a browser |
-| Screen recording | ❌ | Device sound records with clicks, and recordings with the microphone are silent. Fixes waiting for the next build |
+| Screen recording | ❌ | Records both sound sources, but the video is choppy and the sound garbled. Fixes waiting for the next build |
 | Bluetooth pairing (Marvell 88W8897) | ✅ | |
 | Bluetooth audio, keyboards and mice | ❔ | |
 | Bluetooth internet sharing | ✅ | Works, at the usual low Bluetooth speed |

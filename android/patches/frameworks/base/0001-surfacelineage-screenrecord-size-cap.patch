@@ -1,0 +1,35 @@
+diff --git a/packages/SystemUI/src/com/android/systemui/screenrecord/ScreenMediaRecorder.java b/packages/SystemUI/src/com/android/systemui/screenrecord/ScreenMediaRecorder.java
+index f8072c678..6dc81e621 100644
+--- a/packages/SystemUI/src/com/android/systemui/screenrecord/ScreenMediaRecorder.java
++++ b/packages/SystemUI/src/com/android/systemui/screenrecord/ScreenMediaRecorder.java
+@@ -48,6 +48,7 @@ import android.os.Handler;
+ import android.os.IBinder;
+ import android.os.RemoteException;
+ import android.os.ServiceManager;
++import android.os.SystemProperties;
+ import android.provider.MediaStore;
+ import android.text.format.DateUtils;
+ import android.util.DisplayMetrics;
+@@ -210,8 +211,20 @@ public class ScreenMediaRecorder {
+         display.getRealMetrics(metrics);
+         int refreshRate = mLowQuality ? LOW_VIDEO_FRAME_RATE : (int) display.getRefreshRate();
+         if (mMaxRefreshRate != 0 && refreshRate > mMaxRefreshRate) refreshRate = mMaxRefreshRate;
+-        VideoParameters videoParameters = getSupportedSize(metrics.widthPixels,
+-                metrics.heightPixels, refreshRate);
++        // SurfaceLineage: devices without a hardware video encoder can't encode the full screen
++        // in real time. ro.surfacelineage.screenrecord.max_size caps the longer side of the
++        // recording, and ro.surfacelineage.screenrecord.max_fps the frame rate (0 = no cap).
++        int recordWidth = metrics.widthPixels;
++        int recordHeight = metrics.heightPixels;
++        final int maxSize = SystemProperties.getInt("ro.surfacelineage.screenrecord.max_size", 0);
++        if (maxSize > 0 && Math.max(recordWidth, recordHeight) > maxSize) {
++            final double scale = (double) maxSize / Math.max(recordWidth, recordHeight);
++            recordWidth = (int) (recordWidth * scale);
++            recordHeight = (int) (recordHeight * scale);
++        }
++        final int maxFps = SystemProperties.getInt("ro.surfacelineage.screenrecord.max_fps", 0);
++        if (maxFps > 0 && refreshRate > maxFps) refreshRate = maxFps;
++        VideoParameters videoParameters = getSupportedSize(recordWidth, recordHeight, refreshRate);
+         if (!mHEVC) {
+             mMediaRecorder.setVideoEncoder(MediaRecorder.VideoEncoder.H264);
+             mMediaRecorder.setVideoEncodingProfileLevel(
