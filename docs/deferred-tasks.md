@@ -13,6 +13,11 @@ needs to register mlan0 as both a normal Wi-Fi and a Wi-Fi Direct interface.
 The Marvell Wi-Fi driver fails to suspend, so a wake lock keeps the tablet awake (the screen still
 turns off). Fix suspend and resume in the kernel driver, then remove the wake lock.
 
+## Unlocking after the screen sleeps
+Swiping up to unlock sometimes fails after the screen has been off, because Android's accidental-touch
+filter rejects the swipes. Adjust the filter for this screen size, or let the Windows button dismiss a
+lock screen that has no PIN or password.
+
 ## SELinux enforcing
 SELinux is permissive. Once the hardware works, fix the remaining denials and switch to enforcing.
 
@@ -23,3 +28,8 @@ Test sound over HDMI/DisplayPort, and the dock's Ethernet and display outputs.
 A graphical installer that wipes the chosen drive, uses all of it (userdata grows to fill the
 drive; the live USB keeps a fixed size), and installs SurfaceLineage. Reduce the size of the super
 and userdata partitions in the image as part of this.
+
+## Surface Pro 4 support
+Multi-touch needs `iptsd`, the linux-surface touch service. Add it with Android build files and a
+service that starts it only on models that need it. The kernel touch drivers, Skylake graphics drivers
+and display firmware are already included, but have not been tested on a Surface Pro 4.
