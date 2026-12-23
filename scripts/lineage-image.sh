@@ -75,6 +75,7 @@ mkfs.fat -F 32 -n SLBOOT -C "$E" $((ESP_MB * 1024)) >/dev/null
 "$MT/mcopy" -i "$E" "$REFIND/refind_x64.efi" ::/EFI/BOOT/BOOTX64.EFI
 "$MT/mcopy" -s -i "$E" "$REFIND/icons" ::/EFI/BOOT/
 "$MT/mcopy" -i "$E" "$REPO_ROOT"/boot/refind-icons/*.png ::/EFI/BOOT/icons/
+"$MT/mcopy" -i "$E" "$REPO_ROOT"/boot/refind-background.png ::/EFI/BOOT/background.png
 "$MT/mcopy" -i "$E" "$P/kernel" ::/surfacelineage/kernel
 # One initramfs: the vendor ramdisk (first stage, fstab, SATA modules) followed by the generic ramdisk,
 # as one cpio in a single legacy-LZ4 stream. Two separately compressed ramdisks loaded back to back
@@ -91,12 +92,16 @@ cat "$WORK/vendor_ramdisk.cpio" "$WORK/ramdisk.cpio" | "$HOSTBIN/lz4" -l -12 --f
 # bootconfig at the very end). Don't add an "initrd" line as well: rEFInd then loads that file in a
 # way the kernel ignores, and the kernel panics with no initramfs.
 # Touch mode: tap an entry. rEFInd shows no entry names in touch mode, so each entry has its own
-# icon (boot/refind-icons). No showtools line: this rEFInd adds it to its built-in tools instead of
-# replacing them, which shows every tool twice. default_selection 1 always picks the first entry.
+# icon (boot/refind-icons). Background: boot/refind-background.png (made for this project),
+# scaled to fill the screen; the keyboard hints are hidden. No showtools line: this rEFInd adds
+# it to its built-in tools instead of replacing them, which shows every tool twice.
+# default_selection 1 always picks the first entry.
 cat > "$WORK/refind.conf" <<EOF
 timeout 5
 enable_touch
-hideui badges
+hideui badges,hints
+banner background.png
+banner_scale fillscreen
 use_nvram false
 scanfor manual
 default_selection 1
