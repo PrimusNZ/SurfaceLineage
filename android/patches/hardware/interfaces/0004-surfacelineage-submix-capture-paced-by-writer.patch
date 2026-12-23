@@ -1,0 +1,56 @@
+--- a/audio/aidl/default/include/core-impl/StreamRemoteSubmix.h
++++ b/audio/aidl/default/include/core-impl/StreamRemoteSubmix.h
+@@ -74,6 +74,8 @@
+     int mReadFailureCount = 0;
+     int mWriteShutdownCount = 0;
+     bool mSkipNextTransfer = false;
++    // SurfaceLineage: the last input read got all its data from an active writer.
++    bool mInputPacedByWriter = false;
+ };
+ 
+ class StreamInRemoteSubmix final : public StreamIn, public StreamRemoteSubmix {
+--- a/audio/aidl/default/r_submix/StreamRemoteSubmix.cpp
++++ b/audio/aidl/default/r_submix/StreamRemoteSubmix.cpp
+@@ -140,6 +140,17 @@
+         *actualFrameCount = frameCount;
+     }
+     mFramesSinceStart += *actualFrameCount;
++    // SurfaceLineage: while a writer (e.g. playback being captured) is active, the input read
++    // waits for its data, so the writer sets the pace. Skip the CPU-clock pacing below, which
++    // would otherwise drop or zero-fill audio (heard as clicks in screen recordings), and move
++    // the clock reference so pacing resumes smoothly if the writer stops.
++    if (mIsInput && mInputPacedByWriter) {
++        mInputPacedByWriter = false;
++        mSkipNextTransfer = false;
++        mStartTimeNs = ::android::uptimeNanos() -
++                       getDurationInUsForFrameCount(mFramesSinceStart) * NANOS_PER_MICROSECOND;
++        return ::android::OK;
++    }
+     // If there is no route, always block, otherwise:
+     //  - Input streams always need to block, output streams need to block when there is no sink.
+     //  - When the sink exists, more sophisticated blocking algorithm is implemented by MonoPipe.
+@@ -283,8 +294,15 @@
+     // Try to wait as long as possible for the audio duration, but leave some time for the call to
+     // 'transfer' to complete. 'mReadAttemptSleepUs' is a good constant for this purpose because it
+     // is by definition "strictly inferior" to the typical buffer duration.
++    // SurfaceLineage: when a writer is active, wait up to two buffer durations for its data
++    // instead of zero-filling whatever has not arrived just before the buffer duration ends.
++    const bool writerActive =
++            currentRoute->isStreamOutOpen() && !currentRoute->getStreamOutStandby();
+     const long durationUs =
+-            std::max(0L, getDurationInUsForFrameCount(frameCount) - mReadAttemptSleepUs * 2);
++            writerActive
++                    ? 2 * getDurationInUsForFrameCount(frameCount)
++                    : std::max(0L, getDurationInUsForFrameCount(frameCount) -
++                                           mReadAttemptSleepUs * 2);
+     const int64_t deadlineTimeNs = ::android::uptimeNanos() + durationUs * NANOS_PER_MICROSECOND;
+ 
+     // in any case, it is emulated that data for the entire buffer was available
+@@ -344,6 +362,7 @@
+     } else {
+         mReadFailureCount = 0;
+     }
++    mInputPacedByWriter = writerActive && actuallyRead == frameCount;
+     currentRoute->updateReadCounterFrames(*actualFrameCount);
+     return ::android::OK;
+ }
