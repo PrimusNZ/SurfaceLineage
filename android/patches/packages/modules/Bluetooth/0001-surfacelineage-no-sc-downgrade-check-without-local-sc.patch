@@ -1,0 +1,17 @@
+diff --git a/system/stack/btm/btm_sec.cc b/system/stack/btm/btm_sec.cc
+index bfaa099..7b4036a 100644
+--- a/system/stack/btm/btm_sec.cc
++++ b/system/stack/btm/btm_sec.cc
+@@ -3342,7 +3342,11 @@ void btm_sec_encrypt_change(uint16_t handle, tHCI_STATUS status, uint8_t encr_en
+       // Claiming HCI_ENCRYPT_MODE_ON while using BR/EDR transport implies using E0 encryption.
+       // If the stored properties indicate that we should be using AES-CCM (i.e. that we were using
+       // Secure Connections mode previously), then this is a downgrade.
+-      if (transport == BT_TRANSPORT_BR_EDR) {
++      // SurfaceLineage: E0 is only a downgrade if this controller can do Secure Connections
++      // (AES-CCM) at all. Controllers without it (e.g. Marvell 88W8897) always use E0, and
++      // the check would otherwise drop every encrypted link to a peer that supports it.
++      if (transport == BT_TRANSPORT_BR_EDR && bluetooth::shim::GetController() != nullptr &&
++          bluetooth::shim::GetController()->SupportsSecureConnections()) {
+         if (btm_sec_is_enc_algo_downgrade(handle, 0, 0)) {
+           acl_set_disconnect_reason(HCI_ERR_HOST_REJECT_SECURITY);
+           btm_sec_send_hci_disconnect(p_device, HCI_ERR_AUTH_FAILURE, handle,
