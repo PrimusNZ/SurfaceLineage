@@ -55,12 +55,6 @@ snap() {
   echo "$(date) uptime=$(cut -d' ' -f1 /proc/uptime) cycle=$i" >> $L/heartbeat.txt
   sync
 }
-# Bring-up: verbose Wi-Fi logging (framework + wpa_supplicant debug level follows it),
-# as soon as the Wi-Fi service exists (before the setup wizard), and again after boot completes
-( for i in $(seq 1 120); do service check wifi 2>/dev/null | grep -q ': found' && break; sleep 1; done
-  cmd wifi set-verbose-logging enabled -l 1
-  while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 5; done
-  cmd wifi set-verbose-logging enabled -l 1 ) &
 i=0
 while true; do
   if [ $i -lt 10 ]; then sleep 30; else sleep 120; fi
