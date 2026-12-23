@@ -4,3 +4,14 @@ service vendor.dlkm_loader /vendor/bin/surface_dlkm_loader
     group root system
     disabled
     oneshot
+
+# Set the sound cards' playback and recording controls again once Android has started
+service vendor.surface_mixer /vendor/bin/surface_dlkm_loader --mixer
+    class main
+    user root
+    group root system audio
+    disabled
+    oneshot
+
+on property:sys.boot_completed=1
+    start vendor.surface_mixer

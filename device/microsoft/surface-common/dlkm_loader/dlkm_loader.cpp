@@ -100,13 +100,33 @@ void UnmuteSoundCards() {
 
 }  // namespace
 
-int main(int, char** argv) {
+// The codec's controls only exist once the card is fully set up (after a rebind that can take a
+// moment), so wait for them before setting them.
+void WaitForCodecControls() {
+  for (int i = 0; i < 50; i++) {
+    struct mixer* mixer = mixer_open(0);
+    bool ready = mixer && mixer_get_ctl_by_name(mixer, "Capture Switch");
+    if (mixer) mixer_close(mixer);
+    if (ready) return;
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+  }
+  LOG(WARNING) << "sound card 0 controls not ready after 5 s";
+}
+
+int main(int argc, char** argv) {
   android::base::InitLogging(argv, android::base::KernelLogger);
+  // "--mixer": only set the sound cards' playback/recording controls (run again once Android has
+  // started, so nothing set during early boot is lost).
+  if (argc > 1 && std::string(argv[1]) == "--mixer") {
+    UnmuteSoundCards();
+    return 0;
+  }
   Modprobe m({"/vendor_dlkm/lib/modules"}, "modules.load");
   // Keep going when a module fails (missing hardware is normal on other Surface models and VMs).
   if (!m.LoadListedModules(false)) LOG(WARNING) << "some vendor modules failed to load";
   LOG(INFO) << "loaded " << m.GetModuleCount() << " vendor modules";
   RebindHdaControllers();
+  WaitForCodecControls();
   UnmuteSoundCards();
   android::base::SetProperty("vendor.dlkm.modules.ready", "true");
   return 0;

@@ -45,7 +45,11 @@ SUPER_MB=$((SUPER_BYTES / 1048576)); DATA_MB=$((USERDATA_GB * 1024))
 TOTAL_MB=$((1 + ESP_MB + MISC_MB + META_MB + SUPER_MB + DATA_MB + 1))
 ESP_UUID="$(python3 -c 'import uuid; print(uuid.uuid4())')"
 KREL="$(cat "$TREE/vendor/surfacelineage/kernel/kernel_release")"
-CMDLINE="firmware_class.path=/vendor/firmware log_buf_len=1M"
+# snd_hda_intel.position_fix=1: the Surface's Intel HDA controller misreports its DMA position
+# ("IRQ timing workaround is activated"); recording stalled and playing and recording at the same
+# time silenced the speaker. Read the position from the LPIB register instead. (libmodprobe passes
+# module options from the kernel command line to the module when ueventd or the loader loads it.)
+CMDLINE="firmware_class.path=/vendor/firmware log_buf_len=1M snd_hda_intel.position_fix=1"
 
 rm -rf "$WORK"; mkdir -p "$WORK" "$(dirname "$IMG")"
 
