@@ -15,21 +15,23 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Windows button | ✅ | Acts as Home |
 | Volume buttons | ✅ | |
 | Auto-rotate | ✅ | |
-| Auto-brightness | ✅ | |
+| Auto-brightness | ❔ | Turned on by default from the next build |
 | Speakers | ✅ | |
-| Microphone | ❌ | |
+| Microphone | ❌ | Records once its controls are switched on, but they are off at boot and recordings drop out. Fix waiting for the next build |
 | Headphone jack | ❔ | |
 | HDMI/DisplayPort audio | ❔ | |
-| Video playback | ❔ | The picture plays; sound is not confirmed |
-| Screen recording | ❌ | The picture records, but playback has no system or microphone sound |
+| Media playback | ✅ | Picture and sound, including YouTube in a browser |
+| Screen recording | ❌ | The picture records, but there is no sound |
 | Bluetooth pairing (Marvell 88W8897) | ✅ | |
-| Bluetooth audio, keyboards and mice | ❔ | Turned on |
-| Bluetooth internet sharing | ❌ | |
-| Wi-Fi (Marvell 88W8897) | ❌ | Scanning works in the kernel test |
-| Cameras (front and rear, USB) | ❌ | Detected by the kernel |
+| Bluetooth audio, keyboards and mice | ❔ | |
+| Bluetooth internet sharing | ❌ | The devices connect, then the link drops; being investigated |
+| Wi-Fi (Marvell 88W8897) | ✅ | Stays connected while the screen is off |
+| Cameras (front and rear, USB) | ❌ | Both are detected, but the camera app cannot start them. Fix waiting for the next build |
 | Battery | ✅ | |
+| Device name and maker | ✅ | Read from the firmware |
 | Suspend | ❌ | Turned off, see [Suspend](#suspend) |
 | Dock (USB Ethernet, DisplayPort) | ❔ | |
+| Touch in the boot menu | ❔ | The rEFInd boot menu is first included in the next build |
 
 ## Touchscreen
 
@@ -38,9 +40,15 @@ The kernel reports the screen as a direct-touch device. The device tree also ins
 
 ## Sound
 
-The sound chip starts with its speakers and microphone muted. The module loader (`dlkm_loader`) turns them
-on at boot, once the sound drivers are loaded. The microphone only records in stereo at 44.1 or 48 kHz, so
+The sound chip starts with its speakers and microphone muted. The module loader (`dlkm_loader`) turns the
+speakers on once the sound drivers are loaded, and switches the microphone on when Android has finished
+starting. The kernel option `snd_hda_intel.position_fix=1` stops recordings dropping out. The microphone only records in stereo at 44.1 or 48 kHz, so
 the audio service only offers those formats and Android converts for apps that need something else.
+
+## Bluetooth
+
+Userdebug builds record a detailed Bluetooth log and the Bluetooth packet log (`btsnoop_hci.log`,
+which opens in Wireshark) in each boot's log folder.
 
 ## Wi-Fi
 
@@ -58,7 +66,7 @@ The linux-surface suspend workarounds for this driver cover the Surface Pro 4 an
 
 ## Other details
 
-- The Type Cover does not work in the boot menu; use touch, or `scripts/usb-set-entry.sh` to choose the
-  default entry.
+- The Type Cover does not work in the boot menu (rEFInd). Use touch, or `scripts/usb-set-entry.sh` to
+  choose the default entry.
 - `surface_gpe` does not load, which is expected: it only supports the Surface Pro 4 and later. The lid
   works through ACPI.

@@ -114,8 +114,8 @@ scripts/usb-set-selinux.sh <permissive|enforcing>       # change the SELinux mod
 scripts/usb-read-bootlog.sh                             # copy the boot logs off the stick
 ```
 
-SELinux is permissive by default. Userdebug builds save logs for the last five boots to the stick's
-metadata partition.
+SELinux is permissive by default. Userdebug builds save logs for the first boot and the last four boots
+to the stick's metadata partition.
 
 ## Testing
 
