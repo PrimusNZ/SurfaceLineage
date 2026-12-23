@@ -9,13 +9,14 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 |---|:---:|---|
 | Graphics (Intel Haswell, 2160x1440) | ✅ | Hardware accelerated |
 | Touchscreen (N-trig, 1b96:1b05) | ✅ | Multi-touch |
+| Swipe to unlock after the screen sleeps | ❌ | Sometimes fails, see [deferred tasks](../deferred-tasks.md) |
 | Pen | ❔ | Detected by the kernel |
 | Type Cover (045e:07e8) | ❔ | Keyboard and touchpad work in the kernel test; not fully tested in Android |
 | Power button | ✅ | Short press for the screen, long press for the power menu |
 | Windows button | ✅ | Acts as Home |
 | Volume buttons | ✅ | |
 | Auto-rotate | ✅ | |
-| Auto-brightness | ❔ | Turned on by default from the next build |
+| Auto-brightness | ✅ | On by default |
 | Speakers | ✅ | |
 | Microphone | ❌ | Records, but drops about a sixth of the sound (stutters). Fix waiting for the next build |
 | Headphone jack | ❔ | |
@@ -31,7 +32,7 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Device name and maker | ✅ | Read from the firmware |
 | Suspend | ❌ | Turned off, see [Suspend](#suspend) |
 | Dock (USB Ethernet, DisplayPort) | ❔ | |
-| Touch in the boot menu | ❔ | The rEFInd boot menu is first included in the next build |
+| Touch in the boot menu | ✅ | Tap an icon to start that entry |
 
 ## Touchscreen
 
@@ -42,8 +43,9 @@ The kernel reports the screen as a direct-touch device. The device tree also ins
 
 The sound chip starts with its speakers and microphone muted. The module loader (`dlkm_loader`) turns the
 speakers on once the sound drivers are loaded, and switches the microphone on when Android has finished
-starting. The kernel option `snd_hda_intel.position_fix=1` stops recordings dropping out. The microphone only records in stereo at 44.1 or 48 kHz, so
-the audio service only offers those formats and Android converts for apps that need something else.
+starting. The kernel option `snd_hda_intel.position_fix=1` is there to stop recording from stalling or
+silencing the speakers. The microphone only records in stereo at 44.1 or 48 kHz, so the audio service only
+offers those formats and Android converts for apps that need something else.
 
 ## Bluetooth
 
