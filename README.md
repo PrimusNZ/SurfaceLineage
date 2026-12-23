@@ -34,8 +34,7 @@ SurfaceLineage brings [LineageOS](https://lineageos.org) 24.0 (Android 17) to Mi
 tablets. The goal is a stable, up-to-date Android with full hardware support, using the
 [linux-surface](https://github.com/linux-surface/linux-surface) kernel patches.
 
-The Surface Pro 3 is the currently supported device. Surface Pro 4 support is in development, and
-other models are planned.
+Support for other Surface models is planned.
 
 - **Kernel:** the AOSP `android17-6.18` common kernel (GKI) with the linux-surface patches and a set
   of Surface vendor modules.
@@ -46,9 +45,16 @@ other models are planned.
 - **Image:** a raw `.img` that runs Android directly from a USB stick. There is no installer for the
   internal drive yet. Over-the-air updates are not supported and never will be.
 
-Each device has a page with its hardware, what works and how it is set up:
-[Surface Pro 3](docs/devices/surface-pro-3.md). Planned work is in
-[docs/deferred-tasks.md](docs/deferred-tasks.md).
+## Supported Devices
+
+Each device's page lists its hardware, what works and how it is set up.
+
+| Device | Status |
+|---|---|
+| [Surface Pro 3](docs/devices/surface-pro-3.md) | Partial support: runs from USB, but not everything works yet |
+| Surface Pro 4 | In development: not tested yet |
+
+Planned work is in [docs/deferred-tasks.md](docs/deferred-tasks.md).
 
 ## Repository layout
 
