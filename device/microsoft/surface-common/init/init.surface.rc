@@ -15,7 +15,14 @@ on early-init
 # "swiftshader" (the "safe graphics" entry, and QEMU).
 on early-init && property:ro.boot.hardware.gpu=intel
     setprop ro.hardware.egl mesa
+
+# Vulkan driver for the GPU's generation, chosen by surface_dlkm_loader from the PCI ID. (Mesa
+# chooses the OpenGL ES driver itself.)
+on property:ro.boot.hardware.gpu=intel && property:vendor.surface.vulkan=intel_hasvk
     setprop ro.hardware.vulkan intel_hasvk
+
+on property:ro.boot.hardware.gpu=intel && property:vendor.surface.vulkan=intel
+    setprop ro.hardware.vulkan intel
 
 on early-init && property:ro.boot.hardware.gpu=swiftshader
     setprop ro.hardware.egl angle

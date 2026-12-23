@@ -46,7 +46,8 @@ PRODUCT_COPY_FILES += \
     device/microsoft/surface-common/ueventd.surface.rc:$(TARGET_COPY_OUT_VENDOR)/etc/ueventd.rc
 
 # ------------------------------------------------------------------ graphics
-# Mesa (vendor/surfacelineage/mesa, scripts/mesa-build.sh): crocus GLES + hasvk Vulkan on Haswell.
+# Mesa (vendor/surfacelineage/mesa, scripts/mesa-build.sh): crocus GLES + hasvk Vulkan on Haswell,
+# iris GLES + anv Vulkan on Skylake and newer.
 # minigbm allocates (i915 backend), drm_hwcomposer composes on the KMS device. SwiftShader is the
 # fallback for VMs and unsupported GPUs (ro.hardware.egl/vulkan chosen in init.surface.rc).
 PRODUCT_PACKAGES += \

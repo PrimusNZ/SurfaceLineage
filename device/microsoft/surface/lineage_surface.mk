@@ -16,6 +16,10 @@ PRODUCT_COPY_FILES += \
     $(SURFACE_KERNEL_DIR)/firmware/regulatory.db:$(TARGET_COPY_OUT_VENDOR)/firmware/regulatory.db \
     $(SURFACE_KERNEL_DIR)/firmware/regulatory.db.p7s:$(TARGET_COPY_OUT_VENDOR)/firmware/regulatory.db.p7s
 
+# Skylake GPU: display power-saving (DMC) firmware, loaded by i915
+PRODUCT_COPY_FILES += \
+    $(SURFACE_KERNEL_DIR)/firmware/i915/skl_dmc_ver1_27.bin:$(TARGET_COPY_OUT_VENDOR)/firmware/i915/skl_dmc_ver1_27.bin
+
 # 2160x1440 on 12": 216 ppi. 240 dpi (xhdpi) gives a 1440x960 dp layout.
 PRODUCT_VENDOR_PROPERTIES += ro.sf.lcd_density=240
 

@@ -2,7 +2,8 @@
 # Build Mesa for SurfaceLineage (Android x86_64, NDK cross build in a Docker container) and stage it
 # as Android prebuilts.
 #   Haswell (Gen7.5): crocus (EGL/GLES) + hasvk (Vulkan).
-#   Later Surfaces (Gen9+): iris + anv, to be added to the driver lists.
+#   Skylake (Gen9) and newer: iris (EGL/GLES) + anv (Vulkan).
+#   Mesa picks the GLES driver from the GPU's PCI ID; dlkm_loader picks the Vulkan one at boot.
 #   The Intel drivers precompile internal OpenCL C shaders, so a host mesa_clc/vtn_bindgen2 is built
 #   first (stage 1, with LLVM 19, cached in ../work/mesa/clc).
 #
@@ -68,7 +69,7 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp \
   meson setup build src --cross-file cross.ini -Dmesa-clc=system \
     --buildtype=release -Db_ndebug=true --prefix=/vendor --libdir=lib64 --datadir=etc \
     -Dplatforms=android -Dplatform-sdk-version=$API -Dandroid-stub=true -Dandroid-libbacktrace=disabled \
-    -Dgallium-drivers=crocus -Dvulkan-drivers=intel_hasvk \
+    -Dgallium-drivers=crocus,iris -Dvulkan-drivers=intel_hasvk,intel \
     -Dllvm=disabled \
     -Degl=enabled -Dgles1=enabled -Dgles2=enabled -Degl-lib-suffix=_mesa -Dgles-lib-suffix=_mesa \
     -Dgbm=disabled -Dglx=disabled -Dopengl=true -Dgallium-va=disabled -Dvideo-codecs= \

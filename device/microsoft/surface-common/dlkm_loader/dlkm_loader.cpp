@@ -1,7 +1,9 @@
 // SurfaceLineage: load vendor_dlkm kernel modules (modules.load) and their GKI dependencies.
 #include <android-base/file.h>
 #include <android-base/logging.h>
+#include <android-base/parseint.h>
 #include <android-base/properties.h>
+#include <android-base/strings.h>
 #include <modprobe/modprobe.h>
 #include <tinyalsa/asoundlib.h>
 
@@ -98,6 +100,42 @@ void UnmuteSoundCards() {
   }
 }
 
+// The integrated GPU is always PCI 00:02.0.
+constexpr const char* kGpuDevice = "/sys/devices/pci0000:00/0000:00:02.0/device";
+
+// Mesa's Vulkan driver for an Intel GPU: hasvk up to Gen8 (Haswell, Broadwell), anv ("intel") from
+// Gen9 (Skylake). The high byte of the PCI device ID identifies the older generations.
+const char* VulkanDriverForGpu(uint16_t device) {
+  if (device == 0x0a84) return "intel";  // Broxton (Gen9), in the middle of Haswell's IDs
+  switch (device >> 8) {
+    case 0x01:  // Ivy Bridge
+    case 0x04:  // Haswell
+    case 0x0a:
+    case 0x0c:
+    case 0x0d:
+    case 0x0f:  // Bay Trail
+    case 0x16:  // Broadwell
+    case 0x22:  // Cherry Trail
+      return "intel_hasvk";
+    default:
+      return "intel";
+  }
+}
+
+// init.surface.rc sets ro.hardware.vulkan from this property.
+void SelectVulkanDriver() {
+  std::string id;
+  uint16_t device;
+  if (!android::base::ReadFileToString(kGpuDevice, &id) ||
+      !android::base::ParseUint(android::base::Trim(id), &device)) {
+    LOG(WARNING) << "no GPU at PCI 00:02.0; not choosing a Vulkan driver";
+    return;
+  }
+  const char* driver = VulkanDriverForGpu(device);
+  LOG(INFO) << "GPU " << android::base::Trim(id) << ": Vulkan driver " << driver;
+  android::base::SetProperty("vendor.surface.vulkan", driver);
+}
+
 }  // namespace
 
 // The codec's controls only exist once the card is fully set up (after a rebind that can take a
@@ -121,6 +159,8 @@ int main(int argc, char** argv) {
     UnmuteSoundCards();
     return 0;
   }
+  // Before the modules, which take a while: the graphics services need it when they start.
+  SelectVulkanDriver();
   Modprobe m({"/vendor_dlkm/lib/modules"}, "modules.load");
   // Keep going when a module fails (missing hardware is normal on other Surface models and VMs).
   if (!m.LoadListedModules(false)) LOG(WARNING) << "some vendor modules failed to load";

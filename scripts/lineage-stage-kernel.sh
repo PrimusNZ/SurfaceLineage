@@ -9,9 +9,22 @@ TOP="$(cd "$REPO_ROOT/.." && pwd)"
 DIST="${1:-$(ls -d "$TOP"/out/kernel-* | sort | tail -1)}"
 TREE="${2:-${LINEAGE_DIR:-$TOP/lineage}}"
 K="$TREE/vendor/surfacelineage/kernel"
+# Skylake display power-saving (DMC) firmware, from the linux-firmware release pinned here. The file
+# name is the one i915 asks for (drivers/gpu/drm/i915/display/intel_dmc.c).
+LINUX_FIRMWARE_TAG=20261124
+SKL_DMC=i915/skl_dmc_ver1_27.bin
+SKL_DMC_SHA256=d3b6dc1a39bb2aeb37a1179f2b4e8145c24986da78c533571a5712dc91ec3f61
+FW_CACHE="$TOP/work/firmware"
+if ! echo "$SKL_DMC_SHA256  $FW_CACHE/$SKL_DMC" | sha256sum -c --status 2>/dev/null; then
+  mkdir -p "$FW_CACHE/i915"
+  curl -fsSL --retry 3 -o "$FW_CACHE/$SKL_DMC" \
+    "https://gitlab.com/kernel-firmware/linux-firmware/-/raw/$LINUX_FIRMWARE_TAG/$SKL_DMC"
+  echo "$SKL_DMC_SHA256  $FW_CACHE/$SKL_DMC" | sha256sum -c --status \
+    || { echo "$SKL_DMC checksum mismatch"; exit 1; }
+fi
 KREL="$(sed -n 's/^kernel_release=//p' "$DIST/gki-info.txt")"
 
-rm -rf "$K"; mkdir -p "$K/system_dlkm" "$K/vendor_dlkm" "$K/firmware/mrvl"
+rm -rf "$K"; mkdir -p "$K/system_dlkm" "$K/vendor_dlkm" "$K/firmware/mrvl" "$K/firmware/i915"
 cp "$DIST/bzImage" "$K/kernel"
 echo "$KREL" > "$K/kernel_release"
 # GKI modules: signed by the same build as the kernel (MODULE_SIG_PROTECT)
@@ -29,6 +42,7 @@ done
 for d in /lib/firmware /usr/lib/firmware; do
   [ -e "$d/regulatory.db-upstream" ] && { cp -L "$d/regulatory.db-upstream" "$K/firmware/regulatory.db"; cp -L "$d/regulatory.db.p7s-upstream" "$K/firmware/regulatory.db.p7s"; break; }
 done
+cp "$FW_CACHE/$SKL_DMC" "$K/firmware/i915/"
 [ -s "$K/firmware/mrvl/pcie8897_uapsta.bin" ] || { echo "missing mrvl/pcie8897_uapsta.bin (run scripts/kernel-test-usb.sh once to download it)"; exit 1; }
 [ -s "$K/firmware/regulatory.db" ] || { echo "missing regulatory.db"; exit 1; }
 cat > "$K/Android.bp" <<'BP'

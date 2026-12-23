@@ -15,6 +15,8 @@ allow dlkm_loader kernel:process setsched;
 allow dlkm_loader self:capability sys_nice;
 allow dlkm_loader kmsg_device:chr_file rw_file_perms;
 set_prop(dlkm_loader, vendor_dlkm_prop)
+# Read the GPU's PCI ID to choose the Vulkan driver
+allow dlkm_loader sysfs_gpu:file r_file_perms;
 # The kernel searches the loader's keyring while verifying/loading modules (seen in QEMU)
 allow kernel dlkm_loader:key search;
 # Rebind snd_hda_intel controllers whose codecs were probed before the codec drivers were loaded

@@ -1,5 +1,7 @@
 // SurfaceLineage Mesa prebuilts, staged by scripts/mesa-build.sh (do not edit in the AOSP tree).
 // Intel Gen7.5 (Haswell): crocus for EGL/GLES, hasvk for Vulkan.
+// Intel Gen9 (Skylake) and newer: iris for EGL/GLES, anv for Vulkan. crocus and iris are both in
+// libgallium_dri.
 // Mesa's own libdrm is not shipped: AOSP's vendor libdrm provides the same libdrm core ABI.
 
 soong_namespace {}
@@ -52,12 +54,22 @@ cc_prebuilt_library_shared {
     shared_libs: ["libdrm", "libhardware", "liblog", "libnativewindow", "libsync", "libz"],
 }
 
+// anv, as /vendor/lib64/hw/vulkan.intel.so (ro.hardware.vulkan=intel)
+cc_prebuilt_library_shared {
+    name: "vulkan.intel",
+    defaults: ["surfacelineage_mesa_defaults"],
+    relative_install_path: "hw",
+    srcs: ["lib64/libvulkan_intel.so"],
+    shared_libs: ["libdrm", "libhardware", "liblog", "libnativewindow", "libsync", "libz"],
+}
+
 phony {
     name: "surfacelineage_mesa_intel",
     required: [
         "libEGL_mesa",
         "libGLESv1_CM_mesa",
         "libGLESv2_mesa",
+        "vulkan.intel",
         "vulkan.intel_hasvk",
     ],
 }

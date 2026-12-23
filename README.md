@@ -6,8 +6,9 @@ The Surface Pro 3 is the currently supported device; other models are planned.
 - **Kernel:** the AOSP `android17-6.18` common kernel (GKI) with the
   [linux-surface](https://github.com/linux-surface/linux-surface) patches and a set of Surface vendor
   modules.
-- **Graphics:** Mesa, using `crocus` for OpenGL ES and `hasvk` for Vulkan on Intel
-  Haswell GPUs.
+- **Graphics:** Mesa, using `crocus` for OpenGL ES and `hasvk` for Vulkan on Intel Haswell GPUs, and
+  `iris` and `anv` on Skylake and newer (not tested on a device yet). The drivers are chosen for the
+  GPU at startup.
 - **Root:** [KernelSU](https://github.com/tiann/KernelSU) is built into the kernel. Its manager app is
   installed on first boot.
 - **Image:** a raw `.img` that runs Android directly from a USB stick. There is no installer for the
@@ -67,7 +68,8 @@ scripts/kernel-test-usb.sh   # build the kernel test image
 
 Run `kernel-test-usb.sh` at least once, even if you don't use its image: it also downloads the Marvell
 firmware and mtools that the Android steps need. The Android image step downloads the rEFInd boot
-menu from Debian's package archive the first time it runs.
+menu from Debian's package archive the first time it runs, and `lineage-stage-kernel.sh` downloads the
+Skylake display firmware from [linux-firmware](https://gitlab.com/kernel-firmware/linux-firmware).
 
 ### 2. Android
 
