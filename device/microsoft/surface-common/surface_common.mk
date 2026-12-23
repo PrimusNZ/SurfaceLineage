@@ -169,7 +169,7 @@ PRODUCT_VENDOR_PROPERTIES += ro.hardware.gralloc=surfacelineage
 # Audio diagnostics (userdebug)
 PRODUCT_PACKAGES_DEBUG += tinymix tinyplay tinypcminfo
 
-# Apps not shipped: Recorder, Twelve (music), Contacts (remove-packages/Android.mk)
+# Apps not shipped: Twelve (music), Contacts (remove-packages/Android.mk)
 PRODUCT_PACKAGES += SurfaceLineageRemovePackages
 
 # Root: KernelSU is built into the kernel; the official manager app (scripts/kernelsu-stage.sh) is
