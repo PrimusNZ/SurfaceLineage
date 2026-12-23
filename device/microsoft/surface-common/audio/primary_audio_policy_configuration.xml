@@ -19,10 +19,12 @@
                      samplingRates="44100 48000"
                      channelMasks="AUDIO_CHANNEL_OUT_STEREO"/>
         </mixPort>
+        <!-- The Surface's sound chip only records in stereo at 44.1 or 48 kHz. Android converts
+             for apps that ask for mono or other rates (screen recorder, call apps). -->
         <mixPort name="primary input" role="sink">
             <profile name="" format="AUDIO_FORMAT_PCM_16_BIT"
-                     samplingRates="8000 16000 44100 48000"
-                     channelMasks="AUDIO_CHANNEL_IN_MONO AUDIO_CHANNEL_IN_STEREO"/>
+                     samplingRates="44100 48000"
+                     channelMasks="AUDIO_CHANNEL_IN_STEREO"/>
         </mixPort>
     </mixPorts>
     <devicePorts>

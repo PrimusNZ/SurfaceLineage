@@ -21,7 +21,7 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Headphone jack | ❔ | |
 | HDMI/DisplayPort audio | ❔ | |
 | Media playback | ✅ | Picture and sound, including YouTube in a browser |
-| Screen recording | ❌ | The picture records, but there is no sound |
+| Screen recording | ❌ | Device sound records but is choppy. With the microphone selected the recording is silent; fix waiting for the next build |
 | Bluetooth pairing (Marvell 88W8897) | ✅ | |
 | Bluetooth audio, keyboards and mice | ❔ | |
 | Bluetooth internet sharing | ❌ | The link drops because Android treats the Bluetooth chip's older encryption as an attack. Fix waiting for the next build |
