@@ -28,19 +28,23 @@ whose work it uses or mentions. Please do not report SurfaceLineage problems to 
 this project instead. All product names, logos and trademarks belong to their respective owners, and
 are used only to identify the hardware and software involved.
 
-SurfaceLineage is [LineageOS](https://lineageos.org) 24.0 (Android 17) for Microsoft Surface tablets.
-The Surface Pro 3 is the currently supported device; other models are planned.
+## About
 
-- **Kernel:** the AOSP `android17-6.18` common kernel (GKI) with the
-  [linux-surface](https://github.com/linux-surface/linux-surface) patches and a set of Surface vendor
-  modules.
-- **Graphics:** Mesa, using `crocus` for OpenGL ES and `hasvk` for Vulkan on Intel Haswell GPUs, and
-  `iris` and `anv` on Skylake and newer (not tested on a device yet). The drivers are chosen for the
-  GPU at startup.
-- **Root:** [KernelSU](https://github.com/tiann/KernelSU) is built into the kernel. Its manager app is
-  installed on first boot.
+SurfaceLineage brings [LineageOS](https://lineageos.org) 24.0 (Android 17) to Microsoft Surface
+tablets. The goal is a stable, up-to-date Android with full hardware support, using the
+[linux-surface](https://github.com/linux-surface/linux-surface) kernel patches.
+
+The Surface Pro 3 is the currently supported device. Surface Pro 4 support is in development, and
+other models are planned.
+
+- **Kernel:** the AOSP `android17-6.18` common kernel (GKI) with the linux-surface patches and a set
+  of Surface vendor modules.
+- **Graphics:** Mesa, using `crocus` for OpenGL ES and `hasvk` for Vulkan on the Surface Pro 3. The
+  `iris` and `anv` drivers are included for the Surface Pro 4, but are not tested yet.
+- **Root:** [KernelSU](https://github.com/tiann/KernelSU) is built into the kernel. Its manager app
+  is installed on first boot.
 - **Image:** a raw `.img` that runs Android directly from a USB stick. There is no installer for the
-  internal drive yet, and no over-the-air updater.
+  internal drive yet. Over-the-air updates are not supported and never will be.
 
 Each device has a page with its hardware, what works and how it is set up:
 [Surface Pro 3](docs/devices/surface-pro-3.md). Planned work is in
