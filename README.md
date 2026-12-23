@@ -47,7 +47,7 @@ Support for other Surface models is planned.
 
 ## Supported Devices
 
-Each device's page lists its hardware, what works and how it is set up.
+Each device's page lists its hardware, what works and any known issues.
 
 | Device | Status |
 |---|---|
@@ -158,7 +158,8 @@ scripts/usb-read-bootlog.sh                             # copy the boot logs off
 ```
 
 SELinux is permissive by default. Userdebug builds save logs for the first boot and the last four boots
-to the stick's metadata partition.
+to the stick's metadata partition. These include a detailed Bluetooth log and the Bluetooth packet log
+(`btsnoop_hci.log`, which opens in Wireshark).
 
 ## Time and time zone
 
