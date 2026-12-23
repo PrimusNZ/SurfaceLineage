@@ -5,7 +5,7 @@
 #   3 metadata ext4 (metadata encryption, Virtual A/B state)
 #   4 super    dynamic partitions (system, system_ext, product, vendor, vendor_dlkm, system_dlkm; single slot)
 #   5 userdata formatted by Android on first boot
-# rEFInd boot menu (touch and mouse enabled, 5 s timeout, always defaults to the first entry):
+# rEFInd boot menu (touch: tap an entry; each has its own icon; first entry after 5 s if untouched):
 #   SurfaceLineage                  Intel graphics (Mesa)
 #   SurfaceLineage (safe graphics)  SwiftShader, serial console on ttyS0 (VMs, unsupported GPUs)
 #   SurfaceLineage (debug)          Intel graphics, verbose kernel log
@@ -74,6 +74,7 @@ mkfs.fat -F 32 -n SLBOOT -C "$E" $((ESP_MB * 1024)) >/dev/null
 "$MT/mmd" -i "$E" ::/EFI ::/EFI/BOOT ::/surfacelineage
 "$MT/mcopy" -i "$E" "$REFIND/refind_x64.efi" ::/EFI/BOOT/BOOTX64.EFI
 "$MT/mcopy" -s -i "$E" "$REFIND/icons" ::/EFI/BOOT/
+"$MT/mcopy" -i "$E" "$REPO_ROOT"/boot/refind-icons/*.png ::/EFI/BOOT/icons/
 "$MT/mcopy" -i "$E" "$P/kernel" ::/surfacelineage/kernel
 # One initramfs: the vendor ramdisk (first stage, fstab, SATA modules) followed by the generic ramdisk,
 # as one cpio in a single legacy-LZ4 stream. Two separately compressed ramdisks loaded back to back
@@ -85,37 +86,37 @@ cat "$WORK/vendor_ramdisk.cpio" "$WORK/ramdisk.cpio" | "$HOSTBIN/lz4" -l -12 --f
 "$MT/mcopy" -i "$E" "$WORK/bootconfig-intel.img" ::/surfacelineage/bootconfig-intel.img
 "$MT/mcopy" -i "$E" "$WORK/bootconfig-safe.img" ::/surfacelineage/bootconfig-safe.img
 "$MT/mcopy" -i "$E" "$WORK/bootconfig-debug.img" ::/surfacelineage/bootconfig-debug.img
-# rEFInd menu. Each entry loads the kernel with the combined initramfs, then the entry's bootconfig
-# as a second initrd (the kernel's EFI stub loads every initrd= in order; the bootconfig must be
-# last). default_selection 1 always picks the first entry (no "last booted" memory).
+# rEFInd menu. Each entry passes both initrds in its options, the combined initramfs first and the
+# entry's bootconfig last (the kernel's EFI stub loads every initrd= in order, and Android finds the
+# bootconfig at the very end). Don't add an "initrd" line as well: rEFInd then loads that file in a
+# way the kernel ignores, and the kernel panics with no initramfs.
+# Touch mode: tap an entry. rEFInd shows no entry names in touch mode, so each entry has its own
+# icon (boot/refind-icons). No showtools line: this rEFInd adds it to its built-in tools instead of
+# replacing them, which shows every tool twice. default_selection 1 always picks the first entry.
 cat > "$WORK/refind.conf" <<EOF
 timeout 5
 enable_touch
-enable_mouse
+hideui badges
 use_nvram false
 scanfor manual
-showtools reboot, shutdown, firmware
 default_selection 1
 
 menuentry "SurfaceLineage" {
-    icon /EFI/BOOT/icons/os_linux.png
+    icon /EFI/BOOT/icons/os_surfacelineage.png
     loader /surfacelineage/kernel
-    initrd /surfacelineage/initramfs.img
-    options "initrd=\\surfacelineage\\bootconfig-intel.img $CMDLINE"
+    options "initrd=\\surfacelineage\\initramfs.img initrd=\\surfacelineage\\bootconfig-intel.img $CMDLINE"
 }
 
 menuentry "SurfaceLineage (safe graphics)" {
-    icon /EFI/BOOT/icons/os_linux.png
+    icon /EFI/BOOT/icons/os_surfacelineage_safe.png
     loader /surfacelineage/kernel
-    initrd /surfacelineage/initramfs.img
-    options "initrd=\\surfacelineage\\bootconfig-safe.img $CMDLINE 8250.nr_uarts=4 console=ttyS0,115200 earlycon"
+    options "initrd=\\surfacelineage\\initramfs.img initrd=\\surfacelineage\\bootconfig-safe.img $CMDLINE 8250.nr_uarts=4 console=ttyS0,115200 earlycon"
 }
 
 menuentry "SurfaceLineage (debug)" {
-    icon /EFI/BOOT/icons/os_linux.png
+    icon /EFI/BOOT/icons/os_surfacelineage_debug.png
     loader /surfacelineage/kernel
-    initrd /surfacelineage/initramfs.img
-    options "initrd=\\surfacelineage\\bootconfig-debug.img $CMDLINE loglevel=7 ignore_loglevel"
+    options "initrd=\\surfacelineage\\initramfs.img initrd=\\surfacelineage\\bootconfig-debug.img $CMDLINE loglevel=7 ignore_loglevel"
 }
 EOF
 "$MT/mcopy" -i "$E" "$WORK/refind.conf" ::/EFI/BOOT/refind.conf

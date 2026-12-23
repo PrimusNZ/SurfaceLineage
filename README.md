@@ -21,6 +21,7 @@ Each device has a page with its hardware, what works and how it is set up:
 
 | Path | What |
 |---|---|
+| `boot/refind-icons/` | Boot menu icons, one per entry |
 | `android/patches/` | Patches to LineageOS source projects, in folders named after the project path |
 | `config/target-usb.conf` | The only USB stick the scripts may write to |
 | `device/microsoft/` | Android device tree. `surface-common/` holds the configuration, services, overlays and SELinux policy shared by all Surface models |
@@ -98,13 +99,15 @@ file.
 ## Booting on a Surface
 
 Turn Secure Boot off, then hold Volume Down while pressing Power to boot from the stick. The boot menu
-(rEFInd) works by touch or mouse and starts the first entry after 5 seconds. It has three entries:
+(rEFInd) is used by touch: tap an entry to start it. rEFInd shows no entry names in touch mode, so each
+entry has its own icon. If nothing is tapped it may start the first entry after 5 seconds. It has three
+entries:
 
-| Entry | Use |
-|---|---|
-| SurfaceLineage | Normal start with Intel graphics |
-| SurfaceLineage (safe graphics) | Software rendering, for virtual machines and unsupported GPUs |
-| SurfaceLineage (debug) | Intel graphics with a detailed kernel log |
+| Icon | Entry | Use |
+|---|---|---|
+| Green, START | SurfaceLineage | Normal start with Intel graphics |
+| Orange, SAFE | SurfaceLineage (safe graphics) | Software rendering, for virtual machines and unsupported GPUs |
+| Red, DEBUG | SurfaceLineage (debug) | Intel graphics with a detailed kernel log |
 
 These scripts change a written stick from the build computer:
 
