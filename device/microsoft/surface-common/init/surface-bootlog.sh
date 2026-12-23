@@ -1,7 +1,9 @@
 # SurfaceLineage bring-up: save the kernel log, logcat and device state to /metadata/bootlog
 # (/metadata is ext4 and unencrypted: readable from another computer). Every 30 s for the first
 # 5 minutes, then every 2 minutes for as long as the system runs (latest snapshot per boot).
-# One folder per boot (boot-N), the last 5 kept.
+# One folder per boot (boot-N): the last 4 are kept, plus boot-1 (the stick's first start).
+# Bluetooth logs in detail (verbose stack log and the HCI snoop log), from the second boot of
+# a stick on: the settings are saved properties, read when Bluetooth starts.
 # init restarts this service if it exits; a restart continues in the same boot folder.
 B=/metadata/bootlog
 mkdir -p $B
@@ -11,17 +13,21 @@ if [ -z "$n" ]; then
   setprop debug.surfacelineage.bootlog.boot $n
   L=$B/boot-$n
   mkdir -p $L
-  rm -rf $B/boot-$((n - 5))
+  [ $((n - 4)) -gt 1 ] && rm -rf $B/boot-$((n - 4))
 else
   L=$B/boot-$n
   mkdir -p $L
   echo "$(date) logger restarted (uptime $(cut -d' ' -f1 /proc/uptime))" >> $L/restarts.txt
 fi
+# Detailed Bluetooth logging (takes effect when Bluetooth next starts, i.e. the next boot)
+setprop persist.bluetooth.btsnooplogmode full
+setprop persist.log.tag.bluetooth VERBOSE
+setprop log.tag.bluetooth VERBOSE
 # Stream every log buffer (incl. kernel) to the stick from the start, so nothing is lost when
-# logd's small (256 KiB) ring buffers wrap. 4 x 2 MiB per boot; only the current and previous
-# boot keep their stream (/metadata is 64 MiB).
-rm -f $B/boot-$((n - 2))/logcat-stream*
-logcat -b all -v threadtime -f $L/logcat-stream.txt -r 2048 -n 4 &
+# logd's small (256 KiB) ring buffers wrap. 4 x 1.5 MiB per boot; only boot-1 and the current
+# and previous boot keep their stream (/metadata is 64 MiB).
+[ $((n - 2)) -gt 1 ] && rm -f $B/boot-$((n - 2))/logcat-stream*
+logcat -b all -v threadtime -f $L/logcat-stream.txt -r 1536 -n 4 &
 snap() {
   dmesg > $L/dmesg.txt
   logcat -d -b all -v threadtime > $L/logcat.txt
@@ -39,6 +45,12 @@ snap() {
   { for c in /proc/asound/card*/codec#*; do echo "== $c"; cat $c; done
     for n in 0 1 2; do [ -e /dev/snd/controlC$n ] && { echo "== tinymix -D $n"; tinymix -D $n; }; done; } > $L/audio-mixer.txt 2>&1
   dumpsys bluetooth_manager > $L/dumpsys-bt.txt 2>&1
+  # Bluetooth HCI snoop log (open in Wireshark), copied while it is 3 MiB or smaller
+  S=/data/misc/bluetooth/logs/btsnoop_hci.log
+  if [ -f $S ]; then
+    sz=$(stat -c %s $S)
+    if [ $sz -le 3145728 ]; then cp $S $L/btsnoop_hci.log; else echo "$(date) snoop log $sz bytes, not copied" > $L/btsnoop-size.txt; fi
+  fi
   date > $L/last_snapshot.txt
   echo "$(date) uptime=$(cut -d' ' -f1 /proc/uptime) cycle=$i" >> $L/heartbeat.txt
   sync
