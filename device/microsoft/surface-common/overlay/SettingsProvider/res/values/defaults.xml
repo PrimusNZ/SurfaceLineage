@@ -4,4 +4,6 @@
     <integer name="def_screen_off_timeout">300000</integer>
     <!-- Auto-rotate on by default (tablet) -->
     <bool name="def_accelerometer_rotation">true</bool>
+    <!-- Auto-brightness on by default (light sensor + brightness curve in the framework overlay) -->
+    <bool name="def_screen_brightness_automatic_mode">true</bool>
 </resources>
