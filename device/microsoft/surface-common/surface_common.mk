@@ -120,6 +120,11 @@ PRODUCT_PACKAGES += \
 PRODUCT_VENDOR_PROPERTIES += \
     wifi.interface=mlan0
 
+# ------------------------------------------------------------------ time zone
+# No phone network or location source: set the time zone from the public IP address over HTTPS
+# (timezone/). Network time (NTP) is Android's default and needs nothing extra.
+PRODUCT_PACKAGES += SurfaceLineageTimeZone
+
 # ------------------------------------------------------------------ Bluetooth (HCI user channel)
 PRODUCT_PACKAGES += android.hardware.bluetooth-service.default
 PRODUCT_PRODUCT_PROPERTIES += bluetooth.device.class_of_device=90,1,12

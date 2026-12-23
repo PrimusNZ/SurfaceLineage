@@ -1,0 +1,19 @@
+// SurfaceLineage automatic time zone: Wi-Fi-only Surface tablets have no phone network or
+// location source for Android's automatic time zone, so this service looks the zone up from the
+// public IP address over HTTPS (see TimeZoneJobService.java for the services used).
+android_app {
+    name: "SurfaceLineageTimeZone",
+    srcs: ["src/**/*.java"],
+    sdk_version: "current",
+    privileged: true,
+    system_ext_specific: true,
+    certificate: "platform",
+    required: ["privapp_allowlist_org.surfacelineage.timezone"],
+}
+
+prebuilt_etc {
+    name: "privapp_allowlist_org.surfacelineage.timezone",
+    src: "privapp_allowlist_org.surfacelineage.timezone.xml",
+    sub_dir: "permissions",
+    system_ext_specific: true,
+}

@@ -120,6 +120,14 @@ scripts/usb-read-bootlog.sh                             # copy the boot logs off
 SELinux is permissive by default. Userdebug builds save logs for the first boot and the last four boots
 to the stick's metadata partition.
 
+## Time and time zone
+
+The clock is set from the network (NTP), as on any Android device. Surface tablets have no phone
+network or location source for Android's automatic time zone, so SurfaceLineage looks the zone up
+from the tablet's public IP address over HTTPS (ipapi.co, or ipinfo.io if that fails) when it
+connects, and about every 6 hours. The request sends nothing else. While a VPN is in use the zone
+follows the VPN server. Choosing a time zone by hand in Settings stops the automatic lookup.
+
 ## Testing
 
 ```sh

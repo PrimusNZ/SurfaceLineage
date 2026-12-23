@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<permissions>
+    <privapp-permissions package="org.surfacelineage.timezone">
+        <permission name="android.permission.SET_TIME_ZONE"/>
+    </privapp-permissions>
+</permissions>
