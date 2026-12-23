@@ -17,7 +17,7 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Auto-rotate | ✅ | |
 | Auto-brightness | ❔ | Turned on by default from the next build |
 | Speakers | ✅ | |
-| Microphone | ❌ | Records once its controls are switched on, but they are off at boot and recordings drop out. Fix waiting for the next build |
+| Microphone | ❌ | Records, but the audio service inserts short silences. Fix waiting for the next build |
 | Headphone jack | ❔ | |
 | HDMI/DisplayPort audio | ❔ | |
 | Media playback | ✅ | Picture and sound, including YouTube in a browser |
