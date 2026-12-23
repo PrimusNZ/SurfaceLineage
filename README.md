@@ -1,5 +1,33 @@
 # SurfaceLineage
 
+## Disclaimer
+
+**AI involvement:** This project is developed with heavy AI involvement, using Claude Code with
+Claude Opus. AI is used throughout, including for code, build scripts, patches and documentation.
+
+**Testing:** Builds are tested on real Surface Pro 3 hardware. Surface Pro 4 support is in
+development and has not been tested yet.
+
+**Use at your own risk:** SurfaceLineage is experimental software, provided as is, without warranty
+of any kind. You install and use it entirely at your own risk. It may be unstable, and some hardware
+may not work or may behave unexpectedly. Possible consequences include data loss, a device that will
+not start, and hardware damage.
+
+- Writing the image to a drive erases everything on it. Back up your data first.
+- It needs Secure Boot turned off, includes root access, and runs SELinux in permissive mode by
+  default. This makes it less secure than a standard Android device, so don't rely on it for
+  sensitive data.
+- Installing it may affect your warranty or support from the device manufacturer.
+- You are responsible for deciding whether it is suitable for your use. To the extent the law
+  allows, the maintainers and contributors are not liable for any loss or damage from using it.
+
+**No affiliation:** SurfaceLineage is an independent, unofficial project. It is not affiliated with,
+endorsed by, sponsored by or supported by Microsoft, Google, Intel, Anthropic, LineageOS, the
+Android Open Source Project, linux-surface, KernelSU, Mesa, rEFInd or any other company or project
+whose work it uses or mentions. Please do not report SurfaceLineage problems to them; report them to
+this project instead. All product names, logos and trademarks belong to their respective owners, and
+are used only to identify the hardware and software involved.
+
 SurfaceLineage is [LineageOS](https://lineageos.org) 24.0 (Android 17) for Microsoft Surface tablets.
 The Surface Pro 3 is the currently supported device; other models are planned.
 
