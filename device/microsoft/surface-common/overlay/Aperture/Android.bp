@@ -1,0 +1,7 @@
+// SurfaceLineage settings for the camera app (Aperture). Surface cameras are USB cameras with IDs
+// such as 100 and 102; Aperture only shows built-in front/back cameras with IDs 0 and 1 unless
+// config_enableAuxCameras is on.
+runtime_resource_overlay {
+    name: "SurfaceLineageApertureOverlay",
+    product_specific: true,
+}

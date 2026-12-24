@@ -117,7 +117,8 @@ PRODUCT_PACKAGES += \
     wificond \
     com.android.hardware.wpa_supplicant \
     SurfaceLineageSettingsProviderOverlay \
-    SurfaceLineageFrameworkOverlay
+    SurfaceLineageFrameworkOverlay \
+    SurfaceLineageApertureOverlay
 # Wi-Fi Direct (P2P) is off for now: no wifi.direct feature or
 # interface, so wpa_supplicant only manages mlan0 while Wi-Fi bring-up is debugged.
 PRODUCT_VENDOR_PROPERTIES += \

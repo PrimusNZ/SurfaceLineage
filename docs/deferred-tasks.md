@@ -34,6 +34,10 @@ Multi-touch needs `iptsd`, the linux-surface touch service. Add it with Android 
 service that starts it only on models that need it. The kernel touch drivers, Skylake graphics drivers
 and display firmware are already included, but have not been tested on a Surface Pro 4.
 
+## Screen recording
+Screen recordings have choppy video and garbled sound. Recording at 1080x720 and a fix for the lost
+microphone sound are in the code but untested. Test them, and fix what remains.
+
 ## Virtual machine boot test
 `scripts/lineage-test-qemu.sh` can't show a full Android start: the virtual machine has no
 graphics memory service the build can use, so the display service and Android keep restarting.

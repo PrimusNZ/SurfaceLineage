@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Show cameras whose IDs are not 0 or 1 (Surface USB cameras are 100, 102, ...) -->
+    <bool name="config_enableAuxCameras">true</bool>
+</resources>

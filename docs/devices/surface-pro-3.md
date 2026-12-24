@@ -23,15 +23,16 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Headphone jack | ❔ | Untested |
 | HDMI/DisplayPort audio | ❔ | Untested |
 | Media playback | ✅ | Working |
-| Screen recording | ❌ | Choppy video and garbled sound - See [Screen recording](#screen-recording) |
+| Screen recording | ❌ | Choppy video and garbled sound; postponed - See [Screen recording](#screen-recording) |
 | Bluetooth pairing (Marvell 88W8897) | ✅ | Working |
 | Bluetooth audio, keyboards and mice | ❔ | Untested |
 | Bluetooth internet sharing | ✅ | Working |
 | Wi-Fi (Marvell 88W8897) | ✅ | Working |
-| Cameras (front and rear, USB) | ✅ | Working |
-| Camera video recording | ❌ | The camera app crashes when switched to video - See [Camera video recording](#camera-video-recording) |
+| Cameras (front and rear, USB) | ❌ | The camera app finds no cameras - See [Cameras](#cameras) |
+| Camera video recording | ❌ | The camera app crashed when switched to video - See [Camera video recording](#camera-video-recording) |
 | Battery | ✅ | Working |
 | Device name and maker | ✅ | Working |
+| Automatic time zone | ✅ | Working |
 | Suspend | ❌ | The Wi-Fi driver fails to suspend, so suspend is turned off - See [Suspend](#suspend) |
 | Dock (USB Ethernet, DisplayPort) | ❔ | Untested |
 | Touch in the boot menu | ✅ | Working |
@@ -56,13 +57,21 @@ lost. A fix that reads straight from the sound chip is in the code, but has not 
 The video is choppy because Android has no hardware video encoder to use on this device. Encoding the full
 2160x1440 screen in software only manages about 7 frames per second. The garbled sound is probably mostly
 the same lost sound as the [microphone](#microphone) fault, but this is not confirmed. A fix that records
-at 1080x720 is in the code, but has not been tested on the tablet.
+at 1080x720 is in the code, but has not been tested on the tablet. Screen recording is postponed (see
+[deferred tasks](../deferred-tasks.md)).
+
+### Cameras
+
+The camera app (Aperture) says no cameras were found. The cameras are now reported as front and back
+instead of external, but the app only shows built-in cameras numbered 0 and 1, and the Surface's USB
+cameras are numbered 100 and 102. A settings overlay that lets the app show them is in the code, but has
+not been tested on the tablet.
 
 ### Camera video recording
 
 The camera app crashes when switched to video. It records 1080p at 30 frames per second, which the cameras
-support, but the camera settings limited 1080p to 15. A fix that raises the limit is in the code, but has
-not been tested on the tablet.
+support, but the camera settings limited 1080p to 15. The limit is now raised, but this can't be tested
+until the camera app finds the [cameras](#cameras) again.
 
 ### Suspend
 
