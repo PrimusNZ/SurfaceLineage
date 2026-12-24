@@ -18,9 +18,14 @@ setprop surfacelineage.dev.ready 1
 # is read when KernelSU starts, so this shows from the next boot. Format: 8-byte header (magic
 # 0x7f4b5355, version 4), then one 784-byte app profile per app (KernelSU uapi/app_profile.h).
 # The Shell entry was saved from a real KernelSU grant. Skipped if the format doesn't match.
+# On a fresh stick the list is written on the first boot and KernelSU loads it on the second.
 F=/data/adb/ksu/.allowlist
 H=/product/etc/surfacelineage/ksu-allowlist-header-v4.bin
 E=/product/etc/surfacelineage/ksu-shell-entry-v4.bin
+# On a freshly written stick KernelSU's folder doesn't exist yet; create it the way ksud does
+# (plain mkdir as root, 0755; it takes /data/adb's SELinux label). ksud doesn't treat an existing
+# folder as "already set up", so this doesn't change its first run.
+[ -d /data/adb ] && mkdir -p -m 0755 /data/adb/ksu
 if [ -d /data/adb/ksu ]; then
   if [ ! -s $F ]; then
     cat $H $E > $F && chmod 644 $F && log -t surfacelineage_dev "KernelSU list created with Shell"
