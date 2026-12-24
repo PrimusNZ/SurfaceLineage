@@ -199,12 +199,13 @@ PRODUCT_COPY_FILES += \
 # ------------------------------------------------------------------ DEVELOPMENT DEFAULTS
 # Development only - turn off (SURFACELINEAGE_DEV_DEFAULTS := false) before a release. Also set
 # SURFACELINEAGE_DEV_DEFAULTS=false when running scripts/lineage-image.sh (KernelSU shell root).
-#  - Developer options on from first boot (dev/surfacelineage-dev.rc)
+#  - Developer options and adb on at every boot, once setup is finished (dev/surfacelineage-dev.rc)
 #  - adb over Wi-Fi on port 5555, trusting the build computer's adb key (dev/adb_keys) without pairing
 SURFACELINEAGE_DEV_DEFAULTS ?= true
 ifeq ($(SURFACELINEAGE_DEV_DEFAULTS),true)
 PRODUCT_ADB_KEYS := device/microsoft/surface-common/dev/adb_keys
 PRODUCT_PRODUCT_PROPERTIES += service.adb.tcp.port=5555
 PRODUCT_COPY_FILES += \
-    device/microsoft/surface-common/dev/surfacelineage-dev.rc:$(TARGET_COPY_OUT_PRODUCT)/etc/init/surfacelineage-dev.rc
+    device/microsoft/surface-common/dev/surfacelineage-dev.rc:$(TARGET_COPY_OUT_PRODUCT)/etc/init/surfacelineage-dev.rc \
+    device/microsoft/surface-common/dev/surfacelineage-dev-defaults.sh:$(TARGET_COPY_OUT_PRODUCT)/etc/surfacelineage/dev-defaults.sh
 endif

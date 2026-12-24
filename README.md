@@ -174,7 +174,7 @@ follows the VPN server. Choosing a time zone by hand in Settings stops the autom
 While the Surface Pro 3 is being brought up, images are built with development defaults, so nothing has
 to be switched on again after every write:
 
-- Developer options are on from the first boot.
+- Developer options and adb debugging are switched on at every boot, once the setup wizard is finished.
 - adb works over Wi-Fi on port 5555 (`adb connect <tablet-ip>:5555`) without pairing, for the build
   computer's key in `device/microsoft/surface-common/dev/adb_keys`. Other computers are refused.
 - KernelSU gives the adb shell root without asking.
