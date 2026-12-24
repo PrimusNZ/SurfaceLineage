@@ -177,7 +177,9 @@ to be switched on again after every write:
 - Developer options and adb debugging are switched on at every boot, once the setup wizard is finished.
 - adb works over Wi-Fi on port 5555 (`adb connect <tablet-ip>:5555`) without pairing, for the build
   computer's key in `device/microsoft/surface-common/dev/adb_keys`. Other computers are refused.
-- KernelSU gives the adb shell root without asking.
+- KernelSU gives the adb shell root without asking. The Shell entry is also written into KernelSU's saved list
+  (`/data/adb/ksu/.allowlist`, format version 4), so the KernelSU app shows it as granted from the
+  second boot. If KernelSU changes that format the step is skipped.
 
 These are not safe for a release. Turn them off with `SURFACELINEAGE_DEV_DEFAULTS := false` in
 `device/microsoft/surface-common/surface_common.mk`, and run `lineage-image.sh` with

@@ -4,8 +4,8 @@
 # computer's key (adb_keys).
 service surfacelineage_dev_defaults /system/bin/sh /product/etc/surfacelineage/dev-defaults.sh
     class late_start
-    user system
-    group system
+    user root
+    group root
     oneshot
     disabled
 

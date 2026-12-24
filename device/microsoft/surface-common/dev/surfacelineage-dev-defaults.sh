@@ -10,3 +10,32 @@ sleep 10
 settings put global development_settings_enabled 1
 settings put global adb_enabled 1
 log -t surfacelineage_dev "Developer options and adb debugging turned on"
+
+# KernelSU: list Shell (uid 2000) as granted root in KernelSU's saved list, so the KernelSU app
+# shows it. (Root already works through the kernel option kernelsu.allow_shell=1.) The list file
+# is read when KernelSU starts, so this shows from the next boot. Format: 8-byte header (magic
+# 0x7f4b5355, version 4), then one 784-byte app profile per app (KernelSU uapi/app_profile.h).
+# The Shell entry was saved from a real KernelSU grant. Skipped if the format doesn't match.
+F=/data/adb/ksu/.allowlist
+H=/product/etc/surfacelineage/ksu-allowlist-header-v4.bin
+E=/product/etc/surfacelineage/ksu-shell-entry-v4.bin
+if [ -d /data/adb/ksu ]; then
+  if [ ! -s $F ]; then
+    cat $H $E > $F && chmod 644 $F && log -t surfacelineage_dev "KernelSU list created with Shell"
+  elif [ "$(head -c 8 $F | od -An -tx1)" != "$(od -An -tx1 $H)" ]; then
+    log -t surfacelineage_dev "KernelSU list format is not version 4; Shell not added"
+  else
+    size=$(stat -c %s $F); n=$(( (size - 8) / 784 ))
+    if [ $(( (size - 8) % 784 )) -ne 0 ]; then
+      log -t surfacelineage_dev "KernelSU list has an unexpected size; Shell not added"
+    else
+      found=0; i=0
+      while [ $i -lt $n ]; do
+        uid=$(dd if=$F bs=1 skip=$(( 8 + i * 784 + 260 )) count=4 2>/dev/null | od -An -tx1)
+        [ "$(echo $uid)" = "d0 07 00 00" ] && found=1
+        i=$((i + 1))
+      done
+      [ $found = 0 ] && cat $E >> $F && log -t surfacelineage_dev "Shell added to the KernelSU list"
+    fi
+  fi
+fi

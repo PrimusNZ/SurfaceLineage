@@ -207,5 +207,7 @@ PRODUCT_ADB_KEYS := device/microsoft/surface-common/dev/adb_keys
 PRODUCT_PRODUCT_PROPERTIES += service.adb.tcp.port=5555
 PRODUCT_COPY_FILES += \
     device/microsoft/surface-common/dev/surfacelineage-dev.rc:$(TARGET_COPY_OUT_PRODUCT)/etc/init/surfacelineage-dev.rc \
-    device/microsoft/surface-common/dev/surfacelineage-dev-defaults.sh:$(TARGET_COPY_OUT_PRODUCT)/etc/surfacelineage/dev-defaults.sh
+    device/microsoft/surface-common/dev/surfacelineage-dev-defaults.sh:$(TARGET_COPY_OUT_PRODUCT)/etc/surfacelineage/dev-defaults.sh \
+    device/microsoft/surface-common/dev/ksu-allowlist-header-v4.bin:$(TARGET_COPY_OUT_PRODUCT)/etc/surfacelineage/ksu-allowlist-header-v4.bin \
+    device/microsoft/surface-common/dev/ksu-shell-entry-v4.bin:$(TARGET_COPY_OUT_PRODUCT)/etc/surfacelineage/ksu-shell-entry-v4.bin
 endif
