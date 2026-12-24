@@ -50,6 +50,11 @@ KREL="$(cat "$TREE/vendor/surfacelineage/kernel/kernel_release")"
 # time silenced the speaker. Read the position from the LPIB register instead. (libmodprobe passes
 # module options from the kernel command line to the module when ueventd or the loader loads it.)
 CMDLINE="firmware_class.path=/vendor/firmware log_buf_len=1M snd_hda_intel.position_fix=1"
+# DEVELOPMENT DEFAULTS - KernelSU grants root to the shell (adb) user without asking. Set
+# SURFACELINEAGE_DEV_DEFAULTS=false (and the same in surface_common.mk) before a release.
+if [ "${SURFACELINEAGE_DEV_DEFAULTS:-true}" = true ]; then
+  CMDLINE="$CMDLINE kernelsu.allow_shell=1"
+fi
 
 rm -rf "$WORK"; mkdir -p "$WORK" "$(dirname "$IMG")"
 

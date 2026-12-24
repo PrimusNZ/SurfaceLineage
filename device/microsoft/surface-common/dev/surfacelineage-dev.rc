@@ -1,0 +1,7 @@
+# DEVELOPMENT DEFAULTS (SURFACELINEAGE_DEV_DEFAULTS in surface_common.mk) - remove before release.
+# Turns Developer options on at the first boot of a freshly written stick. Debugging over Wi-Fi uses
+# adb over TCP on port 5555 (service.adb.tcp.port), trusting the build computer's key (adb_keys).
+on property:sys.boot_completed=1 && property:persist.surfacelineage.dev_defaults=
+    exec_background - system system -- /system/bin/settings put global development_settings_enabled 1
+    exec_background - system system -- /system/bin/settings put global adb_enabled 1
+    setprop persist.surfacelineage.dev_defaults 1

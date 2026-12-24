@@ -169,6 +169,20 @@ from the tablet's public IP address over HTTPS (ipapi.co, or ipinfo.io if that f
 connects, and about every 6 hours. The request sends nothing else. While a VPN is in use the zone
 follows the VPN server. Choosing a time zone by hand in Settings stops the automatic lookup.
 
+## Development defaults
+
+While the Surface Pro 3 is being brought up, images are built with development defaults, so nothing has
+to be switched on again after every write:
+
+- Developer options are on from the first boot.
+- adb works over Wi-Fi on port 5555 (`adb connect <tablet-ip>:5555`) without pairing, for the build
+  computer's key in `device/microsoft/surface-common/dev/adb_keys`. Other computers are refused.
+- KernelSU gives the adb shell root without asking.
+
+These are not safe for a release. Turn them off with `SURFACELINEAGE_DEV_DEFAULTS := false` in
+`device/microsoft/surface-common/surface_common.mk`, and run `lineage-image.sh` with
+`SURFACELINEAGE_DEV_DEFAULTS=false`.
+
 ## Testing
 
 ```sh

@@ -195,3 +195,16 @@ PRODUCT_PACKAGES += surfacelineage_kernelsu_apk
 PRODUCT_COPY_FILES += \
     device/microsoft/surface-common/init/surface-ksu-install.rc:$(TARGET_COPY_OUT_PRODUCT)/etc/init/surface-ksu-install.rc \
     device/microsoft/surface-common/init/surface-ksu-install.sh:$(TARGET_COPY_OUT_PRODUCT)/etc/surfacelineage/ksu-install.sh
+
+# ------------------------------------------------------------------ DEVELOPMENT DEFAULTS
+# Development only - turn off (SURFACELINEAGE_DEV_DEFAULTS := false) before a release. Also set
+# SURFACELINEAGE_DEV_DEFAULTS=false when running scripts/lineage-image.sh (KernelSU shell root).
+#  - Developer options on from first boot (dev/surfacelineage-dev.rc)
+#  - adb over Wi-Fi on port 5555, trusting the build computer's adb key (dev/adb_keys) without pairing
+SURFACELINEAGE_DEV_DEFAULTS ?= true
+ifeq ($(SURFACELINEAGE_DEV_DEFAULTS),true)
+PRODUCT_ADB_KEYS := device/microsoft/surface-common/dev/adb_keys
+PRODUCT_PRODUCT_PROPERTIES += service.adb.tcp.port=5555
+PRODUCT_COPY_FILES += \
+    device/microsoft/surface-common/dev/surfacelineage-dev.rc:$(TARGET_COPY_OUT_PRODUCT)/etc/init/surfacelineage-dev.rc
+endif
