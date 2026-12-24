@@ -2,4 +2,10 @@
 <resources>
     <!-- Show cameras whose IDs are not 0 or 1 (Surface USB cameras are 100, 102, ...) -->
     <bool name="config_enableAuxCameras">true</bool>
+    <!-- The USB camera service only reports flexible frame rate ranges (15-30), which the app
+         doesn't count as a video frame rate; declare 30 fps video for both cameras. -->
+    <string-array name="config_additionalVideoConfigurations">
+        <item>100</item> <item>sd|hd|fhd</item> <item>30</item>
+        <item>102</item> <item>sd|hd|fhd</item> <item>30</item>
+    </string-array>
 </resources>

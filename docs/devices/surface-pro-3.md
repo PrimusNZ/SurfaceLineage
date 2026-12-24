@@ -29,7 +29,7 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Bluetooth internet sharing | ✅ | Working |
 | Wi-Fi (Marvell 88W8897) | ✅ | Working |
 | Cameras (front and rear, USB) | ❌ | The camera app finds no cameras - See [Cameras](#cameras) |
-| Camera video recording | ❌ | The camera app crashed when switched to video - See [Camera video recording](#camera-video-recording) |
+| Camera video recording | ❌ | Works with the camera app fix applied by hand; the fix is waiting for the next build - See [Camera video recording](#camera-video-recording) |
 | Battery | ✅ | Working |
 | Device name and maker | ✅ | Working |
 | Automatic time zone | ✅ | Working |
@@ -70,8 +70,10 @@ not been tested on the tablet.
 ### Camera video recording
 
 The camera app crashes when switched to video. It records 1080p at 30 frames per second, which the cameras
-support, but the camera settings limited 1080p to 15. The limit is now raised, but this can't be tested
-until the camera app finds the [cameras](#cameras) again.
+support, but the camera settings limited 1080p to 15, and the camera service only reports flexible frame
+rate ranges (15-30 fps), which the app does not count. The limit is raised, and the camera app's settings
+overlay now declares 30 fps video for both cameras. With that overlay installed by hand, video mode opens
+and records; the overlay is waiting for the next build.
 
 ### Suspend
 
