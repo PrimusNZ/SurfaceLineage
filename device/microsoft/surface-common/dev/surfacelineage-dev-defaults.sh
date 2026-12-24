@@ -10,6 +10,8 @@ sleep 10
 settings put global development_settings_enabled 1
 settings put global adb_enabled 1
 log -t surfacelineage_dev "Developer options and adb debugging turned on"
+# From now on, init switches adb back on whenever it stops (surfacelineage-dev.rc)
+setprop surfacelineage.dev.ready 1
 
 # KernelSU: list Shell (uid 2000) as granted root in KernelSU's saved list, so the KernelSU app
 # shows it. (Root already works through the kernel option kernelsu.allow_shell=1.) The list file

@@ -175,6 +175,7 @@ While the Surface Pro 3 is being brought up, images are built with development d
 to be switched on again after every write:
 
 - Developer options and adb debugging are switched on at every boot, once the setup wizard is finished.
+  Android turns adb off when the tablet joins a Wi-Fi network, so it is switched back on each time.
 - adb works over Wi-Fi on port 5555 (`adb connect <tablet-ip>:5555`) without pairing, for the build
   computer's key in `device/microsoft/surface-common/dev/adb_keys`. Other computers are refused.
 - KernelSU gives the adb shell root without asking. The Shell entry is also written into KernelSU's saved list

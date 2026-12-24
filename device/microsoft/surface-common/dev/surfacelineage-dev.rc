@@ -1,7 +1,8 @@
 # DEVELOPMENT DEFAULTS (SURFACELINEAGE_DEV_DEFAULTS in surface_common.mk) - remove before release.
 # At every boot, once the setup wizard is finished, turns Developer options and adb debugging on.
-# Debugging over Wi-Fi uses adb over TCP on port 5555 (service.adb.tcp.port), trusting the build
-# computer's key (adb_keys).
+# Android turns adb off again whenever the tablet joins a Wi-Fi network, so adb is switched back on
+# each time it stops. Debugging over Wi-Fi uses adb over TCP on port 5555 (service.adb.tcp.port),
+# trusting the build computer's key (adb_keys).
 service surfacelineage_dev_defaults /system/bin/sh /product/etc/surfacelineage/dev-defaults.sh
     class late_start
     user root
@@ -9,5 +10,15 @@ service surfacelineage_dev_defaults /system/bin/sh /product/etc/surfacelineage/d
     oneshot
     disabled
 
+service surfacelineage_dev_adb /system/bin/settings put global adb_enabled 1
+    user system
+    group system
+    oneshot
+    disabled
+
 on property:sys.boot_completed=1
     start surfacelineage_dev_defaults
+
+# After setup (dev-defaults.sh sets surfacelineage.dev.ready), restart adb whenever it stops
+on property:init.svc.adbd=stopped && property:surfacelineage.dev.ready=1
+    start surfacelineage_dev_adb
