@@ -14,6 +14,7 @@ android_app {
 prebuilt_etc {
     name: "privapp_allowlist_org.surfacelineage.timezone",
     src: "privapp_allowlist_org.surfacelineage.timezone.xml",
+    filename_from_src: true,
     sub_dir: "permissions",
     system_ext_specific: true,
 }
