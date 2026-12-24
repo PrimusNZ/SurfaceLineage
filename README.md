@@ -178,7 +178,8 @@ to be switched on again after every write:
   Android turns adb off when the tablet joins a Wi-Fi network, so it is switched back on each time.
 - adb works over Wi-Fi on port 5555 (`adb connect <tablet-ip>:5555`) without pairing, for the build
   computer's key in `device/microsoft/surface-common/dev/adb_keys`. Other computers are refused.
-- KernelSU gives the adb shell root without asking. The Shell entry is also written into KernelSU's saved list
+- KernelSU gives the adb shell root without asking, from the first boot (the development defaults
+  script installs KernelSU's `ksud` helper, which `su` needs, instead of waiting for the KernelSU app). The Shell entry is also written into KernelSU's saved list
   (`/data/adb/ksu/.allowlist`, format version 4), so the KernelSU app shows it as granted and `su`
   works from the second boot of a freshly written stick. If KernelSU changes that format the step is skipped.
 

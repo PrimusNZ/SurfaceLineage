@@ -1,5 +1,17 @@
 #!/system/bin/sh
 # DEVELOPMENT DEFAULTS - remove before release (see surfacelineage-dev.rc).
+# KernelSU: "su" is handed to KernelSU's helper /data/adb/ksud, which is normally only installed
+# the first time the KernelSU app is opened. Install it now from the copy inside the app package
+# (what the app runs itself), so adb shell root works from the first boot.
+if [ ! -e /data/adb/ksud ] && [ -f /product/etc/surfacelineage/KernelSU.apk ]; then
+  T=/data/adb/ksud.surfacelineage
+  if unzip -p /product/etc/surfacelineage/KernelSU.apk lib/x86_64/libksud.so > $T && [ -s $T ]; then
+    chmod 0755 $T && $T install 2>&1 | log -t surfacelineage_dev
+    [ -e /data/adb/ksud ] && log -t surfacelineage_dev "KernelSU helper installed"
+  fi
+  rm -f $T
+fi
+
 # The setup wizard and Wi-Fi setup can turn adb off again, so wait until setup is finished
 # (up to 30 minutes), then switch Developer options and adb debugging on.
 for i in $(seq 1 360); do
