@@ -11,7 +11,7 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Touchscreen (N-trig, 1b96:1b05) | ✅ | Working |
 | Swipe to unlock after the screen sleeps | ❌ | Sometimes fails: Android rejects the swipe as an accidental touch - See [Swipe to unlock](#swipe-to-unlock) |
 | Pen | ❔ | Untested |
-| Type Cover (045e:07e8) | ✅ | Keyboard and touchpad work; the brightness keys don't |
+| Type Cover (045e:07e8) | ✅ | Working |
 | Type Cover in the boot menu | ❔ | Untested |
 | Power button | ✅ | Working |
 | Windows button | ✅ | Working |
