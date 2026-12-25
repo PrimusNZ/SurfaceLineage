@@ -43,6 +43,11 @@ microphone sound are in the code but untested. Test them, and fix what remains.
 Updates currently come from writing a newer stick and installing again. Add A/B over-the-air
 updates, built on Prometheus and served from it, so an installed tablet can update itself.
 
+## Device Wi-Fi MAC address
+Settings shows "Device Wi-Fi MAC address: Unavailable", because Android only gets the factory
+address from a vendor Wi-Fi service, which the Surface's Marvell chip doesn't have. Patch the Wi-Fi
+service to fall back to the interface's permanent address when there is no vendor service.
+
 ## Virtual machine boot test
 `scripts/lineage-test-qemu.sh` can't show a full Android start: the virtual machine has no
 graphics memory service the build can use, so the display service and Android keep restarting.
