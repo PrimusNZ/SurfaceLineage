@@ -203,8 +203,9 @@ power_ok() {
 # Copy the live session (the RAM drives holding /metadata and /data, see surface-live-ram.sh) to the
 # new metadata and userdata partitions, so the installed system starts where the session left off.
 # Both are frozen while they're copied, so nothing may write to /data or /metadata meanwhile (the
-# log and status files are in /data: no note/status until they're thawed). Then the copied user
-# data is grown to the whole partition.
+# log and status files are in /data: no note/status until they're thawed). The copy stays sealed by
+# the metadata encryption layer; the installed system grows /data to the whole partition in the
+# background on its first start (surfacelineage_grow_data).
 LIVE_META=/dev/block/surfacelineage-live-metadata
 LIVE_DATA=/dev/block/surfacelineage-live-userdata
 copy_session() { # <disk>
@@ -227,14 +228,6 @@ copy_session() { # <disk>
   fsfreeze -u /metadata; fsfreeze -u /data
   [ $r = 0 ] || fail "Copying the session failed"
   note "live session copied"
-
-  # The copy is the size of the RAM drive: grow it to the whole partition. Check it first (that
-  # also replays the journal of the paused filesystem); e2fsck exit codes 0 and 1 mean it's fine.
-  status running 7 90 "Expanding the storage to fill the drive"
-  e2fsck -fy "$(part $d 5)" >> $W/install.log 2>&1; r=$?
-  [ $r -le 1 ] || fail "The copied session has errors (e2fsck $r)"
-  resize2fs "$(part $d 5)" >> $W/install.log 2>&1 || fail "Expanding the storage failed"
-  note "user data expanded to the whole partition"
 }
 
 do_install() {

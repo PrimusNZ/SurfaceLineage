@@ -45,6 +45,8 @@ PRODUCT_COPY_FILES += \
     device/microsoft/surface-common/fstab.surface_live:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/first_stage_ramdisk/fstab.surface_live \
     device/microsoft/surface-common/fstab.surface_live:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.surface_live \
     device/microsoft/surface-common/init/surface-live-ram.sh:$(TARGET_COPY_OUT_VENDOR)/etc/surface-live-ram.sh \
+    device/microsoft/surface-common/init/surface-grow-data.rc:$(TARGET_COPY_OUT_PRODUCT)/etc/init/surface-grow-data.rc \
+    device/microsoft/surface-common/init/surface-grow-data.sh:$(TARGET_COPY_OUT_PRODUCT)/etc/surfacelineage/grow-data.sh \
     device/microsoft/surface-common/init/init.surface.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.surface.rc \
     device/microsoft/surface-common/ueventd.surface.rc:$(TARGET_COPY_OUT_VENDOR)/etc/ueventd.rc
 
