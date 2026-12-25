@@ -17,6 +17,7 @@ note() { echo "$(date '+%H:%M:%S') $*" >> $W/install.log; log -t surfacelineage_
 
 # Disk that the running system booted from (ueventd's by-name links point at it)
 boot_disk() {
+  local p
   p=$(readlink -f /dev/block/by-name/super) || return
   p=${p##*/}
   basename "$(readlink -f /sys/class/block/$p/..)"
@@ -29,7 +30,7 @@ is_usb() { readlink -f /sys/block/$1 | grep -q /usb; }
 
 # Operating systems found on <disk>, e.g. "Windows", "Ubuntu", "Linux"; empty if none found
 detect_os() {
-  d=$1; found=""
+  local d=$1 n code e found=""
   add() { case " $found " in *" $1 "*) ;; *) found="${found:+$found, }$1" ;; esac; }
   mkdir -p $W/probe
   # Android's sgdisk only takes long options; --android-dump prints "PART <n> <type> <guid> <name>"
@@ -60,6 +61,7 @@ detect_os() {
 }
 
 do_list() {
+  local bd s d sectors bytes model
   bd=$(boot_disk)
   : > $W/drives.tmp
   for s in /sys/block/*; do
@@ -97,6 +99,7 @@ hexfile() { od -An -tx1 -v "$1" | tr -d ' \n'; }
 
 # Rewrite an Android bootconfig blob with a new boot partition UUID
 fix_bootconfig() { # <file> <new-uuid>
+  local f size len pad n sum
   f=$1; size=$(stat -c %s "$f")
   len=$(dd if="$f" bs=1 skip=$((size - 20)) count=4 2>/dev/null | od -An -tu4 | tr -d ' ')
   dd if="$f" bs=1 count=$len 2>/dev/null | tr -d '\000' \
@@ -110,6 +113,7 @@ fix_bootconfig() { # <file> <new-uuid>
 
 # Remove firmware boot entries that point at any of the given partition GUIDs (the wiped drive)
 remove_boot_entries() { # <guid>...
+  local V f h g num
   V=/sys/firmware/efi/efivars
   [ -f "$V/BootOrder-$EFI_GUID" ] || return 0
   for g in "$@"; do echo "$(guid_hex $g)"; done > $W/oldguids
@@ -131,6 +135,7 @@ remove_boot_entries() { # <guid>...
 
 # Add "SurfaceLineage" to the firmware boot entries and put it first
 add_boot_entry() { # <disk> <esp-guid>
+  local V start end count i n num file filelen hd fp dp desc O order old e v newe
   V=/sys/firmware/efi/efivars
   [ -d $V ] || return 0
   start=$(sgdisk --info=1 /dev/block/$1 | awk '/First sector/{print $3}')
@@ -172,6 +177,7 @@ add_boot_entry() { # <disk> <esp-guid>
 }
 
 power_ok() {
+  local s
   for s in /sys/class/power_supply/*; do
     case "$(cat $s/type 2>/dev/null)" in
       Mains|USB|USB_PD) [ "$(cat $s/online 2>/dev/null)" = 1 ] && return 0 ;;
