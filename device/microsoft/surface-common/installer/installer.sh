@@ -243,7 +243,9 @@ copy_session() { # <disk>
   # left stuck. /data is always unpaused first: a flush of /metadata can be waiting on /data.
   kmsg() { echo "surfacelineage_installer: $*" > /dev/kmsg; }
   wd_secs=$(( $(big "int($usz / 20971520)") + 60 ))
-  ( sleep $wd_secs; kmsg "watchdog: unpausing /data and /metadata after $wd_secs s"
+  rm -f /dev/surfacelineage-watchdog   # /dev is RAM: the watchdog's marker, never on /data
+  ( sleep $wd_secs; echo fired > /dev/surfacelineage-watchdog
+    kmsg "watchdog: unpausing /data and /metadata after $wd_secs s"
     toybox fsfreeze -u /data 2>/dev/null; toybox fsfreeze -u /metadata 2>/dev/null ) &
   wd=$!
   kmsg "pausing /metadata and /data for the session copy (watchdog $wd_secs s)"
@@ -257,6 +259,8 @@ copy_session() { # <disk>
   toybox fsfreeze -u /data; toybox fsfreeze -u /metadata
   kill $wd 2>/dev/null
   kmsg "unpaused"
+  # If the watchdog had to unpause during the copy, the copy may not be consistent: don't use it
+  [ -e /dev/surfacelineage-watchdog ] && { rm -f /dev/surfacelineage-watchdog; fail "Copying the session took too long"; }
   [ $r = 0 ] || fail "Copying the session failed"
   note "live session copied"
 }
