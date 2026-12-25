@@ -19,6 +19,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.content.Context;
+import android.content.Intent;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.RadioButton;
@@ -66,6 +67,7 @@ public class InstallerActivity extends Activity {
         super.onCreate(savedInstanceState);
         preview = getIntent().getBooleanExtra("preview", false);
         setContentView(R.layout.installer);
+        fullScreen();
         glif = findViewById(R.id.glif);
         content = findViewById(R.id.content);
         // No back arrow at the top left; "Exit Installer" at the bottom left replaces it
@@ -75,11 +77,29 @@ public class InstallerActivity extends Activity {
         View fbc = glif.findViewById(
                 com.google.android.setupdesign.R.id.sud_layout_floating_back_button_container);
         if (fbc != null) fbc.setVisibility(View.GONE);
+        // The locked installing screen (InstallingActivity) only ever shows the progress
+        if (this instanceof InstallingActivity) {
+            showProgress(getIntent().getStringExtra("run"));
+            return;
+        }
+        // Back from the locked installing screen with the result
+        String result = getIntent().getStringExtra("result");
+        if ("done".equals(result)) {
+            showDone();
+            return;
+        } else if ("error".equals(result)) {
+            showFailed(getIntent().getStringExtra("message"));
+            return;
+        } else if ("nostart".equals(result)) {
+            showMessage("Installation didn't start",
+                    "The installer didn't answer. Restart and try again.", true);
+            return;
+        }
         if (preview) {
             String pg = getIntent().getStringExtra("page");
             Drive sample = sampleDrives().get(0);
             if ("progress".equals(pg)) {
-                showProgress("preview");   // simulated; nothing is sent to the installer
+                lockedProgress("preview");   // simulated; nothing is sent to the installer
             } else if ("failed".equals(pg)) {   // what a failed install looks like (sample error)
                 showFailed("Couldn't copy the system to the drive.");
             } else if ("done".equals(pg)) {
@@ -106,7 +126,7 @@ public class InstallerActivity extends Activity {
             return;
         }
         if (installRunning()) {
-            showProgress(getSharedPreferences("installer", MODE_PRIVATE).getString("run", ""));
+            lockedProgress(getSharedPreferences("installer", MODE_PRIVATE).getString("run", ""));
             return;
         }
         showWelcome();
@@ -156,6 +176,8 @@ public class InstallerActivity extends Activity {
         handler.removeCallbacksAndMessages(null);
         glif.setHeaderText(title);
         glif.setIcon(getDrawable(R.drawable.ic_install));
+        View icon = glif.findViewById(com.google.android.setupdesign.R.id.sud_layout_icon);
+        if (icon != null) icon.setVisibility(View.VISIBLE);
         glif.setDescriptionText(description);
         if (sweep != null) { sweep.cancel(); sweep = null; }
         glif.setProgressBarShown(false);
@@ -192,6 +214,23 @@ public class InstallerActivity extends Activity {
     }
 
     private Button exit;
+
+    /** Full screen: hide the status bar, navigation buttons and taskbar (a swipe in from the edge
+     *  shows them briefly). */
+    private void fullScreen() {
+        android.view.WindowInsetsController c = getWindow().getInsetsController();
+        if (c == null) return;
+        c.hide(android.view.WindowInsets.Type.systemBars());
+        c.setSystemBarsBehavior(
+                android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) fullScreen();
+    }
+
     private Countdown countdown;
 
     /** Adds the button row below the page content (call after the page's views are added). */
@@ -445,7 +484,7 @@ public class InstallerActivity extends Activity {
     private void startInstall(Drive d) {
         String run = "";
         if (preview) {
-            showProgress("preview");   // simulated; nothing is sent to the installer
+            lockedProgress("preview");   // simulated; nothing is sent to the installer
             return;
         }
         if (!installRunning()) {
@@ -454,7 +493,27 @@ public class InstallerActivity extends Activity {
             SystemProperties.set(REQUEST, "install:" + d.name + ":" + run + ":"
                     + (keepSession ? "keep" : "fresh"));
         }
-        showProgress(run);
+        lockedProgress(run);
+    }
+
+    /** Show the progress on the locked installing screen: Android starts InstallingActivity in its
+     *  fully locked mode (lockTaskMode="always", allowed for privileged system apps), so there's
+     *  no way out (Home, Back, Recents, the notification shade, the Windows button and keys) until
+     *  the install finishes or fails; only restarting the device. */
+    private void lockedProgress(String run) {
+        startActivity(new Intent(this, InstallingActivity.class)
+                .putExtra("run", run).putExtra("preview", preview)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        finish();
+    }
+
+    /** From the locked installing screen: back to the normal installer with the result (this
+     *  ends the locked mode). */
+    private void finishInstall(String result, String message) {
+        startActivity(new Intent(this, InstallerActivity.class)
+                .putExtra("result", result).putExtra("message", message).putExtra("preview", preview)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        finish();
     }
 
     private void showProgress(String run) {
@@ -491,7 +550,7 @@ public class InstallerActivity extends Activity {
             @Override
             public void run() {
                 Map<String, String> s = "preview".equals(run)
-                        ? simulatedStatus(System.currentTimeMillis() - start) : readStatus();
+                        ? simulatedStatus(System.currentTimeMillis() - start, start) : readStatus();
                 if (!run.isEmpty() && !"preview".equals(run) && !run.equals(s.get("id"))) {
                     s.clear();   // left over from an earlier attempt
                 }
@@ -499,25 +558,20 @@ public class InstallerActivity extends Activity {
                 if (!"preview".equals(run) && !installRunning() && state.isEmpty()
                         && System.currentTimeMillis() - start > 15000) {
                     installing = false;
-                    showMessage("Installation didn't start",
-                            "The installer didn't answer. Restart and try again.", true);
+                    finishInstall("nostart", null);
                     return;
                 }
                 int pct = parse(s.get("percent"));
                 bar.setProgress(pct);
                 if (top != null) top.setProgress(pct);
                 msg.setText(s.getOrDefault("message", "Starting…"));
-                if (pct > 5 && pct < 100) {
-                    long elapsed = System.currentTimeMillis() - start;
-                    long left = elapsed * (100 - pct) / pct / 60000;
-                    eta.setText(left < 1 ? "Less than a minute left" : "About " + left + " min left");
-                }
+                eta.setText(timeLeft(s, start));
                 if ("done".equals(state)) {
                     installing = false;
-                    showDone();
+                    finishInstall("done", null);
                 } else if ("error".equals(state)) {
                     installing = false;
-                    showFailed(s.getOrDefault("message", "Unknown error"));
+                    finishInstall("error", s.getOrDefault("message", "Unknown error"));
                 } else {
                     handler.postDelayed(this, "preview".equals(run) ? 300 : 1000);
                 }
@@ -525,23 +579,58 @@ public class InstallerActivity extends Activity {
         });
     }
 
-    /** Preview only: a made-up install that runs through every step in about 20 seconds. */
-    private static Map<String, String> simulatedStatus(long ms) {
-        String[] steps = {"Checking the drive", "Removing the old partitions",
-                "Installing the boot menu", "Preparing the data partitions", "Copying the system",
-                "Checking the copy", "Adding SurfaceLineage to the firmware boot list"};
-        int pct = (int) Math.min(100, ms / 200);
+    /** Units of work (1 = copying 1 MB of the system) the installer gets through per second, used
+     *  until there's a measured speed: about 50 MB/s on a Surface Pro 3 (USB 3 stick to SATA SSD). */
+    private static final double DEFAULT_RATE = 50.0;
+    /** Work for a whole install when the installer hasn't said yet (8 GB system, kept session). */
+    private static final double DEFAULT_TOTAL = 600 + 8192 + 8192 * 1.45 + 3800 * 0.15 + 50;
+
+    /** Time left for the whole install, from the work the installer reports (see progress() in
+     *  installer.sh) and the speed measured since the install started. Early on the measured speed
+     *  is blended with the typical speed, so the figure is sensible from the first second and
+     *  then settles; it counts down rather than jumping between two values. */
+    private static String timeLeft(Map<String, String> s, long appStart) {
+        double total = parse(s.get("total")), work = parse(s.get("work"));
+        long started = parse(s.get("started"));
+        double elapsed = started > 0 ? System.currentTimeMillis() / 1000.0 - started
+                : (System.currentTimeMillis() - appStart) / 1000.0;
+        if (total <= 0) { total = DEFAULT_TOTAL; work = 0; }
+        if (elapsed < 1) elapsed = 1;
+        // Weight of the measured speed grows from 0 to 1 over the first 60 seconds of work
+        double measured = work / elapsed;
+        double w = Math.min(1.0, elapsed / 60.0);
+        double rate = w * measured + (1 - w) * DEFAULT_RATE;
+        if (rate <= 0) rate = DEFAULT_RATE;
+        long secs = Math.round((total - work) / rate);
+        if (secs < 45) return "Less than a minute left";
+        if (secs < 90) return "About 1 minute left";
+        return "About " + Math.round(secs / 60.0) + " minutes left";
+    }
+
+    /** Preview only: a made-up install that runs at a real install's pace (about 7 minutes, the
+     *  same work units as installer.sh), so the progress and time left look as they will. */
+    private static Map<String, String> simulatedStatus(long ms, long startMs) {
+        double total = DEFAULT_TOTAL;
+        double work = Math.min(total, ms / 1000.0 * DEFAULT_RATE);
+        double setup = 600, copy = 8192, check = 8192 * 1.45, session = 3800 * 0.15;
+        String msg;
+        if (work < 100) msg = "Checking the drive";
+        else if (work < 300) msg = "Removing the old partitions";
+        else if (work < 550) msg = "Installing the boot menu";
+        else if (work < setup) msg = "Preparing the data partitions";
+        else if (work < setup + copy) msg = "Copying the system (" + (int) (work - setup) + " of 8192 MB)";
+        else if (work < setup + copy + check)
+            msg = "Checking the copy (" + (int) ((work - setup - copy) / 1.45) + " of 8192 MB)";
+        else if (work < setup + copy + check + session)
+            msg = "Copying your apps and settings. The screen may freeze for up to a minute; this is normal.";
+        else msg = "Adding SurfaceLineage to the firmware boot list";
         Map<String, String> m = new HashMap<>();
-        m.put("percent", Integer.toString(pct));
-        if (pct >= 100) {
-            m.put("state", "done");
-        } else {
-            int step = Math.min(steps.length - 1, pct * steps.length / 100);
-            String msg = steps[step];
-            if (step == 4) msg += " (" + (pct * 8192 / 100) + " of 8192 MB)";
-            m.put("state", "running");
-            m.put("message", msg);
-        }
+        m.put("started", Long.toString(startMs / 1000));
+        m.put("work", Integer.toString((int) work));
+        m.put("total", Integer.toString((int) total));
+        m.put("percent", Integer.toString((int) (work * 100 / total)));
+        m.put("state", work >= total ? "done" : "running");
+        m.put("message", msg);
         return m;
     }
 
@@ -633,7 +722,15 @@ public class InstallerActivity extends Activity {
     /** A failed install: error icon, the reason, where the log is, and "Try again". */
     private void showFailed(String reason) {
         page("Installation failed", reason + "\n\nThe log is in " + DIR + "/install.log.");
-        glif.setIcon(getDrawable(R.drawable.ic_error));
+        // A large error icon (3x the usual 48dp) in the middle of the screen, instead of the small
+        // one above the title
+        View small = glif.findViewById(com.google.android.setupdesign.R.id.sud_layout_icon);
+        if (small != null) small.setVisibility(View.INVISIBLE);
+        android.widget.ImageView big = new android.widget.ImageView(this);
+        big.setImageDrawable(getDrawable(R.drawable.ic_error));
+        android.widget.FrameLayout.LayoutParams blp = new android.widget.FrameLayout.LayoutParams(
+                dp(144), dp(144), Gravity.CENTER);
+        overlay(big, blp);
         primary("Try Again", v -> findDrives());
     }
 

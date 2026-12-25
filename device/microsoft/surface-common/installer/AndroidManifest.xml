@@ -18,5 +18,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- The installing screen: always starts fully locked (privileged apps only), so the
+             install can't be interrupted; see InstallingActivity -->
+        <activity
+            android:name=".InstallingActivity"
+            android:exported="false"
+            android:lockTaskMode="always"
+            android:taskAffinity="org.surfacelineage.installer.installing"
+            android:excludeFromRecents="true"
+            android:screenOrientation="unspecified"
+            android:theme="@style/Theme.Installer" />
     </application>
 </manifest>

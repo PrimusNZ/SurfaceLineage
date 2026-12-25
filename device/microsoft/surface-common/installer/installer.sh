@@ -83,8 +83,22 @@ do_list() {
 }
 
 status() { # <state> <step> <percent> <message>; RUN_ID is the app's ID for this install
-  printf 'id=%s\nstate=%s\nstep=%s\nsteps=8\npercent=%s\nmessage=%s\n' "$RUN_ID" "$1" "$2" "$3" "$4" > $W/status.tmp
+  printf 'id=%s\nstate=%s\nstep=%s\nsteps=8\npercent=%s\nmessage=%s\nstarted=%s\nwork=%s\ntotal=%s\n' \
+    "$RUN_ID" "$1" "$2" "$3" "$4" "$STARTED" "$WORK" "$TOTAL" > $W/status.tmp
   chmod 0644 $W/status.tmp; mv $W/status.tmp $W/status.txt
+}
+
+# Progress in "work units" (1 unit = copying 1 MB of the system), weighted by how long each part
+# takes on a Surface Pro 3 (USB 3 stick to SATA SSD): the system copy ran at about 50 MB/s, checking
+# it took 1.45 times as long, the session copy (RAM to SSD) about 0.15 units per MB, and the
+# partitioning, boot menu and boot list about 650 units together. The app divides the work left by
+# the speed measured since STARTED to show the time left; percent follows the same units.
+STARTED=0; WORK=0; TOTAL=0
+progress() { # <step> <work-done> <message>
+  WORK=$2; local pct=0
+  [ "$TOTAL" -gt 0 ] && pct=$((WORK * 100 / TOTAL))
+  [ $pct -gt 99 ] && pct=99
+  status running $1 $pct "$3"
 }
 fail() { note "FAILED: $*"; status error 0 0 "$*"; umount $W/src 2>/dev/null; umount $W/dst 2>/dev/null; exit 1; }
 
@@ -241,6 +255,7 @@ do_install() {
   # (also never leave /data or /metadata frozen, whatever happens during the session copy)
   trap 'toybox fsfreeze -u /metadata 2>/dev/null; toybox fsfreeze -u /data 2>/dev/null; setprop surfacelineage.installer.running 0' EXIT
   : > $W/install.log; rm -f $W/removed
+  STARTED=$(date +%s)
   status running 1 0 "Checking the drive"
   note "install to $d requested ($MODE)"
   do_list
@@ -253,13 +268,19 @@ do_install() {
   bd=$(boot_disk)
   src_esp=$(part $bd 1)
 
+  SETUP_W=600; COPY_W=$super_mb; CHECK_W=$((super_mb * 145 / 100)); SESSION_W=0; FINAL_W=50
+  if [ "$MODE" = keep ] && [ -b $LIVE_DATA ]; then
+    SESSION_W=$(( $(big "int($(blockdev --getsize64 $LIVE_DATA) / 1048576)") * 15 / 100 ))
+  fi
+  TOTAL=$((SETUP_W + COPY_W + CHECK_W + SESSION_W + FINAL_W))
+
   # Keeping the session: make sure it fits before anything is erased
   if [ "$MODE" = keep ] && [ -b $LIVE_DATA ]; then
     need=$(big "($ESP_MB + $MISC_MB + $META_MB + $super_mb + 2) * 1048576 + $(blockdev --getsize64 $LIVE_DATA)")
     [ "$(big "$need <= $(blockdev --getsize64 $dev)")" = 1 ] || fail "This drive is too small to keep the session"
   fi
 
-  status running 2 5 "Removing the old partitions"
+  progress 2 100 "Removing the old partitions"
   old=$(sgdisk --android-dump $dev 2>/dev/null | awk '$1 == "PART" {print $4}')
   remove_boot_entries $old
   sgdisk --zap-all $dev >> $W/install.log 2>&1
@@ -276,7 +297,7 @@ do_install() {
     [ -b "$(part $d $n)" ] || fail "The new partitions didn't appear"
   done
 
-  status running 3 10 "Installing the boot menu"
+  progress 3 300 "Installing the boot menu"
   newfs_msdos -F 32 -c 8 -L SLBOOT "$(part $d 1)" >> $W/install.log 2>&1 || fail "Formatting the boot partition failed"
   mkdir -p $W/src $W/dst
   mount -t vfat -o ro $src_esp $W/src || fail "Can't read the USB stick's boot partition"
@@ -285,7 +306,7 @@ do_install() {
   for b in $W/dst/surfacelineage/bootconfig-*.img; do fix_bootconfig "$b" "$esp_guid"; done
   sync; umount $W/src; umount $W/dst
 
-  status running 4 15 "Preparing the data partitions"
+  progress 4 550 "Preparing the data partitions"
   for n in 2 3 5; do dd if=/dev/zero of="$(part $d $n)" bs=1M count=4 2>/dev/null; done
 
   dst_super=$(part $d 4)
@@ -294,24 +315,30 @@ do_install() {
     dd if=$src_super of=$dst_super bs=1M skip=$done_mb seek=$done_mb count=$chunk conv=notrunc 2>/dev/null \
       || fail "Copying the system failed"
     done_mb=$((done_mb + chunk)); [ $done_mb -gt $total ] && done_mb=$total
-    status running 5 $(( 15 + done_mb * 60 / total )) "Copying the system ($done_mb of $total MB)"
+    progress 5 $((SETUP_W + done_mb)) "Copying the system ($done_mb of $total MB)"
   done
   sync
 
-  status running 6 78 "Checking the copy"
-  a=$(head -c $super_bytes $src_super | sha256sum | cut -c1-64)
-  b=$(head -c $super_bytes $dst_super | sha256sum | cut -c1-64)
-  [ "$a" = "$b" ] || fail "The copied system doesn't match the USB stick"
+  # Check the copy piece by piece, so the progress (and the app's time estimate) keeps moving: it
+  # takes about as long as the copy itself. The percentages follow how long each step takes.
+  done_mb=0
+  while [ $done_mb -lt $total ]; do
+    a=$(dd if=$src_super bs=1M skip=$done_mb count=$chunk 2>/dev/null | sha256sum | cut -c1-64)
+    b=$(dd if=$dst_super bs=1M skip=$done_mb count=$chunk 2>/dev/null | sha256sum | cut -c1-64)
+    [ "$a" = "$b" ] || fail "The copied system doesn't match the USB stick"
+    done_mb=$((done_mb + chunk)); [ $done_mb -gt $total ] && done_mb=$total
+    progress 6 $((SETUP_W + COPY_W + done_mb * 145 / 100)) "Checking the copy ($done_mb of $total MB)"
+  done
 
   if [ "$MODE" = keep ]; then
-    status running 7 85 "Copying your apps and settings"
+    progress 7 $((SETUP_W + COPY_W + CHECK_W)) "Copying your apps and settings. The screen may freeze for up to a minute; this is normal."
     copy_session $d
   fi
 
-  status running 7 95 "Adding SurfaceLineage to the firmware boot list"
+  progress 7 $((TOTAL - FINAL_W)) "Adding SurfaceLineage to the firmware boot list"
   add_boot_entry $d $esp_guid || note "couldn't add a firmware boot entry; the firmware's own fallback will be used"
 
-  status done 8 100 "SurfaceLineage is installed"
+  WORK=$TOTAL; status done 8 100 "SurfaceLineage is installed"
   note "install finished"
 }
 
