@@ -7,10 +7,12 @@
 # The installed drive gets the stick's layout: EFI (512 MB), misc, metadata, super (copied from
 # the stick) and userdata filling the rest. Android formats metadata and userdata on first start.
 W=/data/surfacelineage-installer
-MIN_BYTES=$((16 * 1024 * 1024 * 1024))
+# Android's shell only does 32-bit arithmetic: sizes in bytes go through awk (big()).
+MIN_SECTORS=33554432   # 16 GiB in 512-byte sectors
 ESP_MB=512; MISC_MB=4; META_MB=64
 EFI_GUID=8be4df61-93ca-11d2-aa0d-00e098032b8c
 
+big() { awk "BEGIN { printf \"%.0f\", $1 }"; }
 note() { echo "$(date '+%H:%M:%S') $*" >> $W/install.log; log -t surfacelineage_installer "$*" 2>/dev/null; }
 
 # Disk that the running system booted from (ueventd's by-name links point at it)
@@ -64,8 +66,9 @@ do_list() {
     [ "$d" = "$bd" ] && continue
     is_usb $d && continue
     [ "$(cat $s/removable 2>/dev/null)" = 1 ] && continue
-    bytes=$(( $(cat $s/size) * 512 ))
-    [ $bytes -lt $MIN_BYTES ] && continue
+    sectors=$(cat $s/size)
+    [ "$(big "$sectors < $MIN_SECTORS")" = 1 ] && continue
+    bytes=$(big "$sectors * 512")
     model=$(cat $s/device/model 2>/dev/null | sed 's/ *$//')
     echo "$d|$bytes|${model:-Internal drive}|$(detect_os $d)" >> $W/drives.tmp
   done
@@ -189,7 +192,7 @@ do_install() {
   grep -q "^$dev" /proc/mounts && fail "The drive is in use"
   src_super=/dev/block/by-name/super
   super_bytes=$(blockdev --getsize64 $src_super) || fail "Can't read the system from the USB stick"
-  super_mb=$(( (super_bytes + 1048575) / 1048576 ))
+  super_mb=$(big "int(($super_bytes + 1048575) / 1048576)")
   bd=$(boot_disk)
   src_esp=$(part $bd 1)
 
@@ -223,7 +226,7 @@ do_install() {
   for n in 2 3 5; do dd if=/dev/zero of="$(part $d $n)" bs=1M count=4 2>/dev/null; done
 
   dst_super=$(part $d 4)
-  chunk=64; total=$(( (super_bytes + 1048575) / 1048576 )); done_mb=0
+  chunk=64; total=$super_mb; done_mb=0
   while [ $done_mb -lt $total ]; do
     dd if=$src_super of=$dst_super bs=1M skip=$done_mb seek=$done_mb count=$chunk conv=notrunc 2>/dev/null \
       || fail "Copying the system failed"
