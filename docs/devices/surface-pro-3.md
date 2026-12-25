@@ -9,7 +9,6 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 |---|:---:|---|
 | Graphics (Intel Haswell, 2160x1440) | ✅ | Working |
 | Touchscreen (N-trig, 1b96:1b05) | ✅ | Working |
-| Swipe to unlock after the screen sleeps | ❌ | Sometimes fails: Android rejects the swipe as an accidental touch - See [Swipe to unlock](#swipe-to-unlock) |
 | Pen | ❔ | Untested |
 | Type Cover (045e:07e8) | ✅ | Working |
 | Type Cover in the boot menu | ✅ | Working |
@@ -39,13 +38,6 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Install to the internal drive | ✅ | Working |
 
 ## Known Issues
-
-### Swipe to unlock
-
-Swiping up to unlock sometimes does nothing after the screen has been off. The touchscreen wakes
-properly and the swipes reach the lock screen, but Android's accidental-touch filter rejects them. Why
-the filter rejects them on this screen is not known. The Windows button does not dismiss the lock screen
-either. Swiping again can get through, and so can opening Settings from the notification shade.
 
 ### Screen recording
 

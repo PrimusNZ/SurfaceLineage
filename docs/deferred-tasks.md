@@ -13,11 +13,6 @@ needs to register mlan0 as both a normal Wi-Fi and a Wi-Fi Direct interface.
 The Marvell Wi-Fi driver fails to suspend, so a wake lock keeps the tablet awake (the screen still
 turns off). Fix suspend and resume in the kernel driver, then remove the wake lock.
 
-## Unlocking after the screen sleeps
-Swiping up to unlock sometimes fails after the screen has been off, because Android's accidental-touch
-filter rejects the swipes. Adjust the filter for this screen size, or let the Windows button dismiss a
-lock screen that has no PIN or password.
-
 ## SELinux enforcing
 SELinux is permissive. Once the hardware works, fix the remaining denials and switch to enforcing.
 The installer's root script (installer/installer.sh, started by init) then needs its own SELinux
@@ -41,7 +36,11 @@ microphone sound are in the code but untested. Test them, and fix what remains.
 
 ## Over-the-air updates
 Updates currently come from writing a newer stick and installing again. Add A/B over-the-air
-updates, built on Prometheus and served from it, so an installed tablet can update itself.
+updates so an installed tablet can update itself.
+
+SurfaceLineage won't have an official update server. People who want a newer version build it
+themselves, so the update address must be a web URL the user can set (the image repository the
+tablet checks for updates), not one fixed in the build. Prometheus is just one such repository.
 
 ## Device Wi-Fi MAC address
 Settings shows "Device Wi-Fi MAC address: Unavailable", because Android only gets the factory
