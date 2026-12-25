@@ -1,0 +1,19 @@
+// Install SurfaceLineage: copies the running live system from the USB stick to an internal drive.
+// The app is the user interface; the disk work is done by installer.sh, run as root by init.
+android_app {
+    name: "SurfaceLineageInstaller",
+    srcs: ["src/**/*.java"],
+    platform_apis: true,
+    privileged: true,
+    system_ext_specific: true,
+    certificate: "platform",
+    required: ["privapp_allowlist_org.surfacelineage.installer"],
+}
+
+prebuilt_etc {
+    name: "privapp_allowlist_org.surfacelineage.installer",
+    src: "privapp_allowlist_org.surfacelineage.installer.xml",
+    filename_from_src: true,
+    sub_dir: "permissions",
+    system_ext_specific: true,
+}

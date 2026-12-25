@@ -1,0 +1,265 @@
+#!/system/bin/sh
+# SurfaceLineage installer back end. Runs as root, started by init (surfacelineage-installer.rc)
+# when the Install SurfaceLineage app sets surfacelineage.installer.request:
+#   detect          (at boot) live system? -> surfacelineage.installer.live=1 and app enabled
+#   list            write the internal drives that can be installed to, to $W/drives.txt
+#   install:<disk>  install SurfaceLineage to /dev/block/<disk>, progress in $W/status.txt
+# The installed drive gets the stick's layout: EFI (512 MB), misc, metadata, super (copied from
+# the stick) and userdata filling the rest. Android formats metadata and userdata on first start.
+W=/data/surfacelineage-installer
+MIN_BYTES=$((16 * 1024 * 1024 * 1024))
+ESP_MB=512; MISC_MB=4; META_MB=64
+EFI_GUID=8be4df61-93ca-11d2-aa0d-00e098032b8c
+
+note() { echo "$(date '+%H:%M:%S') $*" >> $W/install.log; log -t surfacelineage_installer "$*" 2>/dev/null; }
+
+# Disk that the running system booted from (ueventd's by-name links point at it)
+boot_disk() {
+  p=$(readlink -f /dev/block/by-name/super) || return
+  p=${p##*/}
+  basename "$(readlink -f /sys/class/block/$p/..)"
+}
+
+# Partition device for <disk> <number>: sda1, nvme0n1p1, mmcblk0p1
+part() { case $1 in *[0-9]) echo /dev/block/${1}p$2 ;; *) echo /dev/block/$1$2 ;; esac; }
+
+is_usb() { readlink -f /sys/block/$1 | grep -q /usb; }
+
+# Operating systems found on <disk>, e.g. "Windows", "Ubuntu", "Linux"; empty if none found
+detect_os() {
+  d=$1; found=""
+  add() { case " $found " in *" $1 "*) ;; *) found="${found:+$found, }$1" ;; esac; }
+  mkdir -p $W/probe
+  for n in $(sgdisk -p /dev/block/$d 2>/dev/null | awk '/^ +[0-9]+ /{print $1}'); do
+    code=$(sgdisk -i $n /dev/block/$d 2>/dev/null | awk -F': ' '/Partition GUID code/{print $2}')
+    case "$code" in
+      C12A7328-F81F-11D2-BA4B-00A0C93EC93B*)
+        if mount -t vfat -o ro "$(part $d $n)" $W/probe 2>/dev/null; then
+          for e in $W/probe/EFI/* $W/probe/efi/*; do
+            [ -d "$e" ] || continue
+            case "$(basename "$e" | tr 'A-Z' 'a-z')" in
+              microsoft) add Windows ;;
+              boot|tools) ;;
+              ubuntu) add Ubuntu ;; debian) add Debian ;; fedora) add Fedora ;;
+              opensuse*) add openSUSE ;; arch*) add "Arch Linux" ;; refind) ;;
+              *) add "$(basename "$e")" ;;
+            esac
+          done
+          [ -d $W/probe/surfacelineage ] && add SurfaceLineage
+          umount $W/probe
+        fi ;;
+      EBD0A0A2-B9E5-4433-87C0-68B6B72699C7*) add Windows ;;
+      0FC63DAF-8483-4772-8E79-3D69D8477DE4*) [ -z "$found" ] && add Linux ;;
+    esac
+  done
+  echo "$found"
+}
+
+do_list() {
+  bd=$(boot_disk)
+  : > $W/drives.tmp
+  for s in /sys/block/*; do
+    d=${s##*/}
+    case $d in loop*|ram*|zram*|dm-*|sr*|mmcblk*boot*|mmcblk*rpmb) continue ;; esac
+    [ "$d" = "$bd" ] && continue
+    is_usb $d && continue
+    [ "$(cat $s/removable 2>/dev/null)" = 1 ] && continue
+    bytes=$(( $(cat $s/size) * 512 ))
+    [ $bytes -lt $MIN_BYTES ] && continue
+    model=$(cat $s/device/model 2>/dev/null | sed 's/ *$//')
+    echo "$d|$bytes|${model:-Internal drive}|$(detect_os $d)" >> $W/drives.tmp
+  done
+  mv $W/drives.tmp $W/drives.txt
+  chmod 0644 $W/drives.txt
+}
+
+status() { # <state> <step> <percent> <message>
+  printf 'state=%s\nstep=%s\nsteps=8\npercent=%s\nmessage=%s\n' "$1" "$2" "$3" "$4" > $W/status.tmp
+  chmod 0644 $W/status.tmp; mv $W/status.tmp $W/status.txt
+}
+fail() { note "FAILED: $*"; status error 0 0 "$*"; umount $W/src 2>/dev/null; umount $W/dst 2>/dev/null; exit 1; }
+
+# EFI GUID string -> the 16 bytes as stored on disk, as lowercase hex
+guid_hex() {
+  echo "$1" | tr 'A-Z' 'a-z' | awk -F- '{
+    a=$1; b=$2; c=$3
+    printf "%s%s%s%s%s%s%s%s%s%s\n", substr(a,7,2), substr(a,5,2), substr(a,3,2), substr(a,1,2),
+      substr(b,3,2), substr(b,1,2), substr(c,3,2), substr(c,1,2), $4, $5 }'
+}
+le() { printf "%0$(( $2 * 2 ))x" "$1" | awk -v n=$2 '{ for (i = n; i >= 1; i--) printf "%s", substr($0, i * 2 - 1, 2) }'; }
+ucs2() { printf '%s' "$1" | od -An -tx1 -v | tr -d ' \n' | sed 's/../&00/g'; echo 0000; }
+hexfile() { od -An -tx1 -v "$1" | tr -d ' \n'; }
+
+# Rewrite an Android bootconfig blob with a new boot partition UUID
+fix_bootconfig() { # <file> <new-uuid>
+  f=$1; size=$(stat -c %s "$f")
+  len=$(dd if="$f" bs=1 skip=$((size - 20)) count=4 2>/dev/null | od -An -tu4 | tr -d ' ')
+  dd if="$f" bs=1 count=$len 2>/dev/null | tr -d '\000' \
+    | sed "s/^androidboot.boot_part_uuid=.*/androidboot.boot_part_uuid=$2/" > $W/bc.txt
+  pad=$(( (4 - $(stat -c %s $W/bc.txt) % 4) % 4 ))
+  [ $pad -gt 0 ] && head -c $pad /dev/zero >> $W/bc.txt
+  n=$(stat -c %s $W/bc.txt)
+  sum=$(od -An -tu1 -v $W/bc.txt | awk '{ for (i = 1; i <= NF; i++) s += $i } END { printf "%d", s % 4294967296 }')
+  { cat $W/bc.txt; echo "$(le $n 4)$(le $sum 4)" | xxd -r -p; printf '#BOOTCONFIG\n'; } > "$f.new" && mv "$f.new" "$f"
+}
+
+# Remove firmware boot entries that point at any of the given partition GUIDs (the wiped drive)
+remove_boot_entries() { # <guid>...
+  V=/sys/firmware/efi/efivars
+  [ -f "$V/BootOrder-$EFI_GUID" ] || return 0
+  for g in "$@"; do echo "$(guid_hex $g)"; done > $W/oldguids
+  [ -s $W/oldguids ] || return 0
+  for f in $V/Boot[0-9A-F][0-9A-F][0-9A-F][0-9A-F]-$EFI_GUID; do
+    [ -f "$f" ] || continue
+    h=$(hexfile "$f")
+    while read g; do
+      case "$h" in *"$g"*)
+        note "removing firmware boot entry ${f##*/}"
+        chattr -i "$f" 2>/dev/null; rm -f "$f"
+        num=$(echo "${f##*/Boot}" | cut -c1-4)
+        echo "$num" >> $W/removed
+        break ;;
+      esac
+    done < $W/oldguids
+  done
+}
+
+# Add "SurfaceLineage" to the firmware boot entries and put it first
+add_boot_entry() { # <disk> <esp-guid>
+  V=/sys/firmware/efi/efivars
+  [ -d $V ] || return 0
+  start=$(sgdisk -i 1 /dev/block/$1 | awk '/First sector/{print $3}')
+  end=$(sgdisk -i 1 /dev/block/$1 | awk '/Last sector/{print $3}')
+  count=$((end - start + 1))
+  i=0; num=""
+  while [ $i -lt 65535 ]; do
+    n=$(printf '%04X' $i)
+    [ -e "$V/Boot$n-$EFI_GUID" ] || { num=$n; break; }
+    i=$((i + 1))
+  done
+  [ -n "$num" ] || return 1
+  file=$(ucs2 '\EFI\BOOT\BOOTX64.EFI')
+  filelen=$(( ${#file} / 2 + 4 ))
+  hd="0401""2a00""$(le 1 4)$(le $start 8)$(le $count 8)$(guid_hex $2)0202"
+  fp="0404$(le $filelen 2)$file"
+  dp="$hd$fp""7fff0400"
+  desc=$(ucs2 SurfaceLineage)
+  echo "07000000$(le 1 4)$(le $(( ${#dp} / 2 )) 2)$desc$dp" | xxd -r -p > $W/bootentry
+  dd if=$W/bootentry of="$V/Boot$num-$EFI_GUID" bs=$(stat -c %s $W/bootentry) count=1 2>/dev/null || return 1
+  # BootOrder: new entry first, then the old order without the removed and new entries
+  O="$V/BootOrder-$EFI_GUID"
+  order=""
+  if [ -f "$O" ]; then
+    old=$(hexfile "$O" | cut -c9-)
+    while [ -n "$old" ]; do
+      e=$(echo "$old" | cut -c1-4); old=$(echo "$old" | cut -c5-)
+      v=$(echo "$e" | awk '{ printf "%s%s", toupper(substr($0,3,2)), toupper(substr($0,1,2)) }')
+      grep -qx "$v" $W/removed 2>/dev/null && continue
+      [ "$v" = "$num" ] && continue
+      order="$order$e"
+    done
+    chattr -i "$O" 2>/dev/null
+  fi
+  newe=$(echo "$num" | awk '{ printf "%s%s", tolower(substr($0,3,2)), tolower(substr($0,1,2)) }')
+  echo "07000000$newe$order" | xxd -r -p > $W/bootorder
+  dd if=$W/bootorder of="$O" bs=$(stat -c %s $W/bootorder) count=1 2>/dev/null
+  note "firmware boot entry Boot$num added and put first"
+}
+
+power_ok() {
+  for s in /sys/class/power_supply/*; do
+    case "$(cat $s/type 2>/dev/null)" in
+      Mains|USB|USB_PD) [ "$(cat $s/online 2>/dev/null)" = 1 ] && return 0 ;;
+    esac
+  done
+  for s in /sys/class/power_supply/*; do
+    [ "$(cat $s/type 2>/dev/null)" = Battery ] && [ "$(cat $s/capacity 2>/dev/null)" -ge 50 ] && return 0
+  done
+  return 1
+}
+
+do_install() {
+  d=$1; dev=/dev/block/$d
+  : > $W/install.log; rm -f $W/removed
+  status running 1 0 "Checking the drive"
+  note "install to $d requested"
+  do_list
+  grep -q "^$d|" $W/drives.txt || fail "This drive can't be installed to"
+  power_ok || fail "Connect the charger or charge the battery above 50%"
+  grep -q "^$dev" /proc/mounts && fail "The drive is in use"
+  src_super=/dev/block/by-name/super
+  super_bytes=$(blockdev --getsize64 $src_super) || fail "Can't read the system from the USB stick"
+  super_mb=$(( (super_bytes + 1048575) / 1048576 ))
+  bd=$(boot_disk)
+  src_esp=$(part $bd 1)
+
+  status running 2 5 "Removing the old partitions"
+  old=$(for n in $(sgdisk -p $dev 2>/dev/null | awk '/^ +[0-9]+ /{print $1}'); do
+    sgdisk -i $n $dev | awk -F': ' '/Partition unique GUID/{print $2}'; done)
+  remove_boot_entries $old
+  sgdisk --zap-all $dev >> $W/install.log 2>&1
+  esp_guid=$(cat /proc/sys/kernel/random/uuid)
+  sgdisk -n 1:1M:+${ESP_MB}M -t 1:EF00 -c 1:EFI -u 1:$esp_guid \
+         -n 2:0:+${MISC_MB}M -t 2:8300 -c 2:misc \
+         -n 3:0:+${META_MB}M -t 3:8300 -c 3:metadata \
+         -n 4:0:+${super_mb}M -t 4:8300 -c 4:super \
+         -n 5:0:0 -t 5:8300 -c 5:userdata $dev >> $W/install.log 2>&1 || fail "Partitioning failed"
+  blockdev --rereadpt $dev; sleep 2
+  for n in 1 2 3 4 5; do
+    i=0; while [ ! -b "$(part $d $n)" ] && [ $i -lt 20 ]; do sleep 1; i=$((i + 1)); done
+    [ -b "$(part $d $n)" ] || fail "The new partitions didn't appear"
+  done
+
+  status running 3 10 "Installing the boot menu"
+  newfs_msdos -F 32 -L SLBOOT "$(part $d 1)" >> $W/install.log 2>&1 || fail "Formatting the boot partition failed"
+  mkdir -p $W/src $W/dst
+  mount -t vfat -o ro $src_esp $W/src || fail "Can't read the USB stick's boot partition"
+  mount -t vfat "$(part $d 1)" $W/dst || fail "Can't open the new boot partition"
+  cp -r $W/src/EFI $W/src/surfacelineage $W/dst/ || fail "Copying the boot menu failed"
+  for b in $W/dst/surfacelineage/bootconfig-*.img; do fix_bootconfig "$b" "$esp_guid"; done
+  sync; umount $W/src; umount $W/dst
+
+  status running 4 15 "Preparing the data partitions"
+  for n in 2 3 5; do dd if=/dev/zero of="$(part $d $n)" bs=1M count=4 2>/dev/null; done
+
+  dst_super=$(part $d 4)
+  chunk=64; total=$(( (super_bytes + 1048575) / 1048576 )); done_mb=0
+  while [ $done_mb -lt $total ]; do
+    dd if=$src_super of=$dst_super bs=1M skip=$done_mb seek=$done_mb count=$chunk conv=notrunc 2>/dev/null \
+      || fail "Copying the system failed"
+    done_mb=$((done_mb + chunk)); [ $done_mb -gt $total ] && done_mb=$total
+    status running 5 $(( 15 + done_mb * 60 / total )) "Copying the system ($done_mb of $total MB)"
+  done
+  sync
+
+  status running 6 78 "Checking the copy"
+  a=$(head -c $super_bytes $src_super | sha256sum | cut -c1-64)
+  b=$(head -c $super_bytes $dst_super | sha256sum | cut -c1-64)
+  [ "$a" = "$b" ] || fail "The copied system doesn't match the USB stick"
+
+  status running 7 95 "Adding SurfaceLineage to the firmware boot list"
+  add_boot_entry $d $esp_guid || note "couldn't add a firmware boot entry; the firmware's own fallback will be used"
+
+  status done 8 100 "SurfaceLineage is installed"
+  note "install finished"
+}
+
+do_detect() {
+  bd=$(boot_disk)
+  if [ -n "$bd" ] && is_usb $bd; then
+    setprop surfacelineage.installer.live 1
+    pm enable org.surfacelineage.installer >/dev/null 2>&1
+  else
+    setprop surfacelineage.installer.live 0
+    pm disable org.surfacelineage.installer >/dev/null 2>&1
+  fi
+}
+
+mkdir -p $W; chmod 0755 $W
+req=$(getprop surfacelineage.installer.request)
+setprop surfacelineage.installer.request ""
+case "$req" in
+  detect) do_detect ;;
+  list) do_list; setprop surfacelineage.installer.listed "$(date +%s)" ;;
+  install:*) do_install "${req#install:}" ;;
+esac

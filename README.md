@@ -161,6 +161,17 @@ SELinux is permissive by default. Userdebug builds save logs for the first boot 
 to the stick's metadata partition. These include a detailed Bluetooth log and the Bluetooth packet log
 (`btsnoop_hci.log`, which opens in Wireshark).
 
+
+### Installing to the internal drive
+
+The live system on the stick includes an **Install SurfaceLineage** app (it only appears when running
+from the stick). It erases the chosen internal drive, including Windows or any other operating
+system on it, copies SurfaceLineage from the stick, lets the data partition use the rest of the
+drive, installs the boot menu and adds SurfaceLineage to the firmware's boot list. Boot entries of
+operating systems on that drive are removed; other drives' entries are kept. Android sets up the
+data partition on the first start from the drive. To install newer fixes, boot a newer stick and
+install again.
+
 ## Time and time zone
 
 The clock is set from the network (NTP), as on any Android device. Surface tablets have no phone

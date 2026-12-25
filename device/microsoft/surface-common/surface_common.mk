@@ -196,6 +196,14 @@ PRODUCT_COPY_FILES += \
     device/microsoft/surface-common/init/surface-ksu-install.rc:$(TARGET_COPY_OUT_PRODUCT)/etc/init/surface-ksu-install.rc \
     device/microsoft/surface-common/init/surface-ksu-install.sh:$(TARGET_COPY_OUT_PRODUCT)/etc/surfacelineage/ksu-install.sh
 
+# ------------------------------------------------------------------ installer
+# Install SurfaceLineage app (shown only when running from the USB stick) and its root back end,
+# which copies the live system to an internal drive (installer/).
+PRODUCT_PACKAGES += SurfaceLineageInstaller
+PRODUCT_COPY_FILES += \
+    device/microsoft/surface-common/installer/installer.sh:$(TARGET_COPY_OUT_PRODUCT)/etc/surfacelineage/installer.sh \
+    device/microsoft/surface-common/installer/surfacelineage-installer.rc:$(TARGET_COPY_OUT_PRODUCT)/etc/init/surfacelineage-installer.rc
+
 # ------------------------------------------------------------------ DEVELOPMENT DEFAULTS
 # Development only - turn off (SURFACELINEAGE_DEV_DEFAULTS := false) before a release. Also set
 # SURFACELINEAGE_DEV_DEFAULTS=false when running scripts/lineage-image.sh (KernelSU shell root).

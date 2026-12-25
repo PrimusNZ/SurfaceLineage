@@ -1,0 +1,14 @@
+# SurfaceLineage installer back end (installer.sh), run as root on request from the
+# Install SurfaceLineage app via surfacelineage.installer.request (see installer.sh).
+service surfacelineage_installer /system/bin/sh /product/etc/surfacelineage/installer.sh
+    user root
+    group root
+    oneshot
+    disabled
+
+on property:surfacelineage.installer.request=*
+    start surfacelineage_installer
+
+# Show the app only when running from a USB stick
+on property:sys.boot_completed=1
+    setprop surfacelineage.installer.request detect

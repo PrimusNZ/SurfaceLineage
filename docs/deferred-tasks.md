@@ -25,9 +25,9 @@ SELinux is permissive. Once the hardware works, fix the remaining denials and sw
 Test sound over HDMI/DisplayPort, and the dock's Ethernet and display outputs.
 
 ## Installer
-A graphical installer that wipes the chosen drive, uses all of it (userdata grows to fill the
-drive; the live USB keeps a fixed size), and installs SurfaceLineage. Reduce the size of the super
-and userdata partitions in the image as part of this.
+The Install SurfaceLineage app and its back end are written but not yet tested on a device. Test
+an install to an internal drive. Reduce the size of the super and userdata partitions in the
+stick image as part of this.
 
 ## Surface Pro 4 support
 Multi-touch needs `iptsd`, the linux-surface touch service. Add it with Android build files and a
