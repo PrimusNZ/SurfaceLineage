@@ -26,10 +26,9 @@ domain and file labels, which means moving it to the system_ext partition with i
 ## HDMI/DisplayPort audio and dock
 Test sound over HDMI/DisplayPort, and the dock's Ethernet and display outputs.
 
-## Installer
-The Install SurfaceLineage app and its back end are written but not yet tested on a device. Test
-an install to an internal drive. Reduce the size of the super and userdata partitions in the
-stick image as part of this.
+## Smaller stick image
+Reduce the size of the super and userdata partitions in the stick image (the installer gives an
+installed system's userdata the whole drive).
 
 ## Surface Pro 4 support
 Multi-touch needs `iptsd`, the linux-surface touch service. Add it with Android build files and a

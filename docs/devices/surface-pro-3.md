@@ -36,6 +36,7 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Suspend | ❌ | The Wi-Fi driver fails to suspend, so suspend is turned off - See [Suspend](#suspend) |
 | Dock (USB Ethernet, DisplayPort) | ❔ | Untested |
 | Touch in the boot menu | ✅ | Working |
+| Install to the internal drive | ✅ | Working |
 
 ## Known Issues
 
