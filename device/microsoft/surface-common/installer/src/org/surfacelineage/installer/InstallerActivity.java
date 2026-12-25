@@ -86,6 +86,8 @@ public class InstallerActivity extends Activity {
                 showDone();
             } else if ("drives".equals(pg)) {
                 findDrives();
+            } else if ("session".equals(pg)) {
+                showSession(sample);
             } else if ("countdown".equals(pg)) {
                 showWarning(sample);        // ring frozen at 3 seconds left, for screenshots only
                 if (countdown != null) {
@@ -326,9 +328,37 @@ public class InstallerActivity extends Activity {
         content.addView(group);
         primary("Next", v -> {
             RadioButton rb = group.findViewById(group.getCheckedRadioButtonId());
-            if (rb != null) showWarning((Drive) rb.getTag());
+            if (rb != null) showSession((Drive) rb.getTag());
         });
         secondary("Back", v -> showWelcome());
+    }
+
+    /** Whether the installed system keeps this live session (apps, Wi-Fi, settings) or starts fresh. */
+    private boolean keepSession = true;
+
+    private void showSession(Drive d) {
+        page("Keep this session?", "The installed system can carry on from this session, or start "
+                + "fresh and run the setup again.");
+        RadioGroup group = new RadioGroup(this);
+        RadioButton keep = new RadioButton(this);
+        keep.setId(View.generateViewId());
+        keep.setTextAppearance(android.R.style.TextAppearance_DeviceDefault_Medium);
+        keep.setPadding(dp(12), dp(16), 0, dp(16));
+        keep.setText("Keep this session\nApps, Wi-Fi networks, accounts and settings come with it");
+        RadioButton fresh = new RadioButton(this);
+        fresh.setId(View.generateViewId());
+        fresh.setTextAppearance(android.R.style.TextAppearance_DeviceDefault_Medium);
+        fresh.setPadding(dp(12), dp(16), 0, dp(16));
+        fresh.setText("Start fresh\nSet the device up again when it first starts");
+        group.addView(keep);
+        group.addView(fresh);
+        (keepSession ? keep : fresh).setChecked(true);
+        content.addView(group);
+        primary("Next", v -> {
+            keepSession = group.getCheckedRadioButtonId() == keep.getId();
+            showWarning(d);
+        });
+        secondary("Back", v -> findDrives());
     }
 
     private void showWarning(Drive d) {
@@ -409,7 +439,7 @@ public class InstallerActivity extends Activity {
             }
             return true;
         });
-        secondary("Back", v -> findDrives());
+        secondary("Back", v -> showSession(d));
     }
 
     private void startInstall(Drive d) {
@@ -421,7 +451,8 @@ public class InstallerActivity extends Activity {
         if (!installRunning()) {
             run = Long.toString(System.currentTimeMillis());
             getSharedPreferences("installer", MODE_PRIVATE).edit().putString("run", run).commit();
-            SystemProperties.set(REQUEST, "install:" + d.name + ":" + run);
+            SystemProperties.set(REQUEST, "install:" + d.name + ":" + run + ":"
+                    + (keepSession ? "keep" : "fresh"));
         }
         showProgress(run);
     }
