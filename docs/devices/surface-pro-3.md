@@ -12,7 +12,7 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Swipe to unlock after the screen sleeps | ❌ | Sometimes fails: Android rejects the swipe as an accidental touch - See [Swipe to unlock](#swipe-to-unlock) |
 | Pen | ❔ | Untested |
 | Type Cover (045e:07e8) | ✅ | Working |
-| Type Cover in the boot menu | ❔ | Untested |
+| Type Cover in the boot menu | ✅ | Working |
 | Power button | ✅ | Working |
 | Windows button | ✅ | Working |
 | Volume buttons | ✅ | Working |
