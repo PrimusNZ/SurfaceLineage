@@ -13,7 +13,8 @@ MIN_SECTORS=33554432   # 16 GiB in 512-byte sectors
 ESP_MB=512; MISC_MB=4; META_MB=64
 EFI_GUID=8be4df61-93ca-11d2-aa0d-00e098032b8c
 
-big() { awk "BEGIN { printf \"%.0f\", $1 }"; }
+# (the expression is bracketed: Android's awk can't parse a bare "a <= b" after printf)
+big() { awk "BEGIN { printf \"%.0f\", ($1) }"; }
 note() { echo "$(date '+%H:%M:%S') $*" >> $W/install.log; log -t surfacelineage_installer "$*" 2>/dev/null; }
 
 # Disk that the running system booted from (ueventd's by-name links point at it)
@@ -220,12 +221,12 @@ copy_session() { # <disk>
   [ "$(big "$usz <= $psz")" = 1 ] || fail "This drive is too small to keep the session"
   note "copying the live session: metadata $msz bytes, user data $usz bytes"
   sync
-  fsfreeze -f /data || fail "Couldn't pause /data to copy the session"
-  if ! fsfreeze -f /metadata; then fsfreeze -u /data; fail "Couldn't pause /metadata to copy the session"; fi
+  toybox fsfreeze -f /data || fail "Couldn't pause /data to copy the session"
+  if ! toybox fsfreeze -f /metadata; then toybox fsfreeze -u /data; fail "Couldn't pause /metadata to copy the session"; fi
   r=0
   dd if=$LIVE_META of="$(part $d 3)" bs=4M conv=fsync 2>/dev/null || r=1
   [ $r = 0 ] && { dd if=$LIVE_DATA of="$(part $d 5)" bs=4M conv=fsync 2>/dev/null || r=2; }
-  fsfreeze -u /metadata; fsfreeze -u /data
+  toybox fsfreeze -u /metadata; toybox fsfreeze -u /data
   [ $r = 0 ] || fail "Copying the session failed"
   note "live session copied"
 }
@@ -238,7 +239,7 @@ do_install() {
   rm -f $W/status.txt
   setprop surfacelineage.installer.running 1
   # (also never leave /data or /metadata frozen, whatever happens during the session copy)
-  trap 'fsfreeze -u /metadata 2>/dev/null; fsfreeze -u /data 2>/dev/null; setprop surfacelineage.installer.running 0' EXIT
+  trap 'toybox fsfreeze -u /metadata 2>/dev/null; toybox fsfreeze -u /data 2>/dev/null; setprop surfacelineage.installer.running 0' EXIT
   : > $W/install.log; rm -f $W/removed
   status running 1 0 "Checking the drive"
   note "install to $d requested ($MODE)"
@@ -251,6 +252,12 @@ do_install() {
   super_mb=$(big "int(($super_bytes + 1048575) / 1048576)")
   bd=$(boot_disk)
   src_esp=$(part $bd 1)
+
+  # Keeping the session: make sure it fits before anything is erased
+  if [ "$MODE" = keep ] && [ -b $LIVE_DATA ]; then
+    need=$(big "($ESP_MB + $MISC_MB + $META_MB + $super_mb + 2) * 1048576 + $(blockdev --getsize64 $LIVE_DATA)")
+    [ "$(big "$need <= $(blockdev --getsize64 $dev)")" = 1 ] || fail "This drive is too small to keep the session"
+  fi
 
   status running 2 5 "Removing the old partitions"
   old=$(sgdisk --android-dump $dev 2>/dev/null | awk '$1 == "PART" {print $4}')
