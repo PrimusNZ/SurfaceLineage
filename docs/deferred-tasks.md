@@ -20,6 +20,8 @@ lock screen that has no PIN or password.
 
 ## SELinux enforcing
 SELinux is permissive. Once the hardware works, fix the remaining denials and switch to enforcing.
+The installer's root script (installer/installer.sh, started by init) then needs its own SELinux
+domain and file labels, which means moving it to the system_ext partition with its own policy.
 
 ## HDMI/DisplayPort audio and dock
 Test sound over HDMI/DisplayPort, and the dock's Ethernet and display outputs.
