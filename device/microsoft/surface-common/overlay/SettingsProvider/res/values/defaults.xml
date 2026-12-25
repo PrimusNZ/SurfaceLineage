@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 5 minutes screen timeout (AOSP default: 1 minute) -->
-    <integer name="def_screen_off_timeout">300000</integer>
+    <!-- 10 minutes screen timeout (AOSP default: 1 minute) -->
+    <integer name="def_screen_off_timeout">600000</integer>
     <!-- Auto-rotate on by default (tablet) -->
     <bool name="def_accelerometer_rotation">true</bool>
     <!-- Auto-brightness on by default (light sensor + brightness curve in the framework overlay) -->

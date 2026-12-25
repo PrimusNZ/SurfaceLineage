@@ -48,6 +48,8 @@ PRODUCT_COPY_FILES += \
     device/microsoft/surface-common/init/surface-grow-data.rc:$(TARGET_COPY_OUT_PRODUCT)/etc/init/surface-grow-data.rc \
     device/microsoft/surface-common/init/surface-grow-data.sh:$(TARGET_COPY_OUT_PRODUCT)/etc/surfacelineage/grow-data.sh \
     device/microsoft/surface-common/init/init.surface.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.surface.rc \
+    device/microsoft/surface-common/init/surface-defaults.rc:$(TARGET_COPY_OUT_PRODUCT)/etc/init/surface-defaults.rc \
+    device/microsoft/surface-common/init/surface-defaults.sh:$(TARGET_COPY_OUT_PRODUCT)/etc/surfacelineage/defaults.sh \
     device/microsoft/surface-common/ueventd.surface.rc:$(TARGET_COPY_OUT_VENDOR)/etc/ueventd.rc
 
 # ------------------------------------------------------------------ graphics
@@ -225,3 +227,11 @@ PRODUCT_COPY_FILES += \
     device/microsoft/surface-common/dev/ksu-allowlist-header-v4.bin:$(TARGET_COPY_OUT_PRODUCT)/etc/surfacelineage/ksu-allowlist-header-v4.bin \
     device/microsoft/surface-common/dev/ksu-shell-entry-v4.bin:$(TARGET_COPY_OUT_PRODUCT)/etc/surfacelineage/ksu-shell-entry-v4.bin
 endif
+
+# Default volumes at 80% of each stream's steps: media 12 of 15, call 4 of 5, alarm and system 6 of 7
+# (ring and notification are set on first start by surface-defaults.sh)
+PRODUCT_PRODUCT_PROPERTIES += \
+    ro.config.media_vol_default=12 \
+    ro.config.vc_call_vol_default=4 \
+    ro.config.alarm_vol_default=6 \
+    ro.config.system_vol_default=6

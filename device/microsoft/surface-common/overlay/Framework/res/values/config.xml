@@ -32,4 +32,8 @@
         <item>245</item>
         <item>255</item>
     </integer-array>
+    <!-- Wake on plug: turn the screen on when the charger is connected or disconnected -->
+    <bool name="config_unplugTurnsOnScreen">true</bool>
+    <!-- Dark theme on by default (2 = night) -->
+    <integer name="config_defaultNightMode">2</integer>
 </resources>
