@@ -239,10 +239,9 @@ copy_session() { # <disk>
   sync
   # While paused, nothing may write to /data or /metadata, including this script's own log and
   # status (they're in /data): progress goes to the kernel log only. A watchdog unpauses both if
-  # the copy hasn't finished in time (it allows 20 MB/s plus a minute), so the device can never be
-  # left stuck. /data is always unpaused first: a flush of /metadata can be waiting on /data.
+  # the copy hasn't finished within 10 minutes, so the device can never be left stuck. /data is always unpaused first: a flush of /metadata can be waiting on /data.
   kmsg() { echo "surfacelineage_installer: $*" > /dev/kmsg; }
-  wd_secs=$(( $(big "int($usz / 20971520)") + 60 ))
+  wd_secs=600   # hard limit: 10 minutes
   rm -f /dev/surfacelineage-watchdog   # /dev is RAM: the watchdog's marker, never on /data
   ( sleep $wd_secs; echo fired > /dev/surfacelineage-watchdog
     kmsg "watchdog: unpausing /data and /metadata after $wd_secs s"
