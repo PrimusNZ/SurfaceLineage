@@ -178,6 +178,7 @@ public class InstallerActivity extends Activity {
         glif.setIcon(getDrawable(R.drawable.ic_install));
         View icon = glif.findViewById(com.google.android.setupdesign.R.id.sud_layout_icon);
         if (icon != null) icon.setVisibility(View.VISIBLE);
+        glif.setPadding(glif.getPaddingLeft(), 0, glif.getPaddingRight(), glif.getPaddingBottom());
         glif.setDescriptionText(description);
         if (sweep != null) { sweep.cancel(); sweep = null; }
         glif.setProgressBarShown(false);
@@ -722,15 +723,18 @@ public class InstallerActivity extends Activity {
     /** A failed install: error icon, the reason, where the log is, and "Try again". */
     private void showFailed(String reason) {
         page("Installation failed", reason + "\n\nThe log is in " + DIR + "/install.log.");
-        // A large error icon (3x the usual 48dp) in the middle of the screen, instead of the small
-        // one above the title
+        // A large error icon (3x the usual 48dp) at the top, centred across the screen, instead of
+        // the small one above the title; the page moves down to make room for it
         View small = glif.findViewById(com.google.android.setupdesign.R.id.sud_layout_icon);
-        if (small != null) small.setVisibility(View.INVISIBLE);
+        if (small != null) small.setVisibility(View.GONE);
         android.widget.ImageView big = new android.widget.ImageView(this);
         big.setImageDrawable(getDrawable(R.drawable.ic_error));
         android.widget.FrameLayout.LayoutParams blp = new android.widget.FrameLayout.LayoutParams(
-                dp(144), dp(144), Gravity.CENTER);
+                dp(144), dp(144), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        blp.topMargin = dp(32);
         overlay(big, blp);
+        glif.setPadding(glif.getPaddingLeft(), dp(32 + 144), glif.getPaddingRight(),
+                glif.getPaddingBottom());
         primary("Try Again", v -> findDrives());
     }
 
