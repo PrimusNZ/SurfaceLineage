@@ -805,16 +805,6 @@ public class InstallerActivity extends Activity {
         return findViewById(android.R.id.content);
     }
 
-    /** Distance from the bottom of the screen to the bottom of the usable area (taskbar etc.). */
-    private int bottomInset() {
-        View area = glif.findViewById(com.google.android.setupdesign.R.id.sud_layout_template_content);
-        if (area == null || root().getHeight() == 0) return 0;
-        int[] a = new int[2], r = new int[2];
-        area.getLocationInWindow(a);
-        root().getLocationInWindow(r);
-        return Math.max(0, (r[1] + root().getHeight()) - (a[1] + area.getHeight()));
-    }
-
     /** Pins a view to a bottom corner of the usable screen area. */
     private void pinBottom(View v, int gravity) {
         android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
@@ -823,11 +813,9 @@ public class InstallerActivity extends Activity {
         lp.setMarginStart(dp(48));
         lp.setMarginEnd(dp(48));
         lp.bottomMargin = dp(40);
+        // A fixed distance from the bottom of the screen on every page: the installer is full
+        // screen, so it mustn't depend on whether the taskbar's space happens to be reserved
         root().addView(v, lp);
-        root().post(() -> {
-            lp.bottomMargin = dp(40) + bottomInset();
-            v.setLayoutParams(lp);
-        });
     }
 
     /** Circular countdown: a ring that fills up, with the seconds left in the middle. */
