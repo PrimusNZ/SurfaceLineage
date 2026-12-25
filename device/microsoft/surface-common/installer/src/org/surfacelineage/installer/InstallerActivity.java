@@ -62,7 +62,16 @@ public class InstallerActivity extends Activity {
                     "The installer only runs from the SurfaceLineage USB stick.", false);
             return;
         }
+        if (installRunning()) {
+            // An install is already running (e.g. the app was closed): show its progress
+            showProgress(getSharedPreferences("installer", MODE_PRIVATE).getString("run", ""));
+            return;
+        }
         showWelcome();
+    }
+
+    private static boolean installRunning() {
+        return "1".equals(SystemProperties.get("surfacelineage.installer.running"));
     }
 
     @Override
@@ -218,6 +227,17 @@ public class InstallerActivity extends Activity {
     }
 
     private void startInstall(Drive d) {
+        String run = "";
+        if (!installRunning()) {
+            // Each install gets an ID; only progress and results carrying it are shown
+            run = Long.toString(System.currentTimeMillis());
+            getSharedPreferences("installer", MODE_PRIVATE).edit().putString("run", run).commit();
+            SystemProperties.set(REQUEST, "install:" + d.name + ":" + run);
+        }
+        showProgress(run);
+    }
+
+    private void showProgress(String run) {
         installing = true;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         clear("Installing");
@@ -226,14 +246,21 @@ public class InstallerActivity extends Activity {
         bar.setMax(100);
         root.addView(bar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(24)));
         TextView eta = text("");
-        new File(DIR, "status.txt").delete();
-        SystemProperties.set(REQUEST, "install:" + d.name);
         long start = System.currentTimeMillis();
         handler.post(new Runnable() {
             @Override
             public void run() {
                 Map<String, String> s = readStatus();
+                if (!run.isEmpty() && !run.equals(s.get("id"))) {
+                    s.clear();   // left over from an earlier attempt
+                }
                 String state = s.getOrDefault("state", "");
+                if (!installRunning() && state.isEmpty()
+                        && System.currentTimeMillis() - start > 15000) {
+                    installing = false;
+                    showMessage("Installation didn't start", "The installer didn't answer. Restart and try again.", true);
+                    return;
+                }
                 int pct = parse(s.get("percent"));
                 bar.setProgress(pct);
                 msg.setText(s.getOrDefault("message", "Starting…"));

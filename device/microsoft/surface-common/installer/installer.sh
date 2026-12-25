@@ -3,7 +3,8 @@
 # when the Install SurfaceLineage app sets surfacelineage.installer.request:
 #   detect          (at boot) live system? -> surfacelineage.installer.live=1 and app enabled
 #   list            write the internal drives that can be installed to, to $W/drives.txt
-#   install:<disk>  install SurfaceLineage to /dev/block/<disk>, progress in $W/status.txt
+#   install:<disk>:<id>  install SurfaceLineage to /dev/block/<disk>, progress in $W/status.txt
+#                   (tagged with <id>); surfacelineage.installer.running=1 while it runs
 # The installed drive gets the stick's layout: EFI (512 MB), misc, metadata, super (copied from
 # the stick) and userdata filling the rest. Android formats metadata and userdata on first start.
 W=/data/surfacelineage-installer
@@ -80,8 +81,8 @@ do_list() {
   chmod 0644 $W/drives.txt
 }
 
-status() { # <state> <step> <percent> <message>
-  printf 'state=%s\nstep=%s\nsteps=8\npercent=%s\nmessage=%s\n' "$1" "$2" "$3" "$4" > $W/status.tmp
+status() { # <state> <step> <percent> <message>; RUN_ID is the app's ID for this install
+  printf 'id=%s\nstate=%s\nstep=%s\nsteps=8\npercent=%s\nmessage=%s\n' "$RUN_ID" "$1" "$2" "$3" "$4" > $W/status.tmp
   chmod 0644 $W/status.tmp; mv $W/status.tmp $W/status.txt
 }
 fail() { note "FAILED: $*"; status error 0 0 "$*"; umount $W/src 2>/dev/null; umount $W/dst 2>/dev/null; exit 1; }
@@ -112,8 +113,17 @@ fix_bootconfig() { # <file> <new-uuid>
 }
 
 # Remove firmware boot entries that point at any of the given partition GUIDs (the wiped drive)
+# Android doesn't mount the firmware variables; mount them for the boot list changes
+efivars() {
+  V=/sys/firmware/efi/efivars
+  [ -d $V ] || return 1
+  grep -q " $V " /proc/mounts || mount -t efivarfs efivarfs $V
+  grep -q " $V " /proc/mounts
+}
+
 remove_boot_entries() { # <guid>...
   local V f h g num
+  efivars || return 0
   V=/sys/firmware/efi/efivars
   [ -f "$V/BootOrder-$EFI_GUID" ] || return 0
   for g in "$@"; do echo "$(guid_hex $g)"; done > $W/oldguids
@@ -136,8 +146,8 @@ remove_boot_entries() { # <guid>...
 # Add "SurfaceLineage" to the firmware boot entries and put it first
 add_boot_entry() { # <disk> <esp-guid>
   local V start end count i n num file filelen hd fp dp desc O order old e v newe
+  efivars || return 1
   V=/sys/firmware/efi/efivars
-  [ -d $V ] || return 0
   start=$(sgdisk --info=1 /dev/block/$1 | awk '/First sector/{print $3}')
   end=$(sgdisk --info=1 /dev/block/$1 | awk '/Last sector/{print $3}')
   count=$((end - start + 1))
@@ -191,6 +201,12 @@ power_ok() {
 
 do_install() {
   d=$1; dev=/dev/block/$d
+  # surfacelineage.installer.running=1 only while an install runs (the app shows progress while
+  # it's set); cleared on success, on failure, and by any restart (properties don't persist)
+  [ "$(getprop surfacelineage.installer.running)" = 1 ] && return 0
+  rm -f $W/status.txt
+  setprop surfacelineage.installer.running 1
+  trap 'setprop surfacelineage.installer.running 0' EXIT
   : > $W/install.log; rm -f $W/removed
   status running 1 0 "Checking the drive"
   note "install to $d requested"
@@ -272,5 +288,5 @@ setprop surfacelineage.installer.request ""
 case "$req" in
   detect) do_detect ;;
   list) do_list; setprop surfacelineage.installer.listed "$(date +%s)" ;;
-  install:*) do_install "${req#install:}" ;;
+  install:*) r=${req#install:}; RUN_ID=${r#*:}; do_install "${r%%:*}" ;;   # install:<disk>:<run-id>
 esac
