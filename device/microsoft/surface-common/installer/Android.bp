@@ -3,6 +3,11 @@
 android_app {
     name: "SurfaceLineageInstaller",
     srcs: ["src/**/*.java"],
+    resource_dirs: ["res"],
+    static_libs: [
+        "setupcompat",
+        "setupdesign",
+    ],
     platform_apis: true,
     privileged: true,
     system_ext_specific: true,

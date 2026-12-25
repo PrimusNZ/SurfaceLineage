@@ -1,4 +1,6 @@
 // SurfaceLineage framework defaults
+// Default wallpaper: LineageOS's "Operation" (packages/apps/Backgrounds). The one image lives in
+// drawable-nodpi; the other folders link to it so LineageOS's own default can't win on any screen.
 runtime_resource_overlay {
     name: "SurfaceLineageFrameworkOverlay",
     product_specific: true,

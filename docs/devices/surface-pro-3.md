@@ -20,7 +20,7 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Auto-brightness | ✅ | Working |
 | Speakers | ✅ | Working |
 | Microphone | ✅ | Working |
-| Headphone jack | ❔ | Untested |
+| Headphone jack | ✅ | Working |
 | HDMI/DisplayPort audio | ❔ | Untested |
 | Media playback | ✅ | Working |
 | Screen recording | ❌ | Choppy video and garbled sound; postponed - See [Screen recording](#screen-recording) |

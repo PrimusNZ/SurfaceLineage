@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.surfacelineage.overlay.launcher3">
+    <!-- Above LineageOS's own Launcher3 overlay (priority 100) -->
+    <overlay android:targetPackage="com.android.launcher3" android:isStatic="true"
+        android:priority="200" />
+</manifest>

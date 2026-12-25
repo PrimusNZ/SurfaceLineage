@@ -1,24 +1,31 @@
 package org.surfacelineage.installer;
 
 import android.app.Activity;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
-import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemProperties;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.FrameLayout;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.content.Context;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
-import android.widget.ScrollView;
 import android.widget.TextView;
+
+import com.google.android.setupdesign.GlifLayout;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -30,17 +37,24 @@ import java.util.Map;
 
 /**
  * Install SurfaceLineage: welcome, choose drive, erase warning (hold to confirm), progress, done.
+ * Uses the same GlifLayout template as the LineageOS setup wizard.
+ *
  * The disk work is done by installer.sh (run as root by init); this app requests it through the
  * surfacelineage.installer.request property and reads its results from /data/surfacelineage-installer.
+ *
+ * Preview mode (start with --ez preview true) walks every screen with sample data and a simulated
+ * install, for checking the look on any device. It never sends a request to the installer.
  */
 public class InstallerActivity extends Activity {
     private static final String DIR = "/data/surfacelineage-installer";
     private static final String REQUEST = "surfacelineage.installer.request";
-    private static final long HOLD_MS = 3000;
+    private static final int HOLD_SECONDS = 5;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private LinearLayout root;
+    private GlifLayout glif;
+    private LinearLayout content;
     private boolean installing;
+    private boolean preview;
 
     private static class Drive {
         String name, model, os;
@@ -50,20 +64,46 @@ public class InstallerActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        ScrollView scroll = new ScrollView(this);
-        root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        int pad = dp(32);
-        root.setPadding(pad, pad, pad, pad);
-        scroll.addView(root);
-        setContentView(scroll);
+        preview = getIntent().getBooleanExtra("preview", false);
+        setContentView(R.layout.installer);
+        glif = findViewById(R.id.glif);
+        content = findViewById(R.id.content);
+        // No back arrow at the top left; "Exit Installer" at the bottom left replaces it
+        com.google.android.setupdesign.template.FloatingBackButtonMixin fb =
+                glif.getMixin(com.google.android.setupdesign.template.FloatingBackButtonMixin.class);
+        if (fb != null) fb.setVisibility(View.GONE);
+        View fbc = glif.findViewById(
+                com.google.android.setupdesign.R.id.sud_layout_floating_back_button_container);
+        if (fbc != null) fbc.setVisibility(View.GONE);
+        if (preview) {
+            String pg = getIntent().getStringExtra("page");
+            Drive sample = sampleDrives().get(0);
+            if ("progress".equals(pg)) {
+                showProgress("preview");   // simulated; nothing is sent to the installer
+            } else if ("failed".equals(pg)) {   // what a failed install looks like (sample error)
+                showFailed("Couldn't copy the system to the drive.");
+            } else if ("done".equals(pg)) {
+                showDone();
+            } else if ("drives".equals(pg)) {
+                findDrives();
+            } else if ("countdown".equals(pg)) {
+                showWarning(sample);        // ring frozen at 3 seconds left, for screenshots only
+                if (countdown != null) {
+                    countdown.setVisibility(View.VISIBLE);
+                    countdown.set(0.4f, 3);
+                }
+            } else {
+                showWelcome();
+            }
+            return;
+        }
         if (!"1".equals(SystemProperties.get("surfacelineage.installer.live"))) {
             showMessage("SurfaceLineage is already installed",
-                    "The installer only runs from the SurfaceLineage USB stick.", false);
+                    "This device is already running SurfaceLineage.", false);
+            exit.setVisibility(View.GONE);   // "Close" already does this
             return;
         }
         if (installRunning()) {
-            // An install is already running (e.g. the app was closed): show its progress
             showProgress(getSharedPreferences("installer", MODE_PRIVATE).getString("run", ""));
             return;
         }
@@ -83,68 +123,159 @@ public class InstallerActivity extends Activity {
         return Math.round(v * getResources().getDisplayMetrics().density);
     }
 
-    private void clear(String title) {
-        root.removeAllViews();
-        TextView t = new TextView(this);
-        t.setText(title);
-        t.setTextSize(28);
-        t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setPadding(0, 0, 0, dp(16));
-        root.addView(t);
+    // ---- page helpers --------------------------------------------------------------------------
+
+    // Footer buttons: rounded (pill) like the LineageOS setup wizard; filled Next, outlined Back
+    private LinearLayout buttons;
+    private Button next, back;
+
+    private Button pill(boolean filled) {
+        Button b = new Button(this);
+        b.setAllCaps(false);
+        b.setTextSize(16);
+        b.setMinWidth(dp(120));
+        b.setPadding(dp(28), 0, dp(28), 0);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setCornerRadius(dp(28));
+        if (filled) {
+            bg.setColor(accent());
+            b.setTextColor(Color.rgb(0x10, 0x20, 0x20));
+        } else {
+            bg.setColor(Color.TRANSPARENT);
+            bg.setStroke(dp(1), accent());
+            b.setTextColor(accent());
+        }
+        b.setBackground(bg);
+        b.setStateListAnimator(null);
+        return b;
+    }
+
+    private void page(String title, String description) {
+        handler.removeCallbacksAndMessages(null);
+        glif.setHeaderText(title);
+        glif.setIcon(getDrawable(R.drawable.ic_install));
+        glif.setDescriptionText(description);
+        if (sweep != null) { sweep.cancel(); sweep = null; }
+        glif.setProgressBarShown(false);
+        content.removeAllViews();
+        for (View o : overlays) root().removeView(o);
+        overlays.clear();
+        if (headerExtra != null) {
+            ((android.view.ViewGroup) headerExtra.getParent()).removeView(headerExtra);
+            headerExtra = null;
+        }
+        if (buttons == null) {
+            buttons = new LinearLayout(this);
+            buttons.setOrientation(LinearLayout.HORIZONTAL);
+            buttons.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+            back = pill(false);
+            next = pill(true);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, dp(56));
+            lp.setMarginStart(dp(16));
+            buttons.addView(back, lp);
+            buttons.addView(next, new LinearLayout.LayoutParams(lp));
+        }
+        next.setVisibility(View.GONE);
+        back.setVisibility(View.GONE);
+        if (exit == null) {
+            exit = pill(false);
+            exit.setText("Exit Installer");
+            // Only closes the app and returns to Android; never restarts the device
+            exit.setOnClickListener(v -> finish());
+            exit.setMinHeight(dp(56));
+            pinBottom(exit, Gravity.START);
+        }
+        exit.setVisibility(View.VISIBLE);
+    }
+
+    private Button exit;
+    private Countdown countdown;
+
+    /** Adds the button row below the page content (call after the page's views are added). */
+    private void footerRow() {
+        if (buttons.getParent() != null) ((android.view.ViewGroup) buttons.getParent()).removeView(buttons);
+        // Pinned to the bottom-right corner of the screen on every page
+        pinBottom(buttons, Gravity.END);
+    }
+
+    private void primary(String label, View.OnClickListener l) {
+        next.setText(label);
+        next.setOnClickListener(l);
+        next.setVisibility(View.VISIBLE);
+        footerRow();
+    }
+
+    private void secondary(String label, View.OnClickListener l) {
+        back.setText(label);
+        back.setOnClickListener(l);
+        back.setVisibility(View.VISIBLE);
+        footerRow();
     }
 
     private TextView text(String s) {
         TextView t = new TextView(this);
         t.setText(s);
-        t.setTextSize(18);
+        t.setTextAppearance(android.R.style.TextAppearance_DeviceDefault_Medium);
         t.setPadding(0, dp(8), 0, dp(8));
-        root.addView(t);
+        content.addView(t);
         return t;
     }
 
-    private Button button(String label, View.OnClickListener l) {
-        Button b = new Button(this);
-        b.setText(label);
-        b.setTextSize(18);
-        b.setOnClickListener(l);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.topMargin = dp(24);
-        lp.gravity = Gravity.END;
-        root.addView(b, lp);
-        return b;
+    private int accent() {
+        TypedValue v = new TypedValue();
+        getTheme().resolveAttribute(android.R.attr.colorAccent, v, true);
+        return v.data;
     }
 
+    // ---- screens -------------------------------------------------------------------------------
+
     private void showWelcome() {
-        clear("Install SurfaceLineage");
-        text("This copies SurfaceLineage from the USB stick to this device's internal drive, "
-                + "so it starts without the stick.");
+        page("Install SurfaceLineage",
+                "Copy SurfaceLineage from this USB stick to the device's internal drive, so it "
+                        + "starts without the stick.");
         text("The whole drive you choose is erased, and SurfaceLineage uses all of it.");
-        button("Next", v -> findDrives());
+        text("Connect the charger before you start.");
+        primary("Next", v -> findDrives());
     }
 
     private void findDrives() {
-        clear("Choose a drive");
-        text("Looking for drives…");
+        page("Choose a drive", "Looking for drives…");
+        thickTop(true);
+        if (preview) {
+            // Opened straight onto this page (screenshots): stay on the search for a while
+            boolean direct = "drives".equals(getIntent().getStringExtra("page"));
+            handler.postDelayed(() -> showDrives(sampleDrives()), direct ? 15000 : 1200);
+            return;
+        }
         File list = new File(DIR, "drives.txt");
-        long before = list.lastModified();
         String stamp = SystemProperties.get("surfacelineage.installer.listed");
         SystemProperties.set(REQUEST, "list");
         long start = System.currentTimeMillis();
         handler.post(new Runnable() {
             @Override
             public void run() {
-                boolean ready = !stamp.equals(SystemProperties.get("surfacelineage.installer.listed"))
-                        && list.lastModified() >= before;
-                if (ready) {
+                if (!stamp.equals(SystemProperties.get("surfacelineage.installer.listed"))) {
                     showDrives(readDrives(list));
                 } else if (System.currentTimeMillis() - start > 30000) {
-                    showMessage("Couldn't list the drives", "The installer didn't answer. Restart and try again.", true);
+                    showMessage("Couldn't list the drives",
+                            "The installer didn't answer. Restart and try again.", true);
                 } else {
                     handler.postDelayed(this, 500);
                 }
             }
         });
+    }
+
+    private static List<Drive> sampleDrives() {
+        List<Drive> l = new ArrayList<>();
+        Drive d = new Drive();
+        d.name = "sda";
+        d.model = "HFS064G3AMNB-220";
+        d.bytes = 64023257088L;
+        d.os = "Windows";
+        l.add(d);
+        return l;
     }
 
     private List<Drive> readDrives(File f) {
@@ -172,64 +303,122 @@ public class InstallerActivity extends Activity {
     }
 
     private void showDrives(List<Drive> drives) {
-        clear("Choose a drive");
         if (drives.isEmpty()) {
-            text("No internal drive was found that SurfaceLineage can be installed to. "
-                    + "The USB stick itself is never offered.");
-            button("Close", v -> finish());
+            page("No drive found", "No internal drive was found that SurfaceLineage can be "
+                    + "installed to. The USB stick itself is never offered.");
+            primary("Close", v -> finish());
             return;
         }
-        text("SurfaceLineage will be installed to the drive you choose.");
+        page("Choose a drive", "SurfaceLineage will be installed to the drive you choose.");
         RadioGroup group = new RadioGroup(this);
         for (int i = 0; i < drives.size(); i++) {
             Drive d = drives.get(i);
             RadioButton rb = new RadioButton(this);
             rb.setId(View.generateViewId());
             rb.setTag(d);
-            rb.setTextSize(18);
-            rb.setPadding(dp(8), dp(12), 0, dp(12));
-            rb.setText(d.model + " — " + size(d.bytes)
-                    + (d.os.isEmpty() ? "" : "\nContains: " + d.os));
+            rb.setTextAppearance(android.R.style.TextAppearance_DeviceDefault_Medium);
+            rb.setPadding(dp(12), dp(16), 0, dp(16));
+            rb.setText(d.model + "\n" + size(d.bytes)
+                    + (d.os.isEmpty() ? "" : " · contains " + d.os));
             group.addView(rb);
             if (i == 0) rb.setChecked(true);
         }
-        root.addView(group);
-        button("Next", v -> {
+        content.addView(group);
+        primary("Next", v -> {
             RadioButton rb = group.findViewById(group.getCheckedRadioButtonId());
             if (rb != null) showWarning((Drive) rb.getTag());
         });
+        secondary("Back", v -> showWelcome());
     }
 
     private void showWarning(Drive d) {
-        clear("Erase " + d.model + "?");
         String what = d.os.isEmpty() ? "any existing operating system" : d.os;
-        TextView w = text("Everything on " + d.model + " (" + size(d.bytes) + ") will be erased, "
-                + "including " + what + " and all files. This can't be undone.");
-        w.setTextColor(Color.rgb(0xff, 0x80, 0x80));
-        text("Keep the charger connected while it installs.");
-        Button hold = button("Hold to erase and install", null);
-        final Runnable go = () -> startInstall(d);
+        page("Erase " + d.model + "?", "Everything on this " + size(d.bytes) + " drive will be "
+                + "erased, including " + what + " and all files. This can't be undone.");
+        text("Hold the button below for " + HOLD_SECONDS + " seconds to erase the drive and "
+                + "install SurfaceLineage.");
+        Button hold = new Button(this);
+        hold.setText("Hold to erase and install");
+        hold.setAllCaps(false);
+        hold.setTextColor(Color.WHITE);
+        hold.setTextSize(20);
+        android.graphics.drawable.GradientDrawable red = new android.graphics.drawable.GradientDrawable();
+        red.setCornerRadius(dp(64));
+        red.setColor(Color.rgb(0xB3, 0x26, 0x1E));
+        hold.setBackground(red);
+        hold.setStateListAnimator(null);
+        android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
+                dp(634), dp(128), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        overlay(hold, lp);
+        // Centre of the button two-thirds of the way down the screen
+        root().post(() -> {
+            lp.topMargin = root().getHeight() * 2 / 3 - dp(128) / 2;
+            hold.setLayoutParams(lp);
+        });
+
+        // Countdown ring on the left (under the title), shown while the button is held
+        Countdown ring = new Countdown(this, accent());
+        ring.setVisibility(View.INVISIBLE);
+        android.widget.FrameLayout.LayoutParams rlp = new android.widget.FrameLayout.LayoutParams(
+                dp(200), dp(200), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        overlay(ring, rlp);
+        countdown = ring;
+        root().post(() -> {   // bottom of the ring 24dp above the top of the button
+            rlp.topMargin = root().getHeight() * 2 / 3 - dp(64) - dp(24) - dp(200);
+            ring.setLayoutParams(rlp);
+        });
+        final long[] downAt = {0};
+        final boolean[] down = {false};
+        final long shownAt = System.currentTimeMillis();
+        final Runnable tick = new Runnable() {
+            @Override
+            public void run() {
+                if (!down[0]) return;   // only counts while a finger is actually on the button
+                long held = System.currentTimeMillis() - downAt[0];
+                float frac = Math.min(1f, held / (HOLD_SECONDS * 1000f));
+                int left = (int) Math.ceil(HOLD_SECONDS - held / 1000f);
+                ring.set(frac, Math.max(left, 0));
+                if (frac >= 1f) {
+                    startInstall(d);
+                } else {
+                    handler.postDelayed(this, 50);
+                }
+            }
+        };
         hold.setOnTouchListener((v, e) -> {
             if (e.getAction() == MotionEvent.ACTION_DOWN) {
+                // Ignore a touch that lands while the page is still appearing (e.g. a double tap
+                // on Next), so the hold always starts from a fresh, deliberate press.
+                if (System.currentTimeMillis() - shownAt < 600) return true;
+                down[0] = true;
                 hold.setText("Keep holding…");
-                handler.postDelayed(go, HOLD_MS);
+                downAt[0] = System.currentTimeMillis();
+                ring.setVisibility(View.VISIBLE);
+                handler.post(tick);
             } else if (e.getAction() == MotionEvent.ACTION_UP
-                    || e.getAction() == MotionEvent.ACTION_CANCEL) {
-                handler.removeCallbacks(go);
-                if (!installing) hold.setText("Hold to erase and install");
+                    || e.getAction() == MotionEvent.ACTION_CANCEL
+                    || (e.getAction() == MotionEvent.ACTION_MOVE && (e.getX() < 0 || e.getY() < 0
+                        || e.getX() > v.getWidth() || e.getY() > v.getHeight()))) {
+                down[0] = false;
+                handler.removeCallbacks(tick);
+                if (!installing) {
+                    hold.setText("Hold to erase and install");
+                    ring.set(0f, HOLD_SECONDS);
+                    ring.setVisibility(View.INVISIBLE);
+                }
             }
             return true;
         });
-        Button back = new Button(this);
-        back.setText("Back");
-        back.setOnClickListener(v -> findDrives());
-        root.addView(back);
+        secondary("Back", v -> findDrives());
     }
 
     private void startInstall(Drive d) {
         String run = "";
+        if (preview) {
+            showProgress("preview");   // simulated; nothing is sent to the installer
+            return;
+        }
         if (!installRunning()) {
-            // Each install gets an ID; only progress and results carrying it are shown
             run = Long.toString(System.currentTimeMillis());
             getSharedPreferences("installer", MODE_PRIVATE).edit().putString("run", run).commit();
             SystemProperties.set(REQUEST, "install:" + d.name + ":" + run);
@@ -240,29 +429,52 @@ public class InstallerActivity extends Activity {
     private void showProgress(String run) {
         installing = true;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        clear("Installing");
+        page("Installing SurfaceLineage", "Keep the device on and the charger connected.");
+        exit.setVisibility(View.GONE);   // can't leave while the drive is being written
+        final ProgressBar top = null;   // no second bar under the title
         TextView msg = text("Starting…");
+        // One bar across the whole screen, in its vertical centre, with the time left under it
+        LinearLayout mid = new LinearLayout(this);
+        mid.setOrientation(LinearLayout.VERTICAL);
         ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(100);
-        root.addView(bar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(24)));
-        TextView eta = text("");
+        roundBar(bar);
+        mid.addView(bar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
+        TextView eta = new TextView(this);
+        eta.setTextAppearance(android.R.style.TextAppearance_DeviceDefault_Medium);
+        eta.setGravity(Gravity.END);
+        eta.setPadding(0, dp(12), 0, 0);
+        mid.addView(eta);
+        android.widget.FrameLayout.LayoutParams mlp = new android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP);
+        mlp.setMarginStart(dp(48));
+        mlp.setMarginEnd(dp(48));
+        overlay(mid, mlp);
+        // Place it so the bar's centre is at the screen's vertical centre
+        root().post(() -> {
+            mlp.topMargin = root().getHeight() / 2 - dp(24);
+            mid.setLayoutParams(mlp);
+        });
         long start = System.currentTimeMillis();
         handler.post(new Runnable() {
             @Override
             public void run() {
-                Map<String, String> s = readStatus();
-                if (!run.isEmpty() && !run.equals(s.get("id"))) {
+                Map<String, String> s = "preview".equals(run)
+                        ? simulatedStatus(System.currentTimeMillis() - start) : readStatus();
+                if (!run.isEmpty() && !"preview".equals(run) && !run.equals(s.get("id"))) {
                     s.clear();   // left over from an earlier attempt
                 }
                 String state = s.getOrDefault("state", "");
-                if (!installRunning() && state.isEmpty()
+                if (!"preview".equals(run) && !installRunning() && state.isEmpty()
                         && System.currentTimeMillis() - start > 15000) {
                     installing = false;
-                    showMessage("Installation didn't start", "The installer didn't answer. Restart and try again.", true);
+                    showMessage("Installation didn't start",
+                            "The installer didn't answer. Restart and try again.", true);
                     return;
                 }
                 int pct = parse(s.get("percent"));
                 bar.setProgress(pct);
+                if (top != null) top.setProgress(pct);
                 msg.setText(s.getOrDefault("message", "Starting…"));
                 if (pct > 5 && pct < 100) {
                     long elapsed = System.currentTimeMillis() - start;
@@ -274,13 +486,32 @@ public class InstallerActivity extends Activity {
                     showDone();
                 } else if ("error".equals(state)) {
                     installing = false;
-                    showMessage("Installation failed", s.getOrDefault("message", "Unknown error")
-                            + "\n\nThe log is in " + DIR + "/install.log.", true);
+                    showFailed(s.getOrDefault("message", "Unknown error"));
                 } else {
-                    handler.postDelayed(this, 1000);
+                    handler.postDelayed(this, "preview".equals(run) ? 300 : 1000);
                 }
             }
         });
+    }
+
+    /** Preview only: a made-up install that runs through every step in about 20 seconds. */
+    private static Map<String, String> simulatedStatus(long ms) {
+        String[] steps = {"Checking the drive", "Removing the old partitions",
+                "Installing the boot menu", "Preparing the data partitions", "Copying the system",
+                "Checking the copy", "Adding SurfaceLineage to the firmware boot list"};
+        int pct = (int) Math.min(100, ms / 200);
+        Map<String, String> m = new HashMap<>();
+        m.put("percent", Integer.toString(pct));
+        if (pct >= 100) {
+            m.put("state", "done");
+        } else {
+            int step = Math.min(steps.length - 1, pct * steps.length / 100);
+            String msg = steps[step];
+            if (step == 4) msg += " (" + (pct * 8192 / 100) + " of 8192 MB)";
+            m.put("state", "running");
+            m.put("message", msg);
+        }
+        return m;
     }
 
     private static int parse(String s) {
@@ -305,19 +536,182 @@ public class InstallerActivity extends Activity {
         return m;
     }
 
+    private android.animation.ObjectAnimator sweep;
+
+    /** Shows the setup wizard's line under the title as a thick, rounded bar. When busy is true
+     *  it sweeps back and forth (no known progress), otherwise the caller sets its progress. */
+    private ProgressBar thickTop(boolean busy) {
+        glif.setProgressBarShown(true);
+        ProgressBar top = glif.peekProgressBar();
+        if (top == null) return null;
+        roundBar(top);
+        android.view.ViewGroup.LayoutParams tlp = top.getLayoutParams();
+        tlp.height = dp(48);
+        top.setLayoutParams(tlp);
+        top.setScaleY(1f);
+        if (busy) {
+            sweep = android.animation.ObjectAnimator.ofInt(top, "progress", 10, 100);
+            sweep.setDuration(1200);
+            sweep.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+            sweep.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+            sweep.start();
+        }
+        return top;
+    }
+
+    /** Thick progress bar with rounded ends on both the track and the moving edge of the fill. */
+    private void roundBar(ProgressBar bar) {
+        bar.setIndeterminate(false);
+        bar.setMax(100);
+        bar.setProgressTintList(null);
+        bar.setProgressBackgroundTintList(null);
+        bar.setIndeterminateTintList(null);
+        android.graphics.drawable.GradientDrawable track = new android.graphics.drawable.GradientDrawable();
+        track.setCornerRadius(dp(24));
+        track.setColor(Color.argb(50, 255, 255, 255));
+        android.graphics.drawable.GradientDrawable fill = new android.graphics.drawable.GradientDrawable();
+        fill.setCornerRadius(dp(24));
+        fill.setColor(accent());
+        // Scale (not clip) the fill so its leading edge stays rounded at every percentage
+        android.graphics.drawable.LayerDrawable layers = new android.graphics.drawable.LayerDrawable(
+                new android.graphics.drawable.Drawable[] {track,
+                        new android.graphics.drawable.ScaleDrawable(fill, Gravity.START, 1f, -1f)});
+        layers.setId(0, android.R.id.background);
+        layers.setId(1, android.R.id.progress);
+        bar.setProgressDrawable(layers);
+    }
+
     private void showDone() {
-        clear("SurfaceLineage is installed");
-        text("Remove the USB stick, then restart. The device will start SurfaceLineage from its internal drive.");
-        button("Restart", v -> getSystemService(PowerManager.class).reboot(null));
+        showDoneInner();
+        exit.setVisibility(View.GONE);   // nothing to exit from once it's installed
+    }
+
+    private void showDoneInner() {
+        page("SurfaceLineage is installed",
+                "Remove the USB stick, then restart. The device will start SurfaceLineage from "
+                        + "its internal drive.");
+        primary("Restart", v -> {
+            if (preview) {
+                finish();
+            } else {
+                getSystemService(PowerManager.class).reboot(null);
+            }
+        });
+    }
+
+    /** A failed install: error icon, the reason, where the log is, and "Try again". */
+    private void showFailed(String reason) {
+        page("Installation failed", reason + "\n\nThe log is in " + DIR + "/install.log.");
+        glif.setIcon(getDrawable(R.drawable.ic_error));
+        primary("Try Again", v -> findDrives());
     }
 
     private void showMessage(String title, String body, boolean back) {
-        clear(title);
-        text(body);
+        page(title, body);
         if (back) {
-            button("Back", v -> showWelcome());
+            primary("Back", v -> showWelcome());
         } else {
-            button("Close", v -> finish());
+            primary("Close", v -> finish());
+        }
+    }
+
+    /** Puts a view in the left (title) column of the Glif layout, or under the content if none. */
+    private static class ViewGroupHolder {
+        static void addToHeader(InstallerActivity a, GlifLayout glif, View v, int size) {
+            android.view.ViewGroup header = glif.findViewById(
+                    com.google.android.setupdesign.R.id.sud_layout_header);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
+            lp.topMargin = a.dp(32);
+            lp.gravity = Gravity.CENTER_HORIZONTAL;   // centred in the left column
+            if (header instanceof LinearLayout) {
+                header.addView(v, lp);
+                a.headerExtra = v;
+            } else {
+                a.content.addView(v, lp);
+            }
+        }
+    }
+
+    private View headerExtra;
+
+    /** Views placed over the whole screen (not in a column); removed when the page changes. */
+    private final List<View> overlays = new ArrayList<>();
+
+    private void overlay(View v, android.widget.FrameLayout.LayoutParams lp) {
+        root().addView(v, lp);
+        overlays.add(v);
+    }
+
+    /** The window's full-screen frame. (Views added to the Glif layout itself end up inside its
+     *  right-hand column, so anything placed relative to the whole screen goes here.) */
+    private android.view.ViewGroup root() {
+        return findViewById(android.R.id.content);
+    }
+
+    /** Distance from the bottom of the screen to the bottom of the usable area (taskbar etc.). */
+    private int bottomInset() {
+        View area = glif.findViewById(com.google.android.setupdesign.R.id.sud_layout_template_content);
+        if (area == null || root().getHeight() == 0) return 0;
+        int[] a = new int[2], r = new int[2];
+        area.getLocationInWindow(a);
+        root().getLocationInWindow(r);
+        return Math.max(0, (r[1] + root().getHeight()) - (a[1] + area.getHeight()));
+    }
+
+    /** Pins a view to a bottom corner of the usable screen area. */
+    private void pinBottom(View v, int gravity) {
+        android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | gravity);
+        lp.setMarginStart(dp(48));
+        lp.setMarginEnd(dp(48));
+        lp.bottomMargin = dp(40);
+        root().addView(v, lp);
+        root().post(() -> {
+            lp.bottomMargin = dp(40) + bottomInset();
+            v.setLayoutParams(lp);
+        });
+    }
+
+    /** Circular countdown: a ring that fills up, with the seconds left in the middle. */
+    private static class Countdown extends View {
+        private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint arc = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint num = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF box = new RectF();
+        private float frac;
+        private int seconds = HOLD_SECONDS;
+
+        Countdown(Context c, int color) {
+            super(c);
+            float w = 12 * c.getResources().getDisplayMetrics().density;
+            track.setStyle(Paint.Style.STROKE);
+            track.setStrokeWidth(w);
+            track.setColor(Color.argb(60, 255, 255, 255));
+            arc.setStyle(Paint.Style.STROKE);
+            arc.setStrokeWidth(w);
+            arc.setStrokeCap(Paint.Cap.ROUND);
+            arc.setColor(Color.rgb(0xE5, 0x3E, 0x35));
+            num.setColor(Color.WHITE);
+            num.setTextAlign(Paint.Align.CENTER);
+            num.setFakeBoldText(true);
+        }
+
+        void set(float f, int s) {
+            frac = f;
+            seconds = s;
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            float pad = track.getStrokeWidth();
+            box.set(pad, pad, getWidth() - pad, getHeight() - pad);
+            c.drawArc(box, 0, 360, false, track);
+            c.drawArc(box, -90, 360 * frac, false, arc);
+            num.setTextSize(getHeight() * 0.42f);
+            float y = getHeight() / 2f - (num.descent() + num.ascent()) / 2f;
+            c.drawText(Integer.toString(seconds), getWidth() / 2f, y, num);
         }
     }
 }

@@ -6,13 +6,13 @@
 
     <application
         android:label="Install SurfaceLineage"
-        android:icon="@android:drawable/ic_menu_save"
+        android:icon="@mipmap/ic_launcher"
         android:allowBackup="false">
         <activity
             android:name=".InstallerActivity"
             android:exported="true"
             android:screenOrientation="unspecified"
-            android:theme="@android:style/Theme.DeviceDefault">
+            android:theme="@style/Theme.Installer">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
