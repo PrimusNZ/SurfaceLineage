@@ -1,9 +1,0 @@
-# Grow /data to the whole partition after an install that kept the live session (installed systems only)
-service surfacelineage_grow_data /system/bin/sh /product/etc/surfacelineage/grow-data.sh
-    user root
-    group root
-    oneshot
-    disabled
-
-on property:sys.boot_completed=1
-    start surfacelineage_grow_data

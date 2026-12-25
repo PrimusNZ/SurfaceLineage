@@ -11,6 +11,6 @@ vendor                      /vendor       erofs  ro                             
 vendor_dlkm                 /vendor_dlkm  erofs  ro                                wait,logical,first_stage_mount
 system_dlkm                 /system_dlkm  erofs  ro                                wait,logical,first_stage_mount
 /dev/block/surfacelineage-live-metadata /metadata ext4 noatime,nosuid,nodev,discard wait,check,formattable
-/dev/block/surfacelineage-live-userdata /data         ext4   noatime,nosuid,nodev,discard,inlinecrypt       latemount,wait,check,quota,formattable,reservedsize=128M,fileencryption=aes-256-xts:aes-256-cts:inlinecrypt_optimized,keydirectory=/metadata/vold/metadata_encryption
+/dev/block/surfacelineage-live-userdata /data         ext4   noatime,nosuid,nodev,discard,inlinecrypt       latemount,wait,check,quota,formattable,reservedsize=128M,fileencryption=aes-256-xts:aes-256-cts:inlinecrypt_optimized
 /dev/block/by-name/misc     /misc         emmc   defaults                          defaults
 /devices/*/usb*             auto          auto   defaults                          voldmanaged=usb:auto
