@@ -1,4 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="org.surfacelineage.overlay.framework">
-    <overlay android:targetPackage="android" android:isStatic="true" />
+    <!-- Priority above LineageOS's own framework overlays, so our defaults (e.g. the wallpaper) win -->
+    <overlay android:targetPackage="android" android:isStatic="true" android:priority="100" />
 </manifest>
