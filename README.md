@@ -42,8 +42,9 @@ Support for other Surface models is planned.
   `iris` and `anv` drivers are included for the Surface Pro 4, but are not tested yet.
 - **Root:** [KernelSU](https://github.com/tiann/KernelSU) is built into the kernel. Its manager app
   is installed on first boot.
-- **Image:** a raw `.img` that runs Android directly from a USB stick. There is no installer for the
-  internal drive yet. Over-the-air updates are not supported and never will be.
+- **Image:** a raw `.img` that runs Android directly from a USB stick, with an installer for the
+  internal drive. There are no over-the-air updates yet; a newer version is installed from a newer
+  stick.
 
 ## Supported Devices
 
@@ -193,6 +194,10 @@ to be switched on again after every write:
   script installs KernelSU's `ksud` helper, which `su` needs, instead of waiting for the KernelSU app). The Shell entry is also written into KernelSU's saved list
   (`/data/adb/ksu/.allowlist`, format version 4), so the KernelSU app shows it as granted and `su`
   works from the second boot of a freshly written stick. If KernelSU changes that format the step is skipped.
+
+While developing, `scripts/dev-push.sh` tries a changed file on a running tablet without a build: it
+lays the file over the system file until the next restart (`scripts/dev-push.sh <ip> <file>
+<path-on-tablet>`), or installs an app update (`scripts/dev-push.sh <ip> --apk <app.apk>`).
 
 These are not safe for a release. Turn them off with `SURFACELINEAGE_DEV_DEFAULTS := false` in
 `device/microsoft/surface-common/surface_common.mk`, and run `lineage-image.sh` with

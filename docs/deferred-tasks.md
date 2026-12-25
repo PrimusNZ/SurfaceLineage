@@ -40,6 +40,10 @@ and display firmware are already included, but have not been tested on a Surface
 Screen recordings have choppy video and garbled sound. Recording at 1080x720 and a fix for the lost
 microphone sound are in the code but untested. Test them, and fix what remains.
 
+## Over-the-air updates
+Updates currently come from writing a newer stick and installing again. Add A/B over-the-air
+updates, built on Prometheus and served from it, so an installed tablet can update itself.
+
 ## Virtual machine boot test
 `scripts/lineage-test-qemu.sh` can't show a full Android start: the virtual machine has no
 graphics memory service the build can use, so the display service and Android keep restarting.
