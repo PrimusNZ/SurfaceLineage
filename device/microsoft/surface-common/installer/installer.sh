@@ -99,12 +99,13 @@ ucs2() { printf '%s' "$1" | od -An -tx1 -v | tr -d ' \n' | sed 's/../&00/g'; ech
 hexfile() { od -An -tx1 -v "$1" | tr -d ' \n'; }
 
 # Rewrite an Android bootconfig blob with a new boot partition UUID
-fix_bootconfig() { # <file> <new-uuid>
+fix_bootconfig() { # <file> <new-uuid>   (also drops the stick-only fstab_suffix, so /data is on the drive)
   local f size len pad n sum
   f=$1; size=$(stat -c %s "$f")
   len=$(dd if="$f" bs=1 skip=$((size - 20)) count=4 2>/dev/null | od -An -tu4 | tr -d ' ')
   dd if="$f" bs=1 count=$len 2>/dev/null | tr -d '\000' \
-    | sed "s/^androidboot.boot_part_uuid=.*/androidboot.boot_part_uuid=$2/" > $W/bc.txt
+    | sed -e "s/^androidboot.boot_part_uuid=.*/androidboot.boot_part_uuid=$2/" \
+          -e "/^androidboot.fstab_suffix=/d" > $W/bc.txt
   pad=$(( (4 - $(stat -c %s $W/bc.txt) % 4) % 4 ))
   [ $pad -gt 0 ] && head -c $pad /dev/zero >> $W/bc.txt
   n=$(stat -c %s $W/bc.txt)
@@ -199,6 +200,35 @@ power_ok() {
   return 1
 }
 
+# Copy the live session (the RAM drives holding /metadata and /data, see surface-live-ram.sh) to the
+# new metadata and userdata partitions, so the installed system starts where the session left off.
+# Both are frozen while they're copied, so nothing may write to /data or /metadata meanwhile (the
+# log and status files are in /data: no note/status until they're thawed). /data is grown to the
+# whole partition on the installed system's first start (surfacelineage_grow_data).
+LIVE_META=/dev/block/surfacelineage-live-metadata
+LIVE_DATA=/dev/block/surfacelineage-live-userdata
+copy_session() { # <disk>
+  local d=$1 msz usz psz r
+  if [ ! -b $LIVE_META ] || [ ! -b $LIVE_DATA ]; then
+    note "no live session to copy (not running from RAM drives); the installed system starts fresh"
+    return 0
+  fi
+  msz=$(blockdev --getsize64 $LIVE_META); usz=$(blockdev --getsize64 $LIVE_DATA)
+  [ "$(big "$msz <= $(blockdev --getsize64 "$(part $d 3)")")" = 1 ] || fail "The session's settings don't fit the new metadata partition"
+  psz=$(blockdev --getsize64 "$(part $d 5)")
+  [ "$(big "$usz <= $psz")" = 1 ] || fail "This drive is too small to keep the session"
+  note "copying the live session: metadata $msz bytes, user data $usz bytes"
+  sync
+  fsfreeze -f /data || fail "Couldn't pause /data to copy the session"
+  if ! fsfreeze -f /metadata; then fsfreeze -u /data; fail "Couldn't pause /metadata to copy the session"; fi
+  r=0
+  dd if=$LIVE_META of="$(part $d 3)" bs=4M conv=fsync 2>/dev/null || r=1
+  [ $r = 0 ] && { dd if=$LIVE_DATA of="$(part $d 5)" bs=4M conv=fsync 2>/dev/null || r=2; }
+  fsfreeze -u /metadata; fsfreeze -u /data
+  [ $r = 0 ] || fail "Copying the session failed"
+  note "live session copied"
+}
+
 do_install() {
   d=$1; dev=/dev/block/$d
   # surfacelineage.installer.running=1 only while an install runs (the app shows progress while
@@ -206,10 +236,11 @@ do_install() {
   [ "$(getprop surfacelineage.installer.running)" = 1 ] && return 0
   rm -f $W/status.txt
   setprop surfacelineage.installer.running 1
-  trap 'setprop surfacelineage.installer.running 0' EXIT
+  # (also never leave /data or /metadata frozen, whatever happens during the session copy)
+  trap 'fsfreeze -u /metadata 2>/dev/null; fsfreeze -u /data 2>/dev/null; setprop surfacelineage.installer.running 0' EXIT
   : > $W/install.log; rm -f $W/removed
   status running 1 0 "Checking the drive"
-  note "install to $d requested"
+  note "install to $d requested ($MODE)"
   do_list
   grep -q "^$d|" $W/drives.txt || fail "This drive can't be installed to"
   power_ok || fail "Connect the charger or charge the battery above 50%"
@@ -264,6 +295,11 @@ do_install() {
   b=$(head -c $super_bytes $dst_super | sha256sum | cut -c1-64)
   [ "$a" = "$b" ] || fail "The copied system doesn't match the USB stick"
 
+  if [ "$MODE" = keep ]; then
+    status running 7 85 "Copying your apps and settings"
+    copy_session $d
+  fi
+
   status running 7 95 "Adding SurfaceLineage to the firmware boot list"
   add_boot_entry $d $esp_guid || note "couldn't add a firmware boot entry; the firmware's own fallback will be used"
 
@@ -288,5 +324,8 @@ setprop surfacelineage.installer.request ""
 case "$req" in
   detect) do_detect ;;
   list) do_list; setprop surfacelineage.installer.listed "$(date +%s)" ;;
-  install:*) r=${req#install:}; RUN_ID=${r#*:}; do_install "${r%%:*}" ;;   # install:<disk>:<run-id>
+  install:*)   # install:<disk>:<run-id>[:keep|:fresh]
+    r=${req#install:}; disk=${r%%:*}; r=${r#*:}; RUN_ID=${r%%:*}
+    case "$r" in *:keep) MODE=keep ;; *) MODE=fresh ;; esac
+    do_install "$disk" ;;
 esac

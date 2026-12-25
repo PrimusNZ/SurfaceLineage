@@ -33,11 +33,16 @@ on init
     chown system system /sys/class/backlight/intel_backlight/brightness
     chmod 0664 /sys/class/backlight/intel_backlight/brightness
 
+# Running from the USB stick: /metadata and /data are RAM drives (fstab.surface_live)
+on early-fs && property:ro.boot.fstab_suffix=surface_live
+    exec - root root -- /system/bin/sh /vendor/etc/surface-live-ram.sh
+
+# The default fstab: fstab.surface, or fstab.surface_live when running from the USB stick
 on fs
-    mount_all /vendor/etc/fstab.surface --early
+    mount_all --early
 
 on late-fs
-    mount_all /vendor/etc/fstab.surface --late
+    mount_all --late
 
 on post-fs-data
     mkdir /data/vendor/wifi 0770 wifi wifi

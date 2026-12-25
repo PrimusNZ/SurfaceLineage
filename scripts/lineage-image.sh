@@ -62,7 +62,10 @@ rm -rf "$WORK"; mkdir -p "$WORK" "$(dirname "$IMG")"
 BOOTCONFIG_COMMON=(androidboot.hardware=surface androidboot.selinux=permissive
   "androidboot.boot_part_uuid=$ESP_UUID" androidboot.force_normal_boot=1
   androidboot.verifiedbootstate=orange androidboot.veritymode=enforcing androidboot.serialno=SURFACELINEAGE
-  androidboot.surfacelineage.bootlog=1)
+  # Running from the stick: user data in RAM (fstab.surface_live); the installer drops this line
+  androidboot.fstab_suffix=surface_live)
+# Boot logs saved to the stick (development only)
+[ "${SURFACELINEAGE_DEV_DEFAULTS:-true}" = true ] && BOOTCONFIG_COMMON+=(androidboot.surfacelineage.bootlog=1)
 bootconfig() { # <out> <gpu> [extra params...]
   local out="$1" gpu="$2"; shift 2
   local extra=(); [ "$gpu" = swiftshader ] && extra+=(androidboot.console=ttyS0)

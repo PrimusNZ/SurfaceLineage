@@ -1,4 +1,5 @@
 # SurfaceLineage bring-up: save the kernel log, logcat and device state to /metadata/bootlog
+# (on the stick's own metadata partition when running from the USB stick, where /metadata is in RAM)
 # (/metadata is ext4 and unencrypted: readable from another computer). Every 30 s for the first
 # 5 minutes, then every 2 minutes for as long as the system runs (latest snapshot per boot).
 # One folder per boot (boot-N): the last 4 are kept, plus boot-1 (the stick's first start).
@@ -6,6 +7,17 @@
 # a stick on: the settings are saved properties, read when Bluetooth starts.
 # init restarts this service if it exits; a restart continues in the same boot folder.
 B=/metadata/bootlog
+if [ "$(getprop ro.boot.fstab_suffix)" = surface_live ]; then
+  # Running from the USB stick: /metadata is a RAM drive, so keep the logs on the stick's own
+  # metadata partition (the only thing written to the stick, and only with development defaults)
+  S=/mnt/surfacelineage-stick
+  mkdir -p $S
+  if ! grep -q " $S " /proc/mounts; then
+    mount -t ext4 -o noatime /dev/block/by-name/metadata $S 2>/dev/null \
+      || { mke2fs -t ext4 -q /dev/block/by-name/metadata && mount -t ext4 -o noatime /dev/block/by-name/metadata $S; }
+  fi
+  B=$S/bootlog
+fi
 mkdir -p $B
 n=$(getprop debug.surfacelineage.bootlog.boot)
 if [ -z "$n" ]; then
