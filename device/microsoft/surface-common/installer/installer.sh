@@ -32,8 +32,9 @@ detect_os() {
   d=$1; found=""
   add() { case " $found " in *" $1 "*) ;; *) found="${found:+$found, }$1" ;; esac; }
   mkdir -p $W/probe
-  for n in $(sgdisk -p /dev/block/$d 2>/dev/null | awk '/^ +[0-9]+ /{print $1}'); do
-    code=$(sgdisk -i $n /dev/block/$d 2>/dev/null | awk -F': ' '/Partition GUID code/{print $2}')
+  # Android's sgdisk only takes long options; --android-dump prints "PART <n> <type> <guid> <name>"
+  sgdisk --android-dump /dev/block/$d 2>/dev/null | awk '$1 == "PART" {print $2, $3}' > $W/parts.$d
+  while read n code; do
     case "$code" in
       C12A7328-F81F-11D2-BA4B-00A0C93EC93B*)
         if mount -t vfat -o ro "$(part $d $n)" $W/probe 2>/dev/null; then
@@ -53,7 +54,8 @@ detect_os() {
       EBD0A0A2-B9E5-4433-87C0-68B6B72699C7*) add Windows ;;
       0FC63DAF-8483-4772-8E79-3D69D8477DE4*) [ -z "$found" ] && add Linux ;;
     esac
-  done
+  done < $W/parts.$d
+  rm -f $W/parts.$d
   echo "$found"
 }
 
@@ -131,8 +133,8 @@ remove_boot_entries() { # <guid>...
 add_boot_entry() { # <disk> <esp-guid>
   V=/sys/firmware/efi/efivars
   [ -d $V ] || return 0
-  start=$(sgdisk -i 1 /dev/block/$1 | awk '/First sector/{print $3}')
-  end=$(sgdisk -i 1 /dev/block/$1 | awk '/Last sector/{print $3}')
+  start=$(sgdisk --info=1 /dev/block/$1 | awk '/First sector/{print $3}')
+  end=$(sgdisk --info=1 /dev/block/$1 | awk '/Last sector/{print $3}')
   count=$((end - start + 1))
   i=0; num=""
   while [ $i -lt 65535 ]; do
@@ -197,16 +199,16 @@ do_install() {
   src_esp=$(part $bd 1)
 
   status running 2 5 "Removing the old partitions"
-  old=$(for n in $(sgdisk -p $dev 2>/dev/null | awk '/^ +[0-9]+ /{print $1}'); do
-    sgdisk -i $n $dev | awk -F': ' '/Partition unique GUID/{print $2}'; done)
+  old=$(sgdisk --android-dump $dev 2>/dev/null | awk '$1 == "PART" {print $4}')
   remove_boot_entries $old
   sgdisk --zap-all $dev >> $W/install.log 2>&1
   esp_guid=$(cat /proc/sys/kernel/random/uuid)
-  sgdisk -n 1:1M:+${ESP_MB}M -t 1:EF00 -c 1:EFI -u 1:$esp_guid \
-         -n 2:0:+${MISC_MB}M -t 2:8300 -c 2:misc \
-         -n 3:0:+${META_MB}M -t 3:8300 -c 3:metadata \
-         -n 4:0:+${super_mb}M -t 4:8300 -c 4:super \
-         -n 5:0:0 -t 5:8300 -c 5:userdata $dev >> $W/install.log 2>&1 || fail "Partitioning failed"
+  sgdisk --new=1:1M:+${ESP_MB}M --typecode=1:EF00 --change-name=1:EFI --partition-guid=1:$esp_guid \
+         --new=2:0:+${MISC_MB}M --typecode=2:8300 --change-name=2:misc \
+         --new=3:0:+${META_MB}M --typecode=3:8300 --change-name=3:metadata \
+         --new=4:0:+${super_mb}M --typecode=4:8300 --change-name=4:super \
+         --new=5:0:0 --typecode=5:8300 --change-name=5:userdata $dev >> $W/install.log 2>&1 \
+    || fail "Partitioning failed"
   blockdev --rereadpt $dev; sleep 2
   for n in 1 2 3 4 5; do
     i=0; while [ ! -b "$(part $d $n)" ] && [ $i -lt 20 ]; do sleep 1; i=$((i + 1)); done
@@ -214,7 +216,7 @@ do_install() {
   done
 
   status running 3 10 "Installing the boot menu"
-  newfs_msdos -F 32 -L SLBOOT "$(part $d 1)" >> $W/install.log 2>&1 || fail "Formatting the boot partition failed"
+  newfs_msdos -F 32 -c 8 -L SLBOOT "$(part $d 1)" >> $W/install.log 2>&1 || fail "Formatting the boot partition failed"
   mkdir -p $W/src $W/dst
   mount -t vfat -o ro $src_esp $W/src || fail "Can't read the USB stick's boot partition"
   mount -t vfat "$(part $d 1)" $W/dst || fail "Can't open the new boot partition"
