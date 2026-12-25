@@ -83,8 +83,8 @@ do_list() {
 }
 
 status() { # <state> <step> <percent> <message>; RUN_ID is the app's ID for this install
-  printf 'id=%s\nstate=%s\nstep=%s\nsteps=8\npercent=%s\nmessage=%s\nstarted=%s\nwork=%s\ntotal=%s\n' \
-    "$RUN_ID" "$1" "$2" "$3" "$4" "$STARTED" "$WORK" "$TOTAL" > $W/status.tmp
+  printf 'id=%s\nstate=%s\nstep=%s\nsteps=%s\npercent=%s\nmessage=%s\nstarted=%s\nwork=%s\ntotal=%s\n' \
+    "$RUN_ID" "$1" "$2" "$STEPS" "$3" "$4" "$STARTED" "$WORK" "$TOTAL" > $W/status.tmp
   chmod 0644 $W/status.tmp; mv $W/status.tmp $W/status.txt
 }
 
@@ -94,6 +94,8 @@ status() { # <state> <step> <percent> <message>; RUN_ID is the app's ID for this
 # partitioning, boot menu and boot list about 650 units together. The app divides the work left by
 # the speed measured since STARTED to show the time left; percent follows the same units.
 STARTED=0; WORK=0; TOTAL=0
+# Steps shown as "Step X of Y": 8 when the session is kept (copying it is step 7), otherwise 7
+STEPS=7
 progress() { # <step> <work-done> <message>
   WORK=$2; local pct=0
   [ "$TOTAL" -gt 0 ] && pct=$((WORK * 100 / TOTAL))
@@ -235,12 +237,26 @@ copy_session() { # <disk>
   [ "$(big "$usz <= $psz")" = 1 ] || fail "This drive is too small to keep the session"
   note "copying the live session: metadata $msz bytes, user data $usz bytes"
   sync
-  toybox fsfreeze -f /data || fail "Couldn't pause /data to copy the session"
-  if ! toybox fsfreeze -f /metadata; then toybox fsfreeze -u /data; fail "Couldn't pause /metadata to copy the session"; fi
+  # While paused, nothing may write to /data or /metadata, including this script's own log and
+  # status (they're in /data): progress goes to the kernel log only. A watchdog unpauses both if
+  # the copy hasn't finished in time (it allows 20 MB/s plus a minute), so the device can never be
+  # left stuck. /data is always unpaused first: a flush of /metadata can be waiting on /data.
+  kmsg() { echo "surfacelineage_installer: $*" > /dev/kmsg; }
+  wd_secs=$(( $(big "int($usz / 20971520)") + 60 ))
+  ( sleep $wd_secs; kmsg "watchdog: unpausing /data and /metadata after $wd_secs s"
+    toybox fsfreeze -u /data 2>/dev/null; toybox fsfreeze -u /metadata 2>/dev/null ) &
+  wd=$!
+  kmsg "pausing /metadata and /data for the session copy (watchdog $wd_secs s)"
+  toybox fsfreeze -f /metadata || { kill $wd; fail "Couldn't pause /metadata to copy the session"; }
+  if ! toybox fsfreeze -f /data; then toybox fsfreeze -u /metadata; kill $wd; fail "Couldn't pause /data to copy the session"; fi
   r=0
   dd if=$LIVE_META of="$(part $d 3)" bs=4M conv=fsync 2>/dev/null || r=1
+  kmsg "metadata copied (r=$r)"
   [ $r = 0 ] && { dd if=$LIVE_DATA of="$(part $d 5)" bs=4M conv=fsync 2>/dev/null || r=2; }
-  toybox fsfreeze -u /metadata; toybox fsfreeze -u /data
+  kmsg "user data copied (r=$r), unpausing"
+  toybox fsfreeze -u /data; toybox fsfreeze -u /metadata
+  kill $wd 2>/dev/null
+  kmsg "unpaused"
   [ $r = 0 ] || fail "Copying the session failed"
   note "live session copied"
 }
@@ -253,7 +269,7 @@ do_install() {
   rm -f $W/status.txt
   setprop surfacelineage.installer.running 1
   # (also never leave /data or /metadata frozen, whatever happens during the session copy)
-  trap 'toybox fsfreeze -u /metadata 2>/dev/null; toybox fsfreeze -u /data 2>/dev/null; setprop surfacelineage.installer.running 0' EXIT
+  trap 'toybox fsfreeze -u /data 2>/dev/null; toybox fsfreeze -u /metadata 2>/dev/null; setprop surfacelineage.installer.running 0' EXIT
   : > $W/install.log; rm -f $W/removed
   STARTED=$(date +%s)
   status running 1 0 "Checking the drive"
@@ -273,6 +289,7 @@ do_install() {
     SESSION_W=$(( $(big "int($(blockdev --getsize64 $LIVE_DATA) / 1048576)") * 15 / 100 ))
   fi
   TOTAL=$((SETUP_W + COPY_W + CHECK_W + SESSION_W + FINAL_W))
+  [ "$MODE" = keep ] && STEPS=8
 
   # Keeping the session: make sure it fits before anything is erased
   if [ "$MODE" = keep ] && [ -b $LIVE_DATA ]; then
@@ -335,10 +352,10 @@ do_install() {
     copy_session $d
   fi
 
-  progress 7 $((TOTAL - FINAL_W)) "Adding SurfaceLineage to the firmware boot list"
+  progress $STEPS $((TOTAL - FINAL_W)) "Adding SurfaceLineage to the firmware boot list"
   add_boot_entry $d $esp_guid || note "couldn't add a firmware boot entry; the firmware's own fallback will be used"
 
-  WORK=$TOTAL; status done 8 100 "SurfaceLineage is installed"
+  WORK=$TOTAL; status done $STEPS 100 "SurfaceLineage is installed"
   note "install finished"
 }
 

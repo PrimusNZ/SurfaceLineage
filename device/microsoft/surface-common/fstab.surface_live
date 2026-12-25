@@ -3,6 +3,9 @@
 # The system comes from the stick, but /metadata and /data are compressed RAM drives made by
 # surface-live-ram.sh, so nothing is written to the stick and the session is gone after a restart
 # unless it's installed (the installer can copy both RAM drives to the internal drive).
+# No disk quotas on the RAM user data: with quotas, a flush to disk while the installer has /data
+# paused for the copy can deadlock (the quota worker waits for /data). The installed system turns
+# quotas on when it first mounts the copy (fstab.surface has "quota").
 #<src>                      <mnt_point>   <type> <mnt_flags>                       <fs_mgr_flags>
 system                      /system       erofs  ro                                wait,logical,first_stage_mount
 system_ext                  /system_ext   erofs  ro                                wait,logical,first_stage_mount
@@ -11,6 +14,6 @@ vendor                      /vendor       erofs  ro                             
 vendor_dlkm                 /vendor_dlkm  erofs  ro                                wait,logical,first_stage_mount
 system_dlkm                 /system_dlkm  erofs  ro                                wait,logical,first_stage_mount
 /dev/block/surfacelineage-live-metadata /metadata ext4 noatime,nosuid,nodev,discard wait,check,formattable
-/dev/block/surfacelineage-live-userdata /data         ext4   noatime,nosuid,nodev,discard,inlinecrypt       latemount,wait,check,quota,formattable,reservedsize=128M,fileencryption=aes-256-xts:aes-256-cts:inlinecrypt_optimized,keydirectory=/metadata/vold/metadata_encryption
+/dev/block/surfacelineage-live-userdata /data         ext4   noatime,nosuid,nodev,discard,inlinecrypt       latemount,wait,check,formattable,reservedsize=128M,fileencryption=aes-256-xts:aes-256-cts:inlinecrypt_optimized,keydirectory=/metadata/vold/metadata_encryption
 /dev/block/by-name/misc     /misc         emmc   defaults                          defaults
 /devices/*/usb*             auto          auto   defaults                          voldmanaged=usb:auto
