@@ -511,6 +511,14 @@ public class InstallerActivity extends Activity {
     /** From the locked installing screen: back to the normal installer with the result (this
      *  ends the locked mode). */
     private void finishInstall(String result, String message) {
+        // End the locked mode first: while locked, Android refuses to open another screen
+        if (this instanceof InstallingActivity) {
+            try {
+                stopLockTask();
+            } catch (Exception e) {
+                android.util.Log.w("SurfaceLineageInstaller", "couldn't end the locked mode", e);
+            }
+        }
         startActivity(new Intent(this, InstallerActivity.class)
                 .putExtra("result", result).putExtra("message", message).putExtra("preview", preview)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
@@ -523,7 +531,11 @@ public class InstallerActivity extends Activity {
         page("Installing SurfaceLineage", "Keep the device on and the charger connected.");
         exit.setVisibility(View.GONE);   // can't leave while the drive is being written
         final ProgressBar top = null;   // no second bar under the title
+        // "Step X of Y" directly above what it's doing
+        TextView stepLabel = text("");
+        stepLabel.setPadding(0, dp(8), 0, 0);
         TextView msg = text("Starting…");
+        msg.setPadding(0, dp(2), 0, dp(8));
         // One bar across the whole screen, in its vertical centre, with the time left under it
         LinearLayout mid = new LinearLayout(this);
         mid.setOrientation(LinearLayout.VERTICAL);
@@ -566,6 +578,9 @@ public class InstallerActivity extends Activity {
                 bar.setProgress(pct);
                 if (top != null) top.setProgress(pct);
                 msg.setText(s.getOrDefault("message", "Starting…"));
+                int step = parse(s.get("step")), steps = parse(s.get("steps"));
+                stepLabel.setText(step > 0 && steps > 0
+                        ? "Step " + Math.min(step, steps) + " of " + steps : "");
                 eta.setText(timeLeft(s, start));
                 if ("done".equals(state)) {
                     installing = false;
@@ -625,7 +640,12 @@ public class InstallerActivity extends Activity {
         else if (work < setup + copy + check + session)
             msg = "Copying your apps and settings. The screen may freeze for up to a minute; this is normal.";
         else msg = "Adding SurfaceLineage to the firmware boot list";
+        int step = work < 100 ? 1 : work < 300 ? 2 : work < 550 ? 3 : work < setup ? 4
+                : work < setup + copy ? 5 : work < setup + copy + check ? 6
+                : work < setup + copy + check + session ? 7 : 8;
         Map<String, String> m = new HashMap<>();
+        m.put("step", Integer.toString(step));
+        m.put("steps", "8");
         m.put("started", Long.toString(startMs / 1000));
         m.put("work", Integer.toString((int) work));
         m.put("total", Integer.toString((int) total));
@@ -711,6 +731,7 @@ public class InstallerActivity extends Activity {
         page("SurfaceLineage is installed",
                 "Remove the USB stick, then restart. The device will start SurfaceLineage from "
                         + "its internal drive.");
+        bigIcon(R.drawable.ic_done);
         primary("Restart", v -> {
             if (preview) {
                 finish();
@@ -720,21 +741,25 @@ public class InstallerActivity extends Activity {
         });
     }
 
-    /** A failed install: error icon, the reason, where the log is, and "Try again". */
-    private void showFailed(String reason) {
-        page("Installation failed", reason + "\n\nThe log is in " + DIR + "/install.log.");
-        // A large error icon (3x the usual 48dp) at the top, centred across the screen, instead of
-        // the small one above the title; the page moves down to make room for it
+    /** A large icon (3x the usual 48dp) at the top, centred across the screen, instead of the
+     *  small one above the title; the page moves down to make room for it. */
+    private void bigIcon(int drawable) {
         View small = glif.findViewById(com.google.android.setupdesign.R.id.sud_layout_icon);
         if (small != null) small.setVisibility(View.GONE);
         android.widget.ImageView big = new android.widget.ImageView(this);
-        big.setImageDrawable(getDrawable(R.drawable.ic_error));
+        big.setImageDrawable(getDrawable(drawable));
         android.widget.FrameLayout.LayoutParams blp = new android.widget.FrameLayout.LayoutParams(
                 dp(144), dp(144), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         blp.topMargin = dp(32);
         overlay(big, blp);
         glif.setPadding(glif.getPaddingLeft(), dp(32 + 144), glif.getPaddingRight(),
                 glif.getPaddingBottom());
+    }
+
+    /** A failed install: error icon, the reason, where the log is, and "Try again". */
+    private void showFailed(String reason) {
+        page("Installation failed", reason + "\n\nThe log is in " + DIR + "/install.log.");
+        bigIcon(R.drawable.ic_error);
         primary("Try Again", v -> findDrives());
     }
 
