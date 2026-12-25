@@ -319,7 +319,7 @@ public class InstallerActivity extends Activity {
             rb.setTextAppearance(android.R.style.TextAppearance_DeviceDefault_Medium);
             rb.setPadding(dp(12), dp(16), 0, dp(16));
             rb.setText(d.model + "\n" + size(d.bytes)
-                    + (d.os.isEmpty() ? "" : " · contains " + d.os));
+                    + (d.os.isEmpty() ? "" : " · " + d.os));
             group.addView(rb);
             if (i == 0) rb.setChecked(true);
         }
