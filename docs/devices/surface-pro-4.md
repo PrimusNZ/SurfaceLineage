@@ -8,7 +8,7 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Hardware | Working | Notes |
 |---|:---:|---|
 | Graphics (Intel Skylake, 2736x1824) | ✅ | Working |
-| Touchscreen (Intel IPTS, 1b96:006a) | ❌ | Stops after a long idle time - See [Touchscreen](#touchscreen) |
+| Touchscreen (Intel IPTS, 1b96:006a) | ✅ | Working |
 | Pen | ❔ | Untested |
 | Type Cover | ❔ | Untested |
 | Power button | ✅ | Working |
@@ -41,10 +41,8 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 
 ### Touchscreen
 
-Touch and multi-touch work, but the touch sensor can reset itself after the tablet has been idle for a long
-time. Touch then stays off until the tablet is restarted. A fix is in the code, but has not been tested on the
-tablet: the driver starts the sensor again when it reports a reset, and a sensor that sent nothing for five
-minutes is restarted when the display turns on. Touch comes back about a second after that.
+The touch sensor sometimes resets itself, usually while the tablet is idle. The driver starts it again, so
+touch pauses for about a second.
 
 ### Infrared camera
 

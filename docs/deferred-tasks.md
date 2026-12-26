@@ -28,8 +28,7 @@ Reduce the size of the super and userdata partitions in the stick image (the ins
 installed system's userdata the whole drive).
 
 ## Surface Pro 4 support
-Test the fix for touch stopping after a long idle time, and the items that are still untested: see its
-[hardware page](devices/surface-pro-4.md).
+Test the items that are still untested: see its [hardware page](devices/surface-pro-4.md).
 
 ## Screen recording
 Screen recordings have choppy video and garbled sound. Recording at 1080x720 and a fix for the lost
