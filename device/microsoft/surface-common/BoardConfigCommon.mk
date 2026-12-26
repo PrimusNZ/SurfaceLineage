@@ -38,7 +38,8 @@ BOARD_VENDOR_KERNEL_MODULES := \
 
 # ------------------------------------------------------------------ boot images
 # systemd-boot loads the kernel and the ramdisks directly (no boot.img parsing); the images are
-# still built so the ramdisks and the command line come out of the standard build.
+# still built so the ramdisks come out of the standard build. The kernel command line and bootconfig
+# used are in scripts/lineage-bootfs.sh and scripts/lineage-image.sh.
 BOARD_BOOT_HEADER_VERSION := 4
 BOARD_MKBOOTIMG_ARGS += --header_version $(BOARD_BOOT_HEADER_VERSION)
 BOARD_INIT_BOOT_HEADER_VERSION := 4
@@ -72,11 +73,15 @@ BOARD_USERDATAIMAGE_PARTITION_SIZE := 2147483648
 BOARD_SUPER_PARTITION_SIZE := 8589934592
 BOARD_SUPER_PARTITION_GROUPS := surface_dynamic_partitions
 BOARD_SURFACE_DYNAMIC_PARTITIONS_PARTITION_LIST := system system_ext product vendor vendor_dlkm system_dlkm
-BOARD_SURFACE_DYNAMIC_PARTITIONS_SIZE := 8585740288
+# Two full copies of the system: each may use up to half of super (4 GiB less 4 MiB for metadata)
+BOARD_SURFACE_DYNAMIC_PARTITIONS_SIZE := 4290772992
 BOARD_BUILD_SUPER_IMAGE_BY_DEFAULT := true
 
-# Single slot, no OTA updater: no A/B, no Virtual A/B, no update_engine.
-AB_OTA_UPDATER := false
+# A/B updates with two full system copies (no Virtual A/B snapshots). The kernel and ramdisk are
+# updated with them, as the bootfs partition: scripts/lineage-ota.sh adds it to the update, because
+# its image is made after the build (scripts/lineage-bootfs.sh).
+AB_OTA_UPDATER := true
+AB_OTA_PARTITIONS := $(BOARD_SURFACE_DYNAMIC_PARTITIONS_PARTITION_LIST)
 TARGET_NO_RECOVERY := true
 
 # Bring-up: no AVB (systemd-boot cannot verify it); added with signed images later.

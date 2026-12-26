@@ -6,11 +6,12 @@
 #   install:<disk>:<id>  install SurfaceLineage to /dev/block/<disk>, progress in $W/status.txt
 #                   (tagged with <id>); surfacelineage.installer.running=1 while it runs
 # The installed drive gets the stick's layout: EFI (512 MB), misc, metadata, super (copied from
-# the stick) and userdata filling the rest. Android formats metadata and userdata on first start.
+# the stick) and userdata filling the rest, plus bootfs_a and bootfs_b (before super), where
+# over-the-air updates put new boot files. Android formats metadata and userdata on first start.
 W=/data/surfacelineage-installer
 # Android's shell only does 32-bit arithmetic: sizes in bytes go through awk (big()).
 MIN_SECTORS=33554432   # 16 GiB in 512-byte sectors
-ESP_MB=512; MISC_MB=4; META_MB=64
+ESP_MB=512; MISC_MB=4; META_MB=64; BOOTFS_MB=128
 EFI_GUID=8be4df61-93ca-11d2-aa0d-00e098032b8c
 
 # (the expression is bracketed: Android's awk can't parse a bare "a <= b" after printf)
@@ -47,7 +48,7 @@ detect_os() {
               microsoft) add Windows ;;
               boot|tools) ;;
               ubuntu) add Ubuntu ;; debian) add Debian ;; fedora) add Fedora ;;
-              opensuse*) add openSUSE ;; arch*) add "Arch Linux" ;; refind) ;;
+              opensuse*) add openSUSE ;; arch*) add "Arch Linux" ;; refind|systemd) ;;
               *) add "$(basename "$e")" ;;
             esac
           done
@@ -115,19 +116,17 @@ le() { printf "%0$(( $2 * 2 ))x" "$1" | awk -v n=$2 '{ for (i = n; i >= 1; i--) 
 ucs2() { printf '%s' "$1" | od -An -tx1 -v | tr -d ' \n' | sed 's/../&00/g'; echo 0000; }
 hexfile() { od -An -tx1 -v "$1" | tr -d ' \n'; }
 
-# Rewrite an Android bootconfig blob with a new boot partition UUID
-fix_bootconfig() { # <file> <new-uuid>   (also drops the stick-only fstab_suffix, so /data is on the drive)
-  local f size len pad n sum
-  f=$1; size=$(stat -c %s "$f")
-  len=$(dd if="$f" bs=1 skip=$((size - 20)) count=4 2>/dev/null | od -An -tu4 | tr -d ' ')
-  dd if="$f" bs=1 count=$len 2>/dev/null | tr -d '\000' \
-    | sed -e "s/^androidboot.boot_part_uuid=.*/androidboot.boot_part_uuid=$2/" \
-          -e "/^androidboot.fstab_suffix=/d" > $W/bc.txt
-  pad=$(( (4 - $(stat -c %s $W/bc.txt) % 4) % 4 ))
-  [ $pad -gt 0 ] && head -c $pad /dev/zero >> $W/bc.txt
-  n=$(stat -c %s $W/bc.txt)
-  sum=$(od -An -tu1 -v $W/bc.txt | awk '{ for (i = 1; i <= NF; i++) s += $i } END { printf "%d", s % 4294967296 }')
-  { cat $W/bc.txt; echo "$(le $n 4)$(le $sum 4)" | xxd -r -p; printf '#BOOTCONFIG\n'; } > "$f.new" && mv "$f.new" "$f"
+# Point the copied boot entries at the new drive: its boot partition UUID, and user data on the drive
+# instead of in RAM (the stick-only fstab_suffix)
+fix_entries() { # <new-uuid>
+  local f
+  for f in $W/dst/loader/entries/surfacelineage-*.conf; do
+    sed -i -e "s/androidboot.boot_part_uuid=[^ ]*/androidboot.boot_part_uuid=$1/" \
+           -e "s/ androidboot.fstab_suffix=[^ ]*//" "$f" || return 1
+    grep -q "boot_part_uuid=$1 " "$f" || return 1
+    grep -q fstab_suffix "$f" && return 1
+  done
+  return 0
 }
 
 # Remove firmware boot entries that point at any of the given partition GUIDs (the wiped drive)
@@ -296,7 +295,7 @@ do_install() {
 
   # Keeping the session: make sure it fits before anything is erased
   if [ "$MODE" = keep ] && [ -b $LIVE_DATA ]; then
-    need=$(big "($ESP_MB + $MISC_MB + $META_MB + $super_mb + 2) * 1048576 + $(blockdev --getsize64 $LIVE_DATA)")
+    need=$(big "($ESP_MB + $MISC_MB + $META_MB + 2 * $BOOTFS_MB + $super_mb + 2) * 1048576 + $(blockdev --getsize64 $LIVE_DATA)")
     [ "$(big "$need <= $(blockdev --getsize64 $dev)")" = 1 ] || fail "This drive is too small to keep the session"
   fi
 
@@ -308,11 +307,13 @@ do_install() {
   sgdisk --new=1:1M:+${ESP_MB}M --typecode=1:EF00 --change-name=1:EFI --partition-guid=1:$esp_guid \
          --new=2:0:+${MISC_MB}M --typecode=2:8300 --change-name=2:misc \
          --new=3:0:+${META_MB}M --typecode=3:8300 --change-name=3:metadata \
+         --new=6:0:+${BOOTFS_MB}M --typecode=6:8300 --change-name=6:bootfs_a \
+         --new=7:0:+${BOOTFS_MB}M --typecode=7:8300 --change-name=7:bootfs_b \
          --new=4:0:+${super_mb}M --typecode=4:8300 --change-name=4:super \
          --new=5:0:0 --typecode=5:8300 --change-name=5:userdata $dev >> $W/install.log 2>&1 \
     || fail "Partitioning failed"
   blockdev --rereadpt $dev; sleep 2
-  for n in 1 2 3 4 5; do
+  for n in 1 2 3 4 5 6 7; do
     i=0; while [ ! -b "$(part $d $n)" ] && [ $i -lt 20 ]; do sleep 1; i=$((i + 1)); done
     [ -b "$(part $d $n)" ] || fail "The new partitions didn't appear"
   done
@@ -323,11 +324,11 @@ do_install() {
   mount -t vfat -o ro $src_esp $W/src || fail "Can't read the USB stick's boot partition"
   mount -t vfat "$(part $d 1)" $W/dst || fail "Can't open the new boot partition"
   cp -r $W/src/EFI $W/src/loader $W/src/surfacelineage $W/dst/ || fail "Copying the boot loader failed"
-  for b in $W/dst/surfacelineage/bootconfig-*.img; do fix_bootconfig "$b" "$esp_guid"; done
+  fix_entries "$esp_guid" || fail "Setting up the boot entries failed"
   sync; umount $W/src; umount $W/dst
 
   progress 4 550 "Preparing the data partitions"
-  for n in 2 3 5; do dd if=/dev/zero of="$(part $d $n)" bs=1M count=4 2>/dev/null; done
+  for n in 2 3 5 6 7; do dd if=/dev/zero of="$(part $d $n)" bs=1M count=4 2>/dev/null; done
 
   dst_super=$(part $d 4)
   chunk=64; total=$super_mb; done_mb=0

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Switch SELinux on the approved stick without rebuilding: rewrites androidboot.selinux in every
-# boot entry's bootconfig (EFI:/surfacelineage/bootconfig-*.img). Nothing else changes.
+# boot entry's bootconfig (EFI:/surfacelineage/a/bootconfig-*.img). Nothing else changes.
 # Usage: scripts/usb-set-selinux.sh <permissive|enforcing>
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -12,7 +12,7 @@ ESP="$(target_part EFI)"
 MT="$REPO_ROOT/../work/test-usb/sysroot/usr/bin"
 export MTOOLS_SKIP_CHECK=1
 W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
-for f in $("$MT/mdir" -b -i "$ESP" ::/surfacelineage/ | grep -E '/bootconfig-[^/]*\.img$'); do
+for f in $("$MT/mdir" -b -i "$ESP" ::/surfacelineage/a/ | grep -E '/bootconfig-[^/]*\.img$'); do
   "$MT/mcopy" -o -i "$ESP" "$f" "$W/in.img"
   mapfile -t params < <(python3 -I -c '
 import sys; d=open(sys.argv[1],"rb").read()

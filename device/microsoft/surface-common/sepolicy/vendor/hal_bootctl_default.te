@@ -1,0 +1,5 @@
+# Boot control (boot_control/): the saved state in misc, the boot files and entries on the EFI
+# partition, and the firmware's variables. (Not complete: SELinux is permissive; finish it before
+# enforcing.)
+allow hal_bootctl_default boot_block_device:blk_file r_file_perms;
+allow hal_bootctl_default self:capability { sys_admin linux_immutable sys_boot };

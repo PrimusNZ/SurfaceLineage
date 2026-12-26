@@ -1,0 +1,20 @@
+// Boot control HAL for UEFI Surfaces: picks which of the two system copies starts, through systemd-boot
+// (see BootControl.h).
+cc_binary {
+    name: "android.hardware.boot-service.surface",
+    relative_install_path: "hw",
+    vendor: true,
+    srcs: [
+        "main.cpp",
+        "BootControl.cpp",
+        "LoaderVars.cpp",
+    ],
+    shared_libs: [
+        "libbase",
+        "libbinder_ndk",
+        "liblog",
+    ],
+    static_libs: ["android.hardware.boot-V1-ndk"],
+    init_rc: ["android.hardware.boot-service.surface.rc"],
+    vintf_fragments: ["android.hardware.boot-service.surface.xml"],
+}

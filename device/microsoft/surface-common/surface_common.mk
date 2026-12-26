@@ -52,6 +52,9 @@ PRODUCT_COPY_FILES += \
     device/microsoft/surface-common/init/surface-defaults.sh:$(TARGET_COPY_OUT_PRODUCT)/etc/surfacelineage/defaults.sh \
     device/microsoft/surface-common/ueventd.surface.rc:$(TARGET_COPY_OUT_VENDOR)/etc/ueventd.rc
 
+# Boot control: which of the two system copies starts, through systemd-boot (boot_control/)
+PRODUCT_PACKAGES += android.hardware.boot-service.surface
+
 # ------------------------------------------------------------------ graphics
 # Mesa (vendor/surfacelineage/mesa, scripts/mesa-build.sh): crocus GLES + hasvk Vulkan on Haswell,
 # iris GLES + anv Vulkan on Skylake and newer.

@@ -1,5 +1,5 @@
 # SurfaceLineage system partition: LineageOS build/make/target/product/generic_system.mk (lineage-24.0)
-# without OTA support, which SurfaceLineage does not use.
+# without what SurfaceLineage doesn't use: recovery updates and update-time app optimisation.
 # Re-sync with LineageOS's file when moving to a new release.
 #
 #
@@ -40,7 +40,11 @@ PRODUCT_PACKAGES += \
     Stk \
     Tag \
 
-# SurfaceLineage: no OTA support (single slot, no update_engine/update_verifier/recovery-refresh)
+# OTA support (SurfaceLineage: no recovery-refresh, there is no recovery)
+PRODUCT_PACKAGES += \
+    update_engine \
+    update_verifier \
+
 
 # Wrapped net utils for /vendor access.
 PRODUCT_PACKAGES += netutils-wrapper-1.0
@@ -49,7 +53,8 @@ PRODUCT_PACKAGES += netutils-wrapper-1.0
 PRODUCT_PACKAGES += charger_res_images
 
 # system_other support
-# SurfaceLineage: no A/B OTA dexopt (cppreopts.sh, otapreopt_script)
+# SurfaceLineage: no A/B OTA dexopt (cppreopts.sh, otapreopt_script): apps are optimised after the
+# first start of an update instead
 
 # For ringtones that rely on forward lock encryption
 PRODUCT_PACKAGES += libfwdlockengine
@@ -76,11 +81,13 @@ PRODUCT_PACKAGES += \
 
 PRODUCT_PACKAGES_DEBUG += \
     avbctl \
+    bootctl \
     tinycap \
     tinyhostless \
     tinymix \
     tinypcminfo \
     tinyplay \
+    update_engine_client \
 
 PRODUCT_HOST_PACKAGES += \
     tinyplay

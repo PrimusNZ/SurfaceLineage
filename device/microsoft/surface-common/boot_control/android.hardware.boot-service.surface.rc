@@ -1,0 +1,5 @@
+# early_hal: vold asks whether the current system copy has started successfully before mounting /data
+service vendor.boot-surface /vendor/bin/hw/android.hardware.boot-service.surface
+    class early_hal
+    user root
+    group root

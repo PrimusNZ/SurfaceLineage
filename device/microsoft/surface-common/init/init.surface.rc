@@ -11,7 +11,7 @@ on early-init
     setprop ro.hardware.gralloc minigbm
     setprop ro.hardware.hwcomposer drm
 
-# The systemd-boot entry passes androidboot.hardware.gpu: "intel" (default entry) or
+# The boot entry's bootconfig sets androidboot.hardware.gpu: "intel" (default entry) or
 # "swiftshader" (the "safe graphics" entry, and QEMU).
 on early-init && property:ro.boot.hardware.gpu=intel
     setprop ro.hardware.egl mesa

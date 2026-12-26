@@ -1,0 +1,371 @@
+#include "BootControl.h"
+
+#include <fcntl.h>
+#include <sys/mount.h>
+#include <sys/reboot.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#include <chrono>
+#include <cstddef>
+#include <filesystem>
+#include <system_error>
+#include <thread>
+#include <vector>
+
+#include <android-base/file.h>
+#include <android-base/logging.h>
+#include <android-base/properties.h>
+#include <android-base/strings.h>
+#include <android-base/unique_fd.h>
+
+#include "LoaderVars.h"
+
+using android::base::GetProperty;
+using android::base::ReadFileToString;
+using ndk::ScopedAStatus;
+using namespace std::chrono_literals;
+
+namespace aidl::android::hardware::boot {
+namespace {
+
+constexpr int kSlots = 2;
+constexpr const char* kSuffixes[kSlots] = {"_a", "_b"};
+constexpr char kByName[] = "/dev/block/by-name/";
+constexpr off64_t kStateOffset = 2048;  // misc: 2 KiB to 16 KiB belongs to the boot loader
+constexpr uint32_t kMagic = 0x42414c53;  // "SLAB"
+constexpr uint8_t kVersion = 1;
+constexpr char kEsp[] = "/dev/surface_esp";        // where the EFI partition is mounted for a change
+constexpr char kBootfs[] = "/dev/surface_bootfs";  // and an update's boot files
+// An update's first start also optimises apps, so allow plenty of time before calling it hung
+constexpr auto kTrialTimeout = 15min;
+
+bool ValidSlot(int32_t slot) { return slot >= 0 && slot < kSlots; }
+
+bool BootCompleted() { return GetProperty("sys.boot_completed", "") == "1"; }
+
+ScopedAStatus InvalidSlot(int32_t slot) {
+    return ScopedAStatus::fromServiceSpecificErrorWithMessage(
+            IBootControl::INVALID_SLOT, ("Invalid slot " + std::to_string(slot)).c_str());
+}
+
+ScopedAStatus Result(bool ok, const char* what) {
+    return ok ? ScopedAStatus::ok()
+              : ScopedAStatus::fromServiceSpecificErrorWithMessage(IBootControl::COMMAND_FAILED, what);
+}
+
+const char* Letter(int slot) { return kSuffixes[slot] + 1; }
+
+std::string EntryFile(int slot) { return std::string("surfacelineage-") + Letter(slot) + ".conf"; }
+
+// A FAT partition of the running system's disk, mounted while this object exists
+class Mount {
+  public:
+    Mount(const std::string& partition, const char* path, unsigned long flags) : path_(path) {
+        mkdir(path, 0700);
+        const std::string device = kByName + partition;
+        mounted_ = mount(device.c_str(), path, "vfat", flags | MS_NOSUID | MS_NODEV | MS_NOEXEC,
+                         nullptr) == 0;
+        if (!mounted_) PLOG(ERROR) << "can't mount " << device;
+    }
+    ~Mount() {
+        if (mounted_ && umount(path_) != 0) PLOG(ERROR) << "can't unmount " << path_;
+    }
+    Mount(const Mount&) = delete;
+    Mount& operator=(const Mount&) = delete;
+    explicit operator bool() const { return mounted_; }
+
+  private:
+    const char* path_;
+    bool mounted_;
+};
+
+// Writes to a temporary file first, so a power cut never leaves half a file under the real name
+bool WriteFileSafely(const std::string& path, const std::string& content) {
+    const std::string temp = path + ".new";
+    ::android::base::unique_fd fd(open(temp.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600));
+    if (fd < 0 || !::android::base::WriteStringToFd(content, fd) || fsync(fd.get()) != 0) {
+        PLOG(ERROR) << "can't write " << temp;
+        return false;
+    }
+    fd.reset();
+    if (rename(temp.c_str(), path.c_str()) != 0) {
+        PLOG(ERROR) << "can't replace " << path;
+        return false;
+    }
+    return true;
+}
+
+// Whether a copy's bootfs partition has been written: it then starts with a FAT boot sector
+bool HasBootfs(int slot) {
+    uint8_t sector[512] = {};
+    const std::string device = std::string(kByName) + "bootfs" + kSuffixes[slot];
+    ::android::base::unique_fd fd(open(device.c_str(), O_RDONLY | O_CLOEXEC));
+    return fd >= 0 && ::android::base::ReadFully(fd, sector, sizeof(sector)) &&
+           sector[510] == 0x55 && sector[511] == 0xaa;
+}
+
+// Copies an update's boot files from its bootfs partition to the (mounted) EFI partition
+bool CopyBootFiles(int slot) {
+    Mount bootfs(std::string("bootfs") + kSuffixes[slot], kBootfs, MS_RDONLY);
+    if (!bootfs) return false;
+    const std::string target = std::string(kEsp) + "/surfacelineage/" + Letter(slot);
+    std::error_code error;
+    std::filesystem::remove_all(target, error);  // the old files first: the space may be needed
+    if (mkdir(target.c_str(), 0700) != 0) {
+        PLOG(ERROR) << "can't create " << target;
+        return false;
+    }
+    std::vector<std::string> names;
+    for (std::filesystem::directory_iterator it(kBootfs, error), end; !error && it != end;
+         it.increment(error)) {
+        if (it->is_regular_file(error)) names.push_back(it->path().filename());
+    }
+    if (error || names.empty()) {
+        LOG(ERROR) << "can't list the update's boot files: " << error.message();
+        return false;
+    }
+    for (const std::string& name : names) {
+        std::string content;
+        if (!ReadFileToString(std::string(kBootfs) + "/" + name, &content)) {
+            PLOG(ERROR) << "can't read " << name;
+            return false;
+        }
+        if (!WriteFileSafely(target + "/" + name, content)) return false;
+    }
+    return true;
+}
+
+// Writes the boot entries of a copy: the running copy's entries, with the other copy's files and
+// partitions. They hold what depends on this disk, so an update can't bring them.
+bool WriteEntries(int from, int to) {
+    const std::string dir = std::string(kEsp) + "/loader/entries/";
+    for (const char* variant : {"", "-safe", "-debug"}) {
+        std::string entry;
+        const std::string source = dir + "surfacelineage-" + Letter(from) + variant + ".conf";
+        if (!ReadFileToString(source, &entry)) {
+            PLOG(ERROR) << "can't read " << source;
+            return false;
+        }
+        for (const std::string prefix : {"/surfacelineage/", "androidboot.slot_suffix=_"}) {
+            entry = ::android::base::StringReplace(entry, prefix + Letter(from), prefix + Letter(to),
+                                                   true);
+        }
+        if (!WriteFileSafely(dir + "surfacelineage-" + Letter(to) + variant + ".conf", entry)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Have systemd-boot start a copy once, on the next restart
+bool StartOnce(int current, int slot) {
+    {
+        Mount esp("EFI", kEsp, 0);
+        if (!esp) return false;
+        if (slot != current && HasBootfs(slot)) {
+            if (!CopyBootFiles(slot) || !WriteEntries(current, slot)) return false;
+        }
+        // (A copy put there by the installer has no bootfs, but its files are on the EFI partition)
+        const std::string root = kEsp;
+        for (const std::string& path : {root + "/surfacelineage/" + Letter(slot) + "/kernel",
+                                        root + "/loader/entries/" + EntryFile(slot)}) {
+            if (access(path.c_str(), R_OK) != 0) {
+                PLOG(ERROR) << path;
+                return false;
+            }
+        }
+        sync();
+    }
+    return loader::SetOneShot(EntryFile(slot));
+}
+
+// Make a copy the one that starts from now on
+bool WriteDefault(int slot) {
+    Mount esp("EFI", kEsp, 0);
+    if (!esp) return false;
+    const std::string path = std::string(kEsp) + "/loader/loader.conf";
+    std::string old;
+    if (!ReadFileToString(path, &old)) {
+        PLOG(ERROR) << "can't read " << path;
+        return false;
+    }
+    std::string config = "default " + EntryFile(slot) + "\n";
+    for (const std::string& line : ::android::base::Split(old, "\n")) {
+        if (!line.empty() && !::android::base::StartsWith(line, "default ")) config += line + "\n";
+    }
+    if (!WriteFileSafely(path, config)) return false;
+    sync();
+    return true;
+}
+
+}  // namespace
+
+uint32_t BootControl::Checksum(const State& state) {
+    uint32_t hash = 2166136261u;  // FNV-1a
+    const auto* bytes = reinterpret_cast<const uint8_t*>(&state);
+    for (size_t i = 0; i < offsetof(State, checksum); ++i) hash = (hash ^ bytes[i]) * 16777619u;
+    return hash;
+}
+
+BootControl::BootControl() {
+    current_ = GetProperty("ro.boot.slot_suffix", "") == kSuffixes[1] ? 1 : 0;
+    live_ = GetProperty("ro.boot.fstab_suffix", "") == "surface_live";
+    load();
+    if (live_) return;
+
+    if (current_ == state_.default_slot && state_.active != current_ &&
+        !loader::OneShotPending()) {
+        // The other copy was to be started, but this one is running: it failed
+        LOG(ERROR) << "slot " << kSuffixes[state_.active] << " didn't start; staying on "
+                   << kSuffixes[current_];
+        state_.bootable[state_.active] = 0;
+        state_.successful[state_.active] = 0;
+        state_.active = current_;
+        save();
+    }
+    LOG(INFO) << "running " << kSuffixes[current_] << ", default " << kSuffixes[state_.default_slot]
+              << ", next " << kSuffixes[state_.active];
+}
+
+void BootControl::load() {
+    const std::string misc = std::string(kByName) + "misc";
+    ::android::base::unique_fd fd(open(misc.c_str(), O_RDONLY | O_CLOEXEC));
+    if (fd >= 0 && ::android::base::ReadFullyAtOffset(fd, &state_, sizeof(state_), kStateOffset) &&
+        state_.magic == kMagic && state_.version == kVersion && state_.checksum == Checksum(state_) &&
+        ValidSlot(state_.active) && ValidSlot(state_.default_slot)) {
+        return;
+    }
+    // Newly installed: the running copy is the good one, and the other is empty
+    LOG(INFO) << "no saved boot state, starting with " << kSuffixes[current_];
+    state_ = {};
+    state_.magic = kMagic;
+    state_.version = kVersion;
+    state_.active = state_.default_slot = current_;
+    state_.bootable[current_] = state_.successful[current_] = 1;
+    if (!live_) save();
+}
+
+bool BootControl::save() {
+    state_.checksum = Checksum(state_);
+    const std::string misc = std::string(kByName) + "misc";
+    ::android::base::unique_fd fd(open(misc.c_str(), O_WRONLY | O_CLOEXEC));
+    if (fd < 0 ||
+        !::android::base::WriteFullyAtOffset(fd, &state_, sizeof(state_), kStateOffset) ||
+        fsync(fd.get()) != 0) {
+        PLOG(ERROR) << "can't save the boot state to " << misc;
+        return false;
+    }
+    return true;
+}
+
+bool BootControl::makeCurrentDefault() {
+    if (live_ || current_ == state_.default_slot) return true;
+    if (!WriteDefault(current_)) return false;
+    LOG(INFO) << kSuffixes[current_] << " started fully and is now the default";
+    state_.default_slot = current_;
+    return save();
+}
+
+void BootControl::startTrialWatcher() {
+    if (live_ || current_ == state_.default_slot) return;
+    std::thread([this] {
+        LOG(INFO) << "first start of " << kSuffixes[current_] << " after an update";
+        if (!::android::base::WaitForProperty("sys.boot_completed", "1", kTrialTimeout)) {
+            LOG(ERROR) << "the update didn't start in time; restarting to the previous system";
+            ::android::base::SetProperty("sys.powerctl", "reboot,update_timeout");
+            std::this_thread::sleep_for(60s);
+            sync();
+            reboot(RB_AUTOBOOT);
+        }
+        // If Android hasn't marked this start successful yet, markBootSuccessful() finishes the job
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (state_.successful[current_]) makeCurrentDefault();
+    }).detach();
+}
+
+ScopedAStatus BootControl::getActiveBootSlot(int32_t* _aidl_return) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    *_aidl_return = state_.active;
+    return ScopedAStatus::ok();
+}
+
+ScopedAStatus BootControl::getCurrentSlot(int32_t* _aidl_return) {
+    *_aidl_return = current_;
+    return ScopedAStatus::ok();
+}
+
+ScopedAStatus BootControl::getNumberSlots(int32_t* _aidl_return) {
+    *_aidl_return = kSlots;
+    return ScopedAStatus::ok();
+}
+
+ScopedAStatus BootControl::getSuffix(int32_t in_slot, std::string* _aidl_return) {
+    *_aidl_return = ValidSlot(in_slot) ? kSuffixes[in_slot] : "";
+    return ScopedAStatus::ok();
+}
+
+ScopedAStatus BootControl::isSlotBootable(int32_t in_slot, bool* _aidl_return) {
+    if (!ValidSlot(in_slot)) return InvalidSlot(in_slot);
+    std::lock_guard<std::mutex> lock(mutex_);
+    *_aidl_return = state_.bootable[in_slot];
+    return ScopedAStatus::ok();
+}
+
+ScopedAStatus BootControl::isSlotMarkedSuccessful(int32_t in_slot, bool* _aidl_return) {
+    if (!ValidSlot(in_slot)) return InvalidSlot(in_slot);
+    std::lock_guard<std::mutex> lock(mutex_);
+    *_aidl_return = state_.successful[in_slot];
+    return ScopedAStatus::ok();
+}
+
+ScopedAStatus BootControl::markBootSuccessful() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (live_) return ScopedAStatus::ok();
+    state_.bootable[current_] = state_.successful[current_] = 1;
+    if (!save()) return Result(false, "can't save the boot state");
+    // The default only changes once Android has started fully (see startTrialWatcher)
+    if (BootCompleted() && !makeCurrentDefault()) {
+        return Result(false, "can't make the current system the default");
+    }
+    return ScopedAStatus::ok();
+}
+
+ScopedAStatus BootControl::setActiveBootSlot(int32_t in_slot) {
+    if (!ValidSlot(in_slot)) return InvalidSlot(in_slot);
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (live_) return Result(in_slot == current_, "running from the USB stick");
+    if (in_slot == state_.default_slot) {
+        if (!loader::ClearOneShot()) return Result(false, "can't cancel the start of the other system");
+    } else if (!StartOnce(current_, in_slot)) {
+        return Result(false, "can't set up a start of that system");
+    }
+    state_.active = in_slot;
+    state_.bootable[in_slot] = 1;
+    return Result(save(), "can't save the boot state");
+}
+
+ScopedAStatus BootControl::setSlotAsUnbootable(int32_t in_slot) {
+    if (!ValidSlot(in_slot)) return InvalidSlot(in_slot);
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (live_) return Result(false, "running from the USB stick");
+    if (in_slot == state_.active && in_slot != state_.default_slot) {
+        // It was to be started next: stay with the default
+        if (!loader::ClearOneShot()) return Result(false, "can't cancel the start of that system");
+        state_.active = state_.default_slot;
+    }
+    state_.bootable[in_slot] = state_.successful[in_slot] = 0;
+    return Result(save(), "can't save the boot state");
+}
+
+// Only Virtual A/B merges snapshots; both copies here are complete
+ScopedAStatus BootControl::getSnapshotMergeStatus(MergeStatus* _aidl_return) {
+    *_aidl_return = MergeStatus::NONE;
+    return ScopedAStatus::ok();
+}
+
+ScopedAStatus BootControl::setSnapshotMergeStatus(MergeStatus) {
+    return ScopedAStatus::ok();
+}
+
+}  // namespace aidl::android::hardware::boot
