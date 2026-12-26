@@ -1,5 +1,5 @@
 // iptsd, staged by scripts/iptsd-stage.sh (edit in the SurfaceLineage repository: touch/iptsd).
-// src/ and presets/ are iptsd's own, unchanged; deps/ holds the libraries it pins.
+// src/ is iptsd's own with touch/iptsd/patches applied, presets/ is unchanged; deps/ holds the libraries it pins.
 
 soong_namespace {}
 

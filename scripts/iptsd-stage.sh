@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Stage iptsd (multi-touch and pen on Surface models with an Intel touch controller) into
 # <tree>/vendor/surfacelineage/iptsd: linux-surface's source at the commit pinned in
-# touch/iptsd/manifest.txt, the libraries iptsd pins, and our Android build files from touch/iptsd.
+# touch/iptsd/manifest.txt with the patches in touch/iptsd/patches, the libraries iptsd pins, and our
+# Android build files from touch/iptsd.
 # The Android build compiles it.
 # Usage: scripts/iptsd-stage.sh [tree-dir]
 set -euo pipefail
@@ -50,4 +51,8 @@ rm -rf "$WORK/x"
 cp -r "$SRC/src" "$SRC/LICENSE" "$D/"
 cp -r "$SRC/etc/presets" "$D/presets"
 cp -r "$REPO_ROOT/touch/iptsd/." "$D/"
+rm -rf "$D/patches"
+for p in "$REPO_ROOT"/touch/iptsd/patches/*.patch; do
+  patch -d "$D" -p1 -s --no-backup-if-mismatch < "$p" || { echo "$(basename "$p") does not apply"; exit 1; }
+done
 echo "staged iptsd ${iptsd_commit:0:12} into $D"

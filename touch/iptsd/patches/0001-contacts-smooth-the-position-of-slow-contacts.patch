@@ -1,0 +1,184 @@
+From: Primus <330174+PrimusNZ@users.noreply.github.com>
+Subject: [PATCH] contacts: Smooth the position of slow contacts
+
+The position of a contact is a little different in every frame, even while the
+finger rests (about 0.14 mm on a Surface Pro 4). When a finger moves slowly that
+is visible as jitter.
+
+Add an optional filter to the stabilizer that averages the position over the last
+frames. The slower a contact moves, the more it is smoothed; fast contacts are
+passed through unchanged, so they don't lag behind the finger. Movement is averaged
+before it is used as the speed, because jitter has no direction and cancels out.
+
+PositionSmoothing sets the strength and PositionSmoothingSpeed the speed where it
+ends. It is off by default.
+---
+diff --git a/src/contacts/stability/config.hpp b/src/contacts/stability/config.hpp
+index f752f8b..069a791 100644
+--- a/src/contacts/stability/config.hpp
++++ b/src/contacts/stability/config.hpp
+@@ -36,6 +36,22 @@ public:
+ 	 * The fraction of its peak amplitude below which a fading contact counts as lifting.
+ 	 */
+ 	std::optional<T> lift_threshold = std::nullopt;
++
++	struct Smoothing {
++		// How much of a new position is used while the contact rests. 1 is no smoothing.
++		T weight {};
++
++		// How far a contact moves per frame when the smoothing is fully off.
++		T speed {};
++
++		// Converts positions to the unit of the speed.
++		Vector2<T> scale = Vector2<T>::Ones();
++	};
++
++	/*
++	 * How the position of a contact is smoothed. Slow contacts are smoothed the most.
++	 */
++	std::optional<Smoothing> position_smoothing = std::nullopt;
+ };
+ 
+ } // namespace iptsd::contacts::stability
+diff --git a/src/contacts/stability/stabilizer.hpp b/src/contacts/stability/stabilizer.hpp
+index cc7b8fc..e0674a7 100644
+--- a/src/contacts/stability/stabilizer.hpp
++++ b/src/contacts/stability/stabilizer.hpp
+@@ -41,6 +41,20 @@ private:
+ 	// The lift detection state of every contact.
+ 	std::map<usize, LiftState> m_lift {};
+ 
++	struct SmoothState {
++		// The last position, as it was detected.
++		Vector2<T> raw;
++
++		// The last position after smoothing.
++		Vector2<T> mean;
++
++		// The averaged movement per frame.
++		Vector2<T> move;
++	};
++
++	// The position smoothing state of every contact.
++	std::map<usize, SmoothState> m_smooth {};
++
+ public:
+ 	explicit Stabilizer(Config<T> config) : m_config {std::move(config)} {};
+ 
+@@ -51,6 +65,7 @@ public:
+ 	{
+ 		m_last.clear();
+ 		m_lift.clear();
++		m_smooth.clear();
+ 	}
+ 
+ 	/*!
+@@ -89,11 +104,15 @@ private:
+ 
+ 		if (!wrapper.has_value()) {
+ 			m_lift[index] = {contact.amplitude, Vector2<T>::Zero()};
++			m_smooth[index] = {contact.mean, contact.mean, Vector2<T>::Zero()};
+ 			return;
+ 		}
+ 
+ 		const Contact<T> &last = wrapper.value();
+ 
++		if (m_config.position_smoothing.has_value())
++			this->smooth_position(index, contact);
++
+ 		if (m_config.lift_threshold.has_value())
+ 			this->stabilize_lift(index, contact, last);
+ 
+@@ -117,6 +136,42 @@ private:
+ 		}
+ 	}
+ 
++	/*!
++	 * Smooths the position of the contact.
++	 *
++	 * The detected position is a little different in every frame, even if the finger rests.
++	 * That is visible as jitter when a contact moves slowly. A fast contact doesn't need
++	 * smoothing, and would lag behind the finger with it.
++	 *
++	 * @param[in] index The index of the contact.
++	 * @param[in,out] current The contact to smooth.
++	 */
++	void smooth_position(const usize index, Contact<T> &current)
++	{
++		if (!m_config.position_smoothing.has_value())
++			return;
++
++		const auto it = m_smooth.find(index);
++
++		if (it == m_smooth.end())
++			return;
++
++		SmoothState &state = it->second;
++		const auto &config = m_config.position_smoothing.value();
++
++		// Averaging the movement cancels out the jitter, which has no direction.
++		const Vector2<T> move = (current.mean - state.raw).cwiseProduct(config.scale);
++		state.move += (move - state.move) * gsl::narrow_cast<T>(0.25);
++		state.raw = current.mean;
++
++		const T speed = std::hypot(state.move.x(), state.move.y());
++		const T fast = std::min(speed / config.speed, casts::to<T>(1));
++		const T weight = config.weight + ((1 - config.weight) * fast);
++
++		state.mean += (current.mean - state.mean) * weight;
++		current.mean = state.mean;
++	}
++
+ 	/*!
+ 	 * Stops a lifting contact from speeding up or changing direction.
+ 	 *
+diff --git a/src/core/generic/config.hpp b/src/core/generic/config.hpp
+index eec4054..b535f58 100644
+--- a/src/core/generic/config.hpp
++++ b/src/core/generic/config.hpp
+@@ -10,6 +10,7 @@
+ #include <contacts/config.hpp>
+ #include <ipts/parser.hpp>
+ 
++#include <algorithm>
+ #include <optional>
+ #include <string>
+ 
+@@ -44,6 +45,8 @@ public:
+ 	f64 contacts_size_thresh_max = 0.5;
+ 	f64 contacts_position_thresh_min = 0.04;
+ 	f64 contacts_position_thresh_max = 2;
++	f64 contacts_position_smoothing = 0;
++	f64 contacts_position_smoothing_speed = 0.1;
+ 	f64 contacts_orientation_thresh_min = 1;
+ 	f64 contacts_orientation_thresh_max = 15;
+ 	f64 contacts_lift_thresh = 0;
+@@ -131,6 +134,15 @@ public:
+ 			this->contacts_orientation_thresh_max / 180,
+ 		};
+ 
++		if (this->contacts_position_smoothing > 0 &&
++		    this->contacts_position_smoothing_speed > 0) {
++			config.stability.position_smoothing = {
++				1 - std::min(this->contacts_position_smoothing, 0.95),
++				this->contacts_position_smoothing_speed,
++				Vector2<f64> {this->width, this->height},
++			};
++		}
++
+ 		if (this->contacts_lift_thresh > 0)
+ 			config.stability.lift_threshold = this->contacts_lift_thresh;
+ 
+diff --git a/src/core/linux/config-loader.hpp b/src/core/linux/config-loader.hpp
+index 4fd3897..af24f1f 100644
+--- a/src/core/linux/config-loader.hpp
++++ b/src/core/linux/config-loader.hpp
+@@ -169,6 +169,8 @@ private:
+ 		this->get(ini, "Contacts", "SizeThresholdMax", m_config.contacts_size_thresh_max);
+ 		this->get(ini, "Contacts", "PositionThresholdMin", m_config.contacts_position_thresh_min);
+ 		this->get(ini, "Contacts", "PositionThresholdMax", m_config.contacts_position_thresh_max);
++		this->get(ini, "Contacts", "PositionSmoothing", m_config.contacts_position_smoothing);
++		this->get(ini, "Contacts", "PositionSmoothingSpeed", m_config.contacts_position_smoothing_speed);
+ 		this->get(ini, "Contacts", "OrientationThresholdMin", m_config.contacts_orientation_thresh_min);
+ 		this->get(ini, "Contacts", "OrientationThresholdMax", m_config.contacts_orientation_thresh_max);
+ 		this->get(ini, "Contacts", "LiftThreshold", m_config.contacts_lift_thresh);
