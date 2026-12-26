@@ -56,7 +56,7 @@ Each device's page lists its hardware, what works and any known issues.
 | Updates over the network | ✅ | ✅ |
 | Accelerated graphics and video playback | ✅ | ✅ |
 | Multi-touch screen | ✅ | ✅ |
-| Wi-Fi and Bluetooth | ✅ | ✅ |
+| Wi-Fi and Bluetooth pairing | ✅ | ✅ |
 | Speakers, microphone and headphones | ✅ | ✅ |
 | Front and rear cameras | ✅ | ✅ |
 | Auto-rotate and auto-brightness | ✅ | ✅ |
@@ -216,8 +216,8 @@ The live system on the stick includes an **Install SurfaceLineage** app (it only
 from the stick). It erases the chosen internal drive, including Windows or any other operating
 system on it, copies SurfaceLineage from the stick, lets the data partition use the rest of the
 drive, installs the boot loader and adds SurfaceLineage to the firmware's boot list. It is tested on
-the Surface Pro 3 and 4. Boot entries of operating systems on that drive are removed; other drives' entries are kept. Android sets up the
-data partition on the first start from the drive.
+the Surface Pro 3 and 4. Boot entries of operating systems on that drive are removed; other drives'
+entries are kept. Android sets up the data partition on the first start from the drive.
 
 ### Updating an installed tablet
 
