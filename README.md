@@ -115,7 +115,7 @@ scripts create these folders:
 |---|---|---|
 | `../kernel-src` | Kernel source | `KERNEL_SRC` |
 | `../lineage` | LineageOS source and build output | `LINEAGE_DIR` |
-| `out/ota` | Updates for installed tablets: the update zips and the lists tablets read (`updates-signed.json`, `updates.json`) | Folder name after the `lineage-ota.sh` options, `--dir` for `ota_channel.py` |
+| `out/ota` | Updates for installed tablets: the update zips and the list tablets read (`updates-signed.json`) | Folder name after the `lineage-ota.sh` options, `--dir` for `ota_channel.py` |
 | `out/ota/usb` | Compressed USB images, if you make them there | |
 | `out/kernel-<date>` | Finished kernels and their modules | `KERNEL_OUT` |
 | `out/android` | The Android disk image, and the results of its virtual machine test | |
@@ -283,11 +283,6 @@ on the tablet. **Channel** in the panel says whether that version is stable or u
 
 The folder keeps the newest 5 stable and 5 unstable updates. When a new update or a changed label makes
 more than that, the oldest leave the list and their zips are deleted.
-
-A tablet whose build has Android's public test keys can move to your keys without a reinstall. Make one update
-with `scripts/lineage-ota.sh -m`, from a build with your keys. This migration update is signed with the test
-key, so the tablet installs it, and from then on the tablet only accepts your key. Builds with the test keys
-read `updates.json`, where the migration update stays for good. It doesn't count towards the 5.
 
 Updates are signed with your key, so a changed update, or one made by anyone else, is refused. Use `https://`
 for anything outside your own network, so that nobody can see or block your updates.

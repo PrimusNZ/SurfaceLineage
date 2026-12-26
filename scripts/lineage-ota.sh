@@ -7,12 +7,9 @@
 # The newest 5 stable and 5 unstable updates are kept in the folder.
 # It is a full update, so it installs over any older build that is signed with the same key: the one the
 # build uses, from scripts/make-keys.sh.
-# Usage: scripts/lineage-ota.sh [-m] -c "change" [-c "change"]... [out-folder]   (default: out/ota)
+# Usage: scripts/lineage-ota.sh -c "change" [-c "change"]... [out-folder]   (default: out/ota)
 #   -c   a line of the change log that the Updater app shows: what changed since the previous update,
 #        stable or unstable, such as "Test camera support"
-#   -m   a migration update: it is signed with Android's public test key, so tablets with a test key build
-#        install it, and from then on they only accept your key. It's kept for good, and it is also in
-#        updates.json, the list that test key builds read.
 # Run after scripts/lineage-build.sh.
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -21,9 +18,8 @@ TREE="${LINEAGE_DIR:-$TOP/lineage}"
 P="${PRODUCT_OUT:-$TREE/out/target/product/surface}"
 HOST="$TREE/out/host/linux-x86"
 CHANGES=()
-MIGRATION=
-while getopts c:m o; do
-  case "$o" in c) CHANGES+=("$OPTARG");; m) MIGRATION=1;; *) exit 1;; esac
+while getopts c: o; do
+  case "$o" in c) CHANGES+=("$OPTARG");; *) exit 1;; esac
 done
 shift $((OPTIND - 1))
 [ ${#CHANGES[@]} -gt 0 ] || { echo 'say what changed since the previous update: -c "change", for each change'; exit 1; }
@@ -48,7 +44,6 @@ unzip -p "$TARGET_FILES" SYSTEM/etc/security/otacerts.zip > "$WORK/otacerts.zip"
 [ "$(unzip -Z1 "$WORK/otacerts.zip" | wc -l)" = 1 ] && unzip -p "$WORK/otacerts.zip" | cmp -s - "$TREE/$KEY.x509.pem" \
   || { echo "the build doesn't accept exactly one key, $KEY"; exit 1; }
 [ "$KEY" != "$TEST_KEY" ] || { echo "the build has Android's public test keys: make your own with scripts/make-keys.sh, and build again"; exit 1; }
-[ -z "$MIGRATION" ] || KEY="$TEST_KEY"
 
 # Add the boot files as the bootfs partition: its image is made after the Android build
 echo "== boot files"
@@ -82,10 +77,10 @@ echo "== update list"
 for f in SYSTEM/build.prop SYSTEM_EXT/etc/build.prop PRODUCT/etc/build.prop; do
   unzip -p "$TARGET_FILES" "$f" 2>/dev/null || true
 done > "$WORK/build.prop"
-python3 -IB - "$WORK/update.zip" "$WORK/build.prop" "$OUT" "$REPO_ROOT/scripts" "$MIGRATION" "${CHANGES[@]}" <<'PY'
+python3 -IB - "$WORK/update.zip" "$WORK/build.prop" "$OUT" "$REPO_ROOT/scripts" "${CHANGES[@]}" <<'PY'
 import hashlib, os, shutil, sys, time, zipfile
 
-package, build_prop, out, scripts, migration, *lines = sys.argv[1:]
+package, build_prop, out, scripts, *lines = sys.argv[1:]
 sys.path.insert(0, scripts)
 import ota_channel
 
@@ -119,8 +114,6 @@ update = {
         "ota_property_files": meta["ota-property-files"].strip(),
     }],
 }
-if migration:
-    update["migration"] = True
 # The package first, under a temporary name until it's complete: a tablet may check at any time
 path = os.path.join(out, name)
 shutil.copyfile(package, path + ".part")
@@ -129,6 +122,5 @@ os.replace(path + ".part", path)
 # Updates whose zip is gone leave the list, and old updates are deleted
 ota_channel.save(out, [update] + [u for u in ota_channel.load(out) if u["files"][0]["filename"] != name])
 print(f"update (unstable): {os.path.join(out, name)} ({os.path.getsize(package) >> 20} MiB)")
-for name in ota_channel.lists(update):
-    print(f"list:   {os.path.join(out, name)}")
+print(f"list:   {os.path.join(out, ota_channel.LIST)}")
 PY

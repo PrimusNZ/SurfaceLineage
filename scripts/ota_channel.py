@@ -11,18 +11,16 @@ Each update has a change log for its channel, which the Updater app shows:
              "Fix front camera crashing on video", not "Test a fix for the front camera".
              It replaces the update's unstable change log, which is removed.
 
-The lists the tablets read:
-  updates-signed.json   updates signed with your key, for builds with your key
-  updates.json          for builds with Android's public test key: updates signed with that key. A migration
-                        update (scripts/lineage-ota.sh -m) moves such a tablet to your key. It is in both
-                        lists and is never deleted.
+The tablets read the list in updates-signed.json. An update marked "migration" there is never deleted: it
+moves tablets from Android's test key to your key. Those tablets read an older list, updates.json. No script
+changes that file, and the zips it names are never deleted.
 
 Usage: scripts/ota_channel.py                          list the updates, newest first
        scripts/ota_channel.py stable|unstable [zip] [-c "change"]...
                                                        label an update (default: the newest)
   -c "change"      a line of the change log for that label. Give one for each change. Needed unless the
                    update already has a change log for the label; it replaces the one it had.
-  --dir <folder>   the folder with the lists (default: out/ota)
+  --dir <folder>   the folder with the list (default: out/ota)
 """
 import argparse
 import json
@@ -33,33 +31,19 @@ import time
 
 CHANNELS = ("stable", "unstable")
 KEEP = 5  # updates per channel, besides migration updates
-SIGNED_LIST = "updates-signed.json"
-TEST_KEY_LIST = "updates.json"
+LIST = "updates-signed.json"
+OLD_LIST = "updates.json"  # only read, never changed
 # The names scripts/lineage-ota.sh gives updates: no other file is ever deleted
 UPDATE_ZIP = re.compile(r"surfacelineage-[^-]+-\d{8}-\d{4}\.zip")
 
 
-def lists(update):
-    """The lists an update belongs in."""
-    if update.get("migration"):
-        return [SIGNED_LIST, TEST_KEY_LIST]
-    return [TEST_KEY_LIST if update.get("key") == "test" else SIGNED_LIST]
-
-
 def load(folder):
-    """The updates in both lists whose files are still there, newest first."""
-    updates = []
-    for name in (SIGNED_LIST, TEST_KEY_LIST):
-        try:
-            with open(os.path.join(folder, name)) as f:
-                found = json.load(f)
-        except FileNotFoundError:
-            continue
-        for update in found:
-            if name == TEST_KEY_LIST and not update.get("migration"):
-                update["key"] = "test"
-            if update["datetime"] not in [u["datetime"] for u in updates]:
-                updates.append(update)
+    """The updates in the list whose files are still there, newest first."""
+    try:
+        with open(os.path.join(folder, LIST)) as f:
+            updates = json.load(f)
+    except FileNotFoundError:
+        return []
     updates = [u for u in updates if os.path.exists(os.path.join(folder, u["files"][0]["filename"]))]
     for update in updates:
         if update.get("channel") not in CHANNELS:
@@ -104,22 +88,21 @@ def newest(updates):
 
 
 def save(folder, updates):
-    """Writes the lists with the updates to keep, deletes the zips of all others, and returns the updates."""
+    """Writes the list with the updates to keep, deletes the zips of all others, and returns the updates."""
     updates = newest(updates)
     for update in updates:
         if update["channel"] == "stable":
             update.get("changes", {}).pop("unstable", None)
-    for name in (SIGNED_LIST, TEST_KEY_LIST):
-        path = os.path.join(folder, name)
-        chosen = [u for u in updates if name in lists(u)]
-        if not chosen and not os.path.exists(path):
-            continue
-        # Replaced in one step: a tablet may read it at any time
-        with open(path + ".part", "w") as f:
-            f.write(json.dumps(chosen, indent=2) + "\n")
-        os.chmod(path + ".part", 0o644)
-        os.replace(path + ".part", path)
+    path = os.path.join(folder, LIST)
+    # Replaced in one step: a tablet may read it at any time
+    with open(path + ".part", "w") as f:
+        f.write(json.dumps(updates, indent=2) + "\n")
+    os.chmod(path + ".part", 0o644)
+    os.replace(path + ".part", path)
     listed = {u["files"][0]["filename"] for u in updates}
+    if os.path.exists(os.path.join(folder, OLD_LIST)):
+        with open(os.path.join(folder, OLD_LIST)) as f:
+            listed |= {u["files"][0]["filename"] for u in json.load(f)}
     for name in sorted(os.listdir(folder)):
         if UPDATE_ZIP.fullmatch(name) and name not in listed:
             os.remove(os.path.join(folder, name))
@@ -163,7 +146,7 @@ def main():
         updates = save(args.dir, updates)
     for update in updates:
         built = time.strftime("%Y-%m-%d %H:%M", time.localtime(update["datetime"]))
-        note = "  migration" if update.get("migration") else "  test key" if update.get("key") == "test" else ""
+        note = "  migration" if update.get("migration") else ""
         print(f"{update['channel']:<9} {update['files'][0]['filename']}  (built {built}){note}")
         for line in update.get("changes", {}).get(update["channel"], []):
             print(f"          - {line}")
