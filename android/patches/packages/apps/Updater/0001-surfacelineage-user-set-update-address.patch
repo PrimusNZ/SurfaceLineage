@@ -903,7 +903,7 @@ index 126a7a4..35ebba1 100644
      val buildVersionIncremental: String = SystemProperties.get(PROP_BUILD_VERSION_INCREMENTAL, "")
  
 diff --git a/app/src/main/java/org/lineageos/updater/deviceinfo/UpdaterCard.kt b/app/src/main/java/org/lineageos/updater/deviceinfo/UpdaterCard.kt
-index 7254303..63b185f 100644
+index 7254303..9b5758c 100644
 --- a/app/src/main/java/org/lineageos/updater/deviceinfo/UpdaterCard.kt
 +++ b/app/src/main/java/org/lineageos/updater/deviceinfo/UpdaterCard.kt
 @@ -6,7 +6,6 @@
@@ -1003,7 +1003,7 @@ index 7254303..63b185f 100644
  
      Card(
          modifier = modifier.fillMaxWidth(),
-@@ -244,30 +213,13 @@ fun UpdaterCard(
+@@ -244,54 +213,47 @@ fun UpdaterCard(
                  ),
          ) {
              Column(modifier = Modifier.fillMaxWidth()) {
@@ -1038,27 +1038,70 @@ index 7254303..63b185f 100644
  
                  Spacer(modifier = Modifier.height(SettingsSpace.medium5))
  
-@@ -285,13 +237,17 @@ fun UpdaterCard(
-                         value = stringResource(R.string.header_android_version, androidVersion),
-                     )
-                     InfoColumn(
+-                Row(
++                // Two rows of two: four side by side don't fit next to the Settings menu
++                Column(
+                     modifier = Modifier
+                         .fillMaxWidth()
+-                        .padding(
+-                            horizontal = SettingsDimension.paddingLarge,
+-                            vertical = SettingsDimension.paddingLarge,
+-                        ),
+-                    horizontalArrangement = Arrangement.spacedBy(SettingsDimension.paddingLarge),
++                        .padding(SettingsDimension.paddingLarge),
++                    verticalArrangement = Arrangement.spacedBy(SettingsDimension.paddingLarge),
+                 ) {
+-                    InfoColumn(
+-                        label = stringResource(R.string.header_build_version, buildVersion),
+-                        value = stringResource(R.string.header_android_version, androidVersion),
+-                    )
+-                    InfoColumn(
 -                        label = stringResource(R.string.build_date),
 -                        value = buildDate,
-+                        label = stringResource(R.string.build_number),
-+                        value = buildNumber,
-                     )
-                     InfoColumn(
-                         label = stringResource(R.string.security_update),
-                         value = securityPatch,
-                     )
-+                    InfoColumn(
-+                        label = stringResource(R.string.update_channel),
-+                        value = channel,
-+                    )
+-                    )
+-                    InfoColumn(
+-                        label = stringResource(R.string.security_update),
+-                        value = securityPatch,
+-                    )
++                    Row(horizontalArrangement = Arrangement.spacedBy(SettingsDimension.paddingLarge)) {
++                        InfoColumn(
++                            label = stringResource(R.string.header_build_version, buildVersion),
++                            value = stringResource(R.string.header_android_version, androidVersion),
++                            modifier = Modifier.weight(1f),
++                        )
++                        InfoColumn(
++                            label = stringResource(R.string.build_number),
++                            value = buildNumber,
++                            modifier = Modifier.weight(1f),
++                        )
++                    }
++                    Row(horizontalArrangement = Arrangement.spacedBy(SettingsDimension.paddingLarge)) {
++                        InfoColumn(
++                            label = stringResource(R.string.security_update),
++                            value = securityPatch,
++                            modifier = Modifier.weight(1f),
++                        )
++                        InfoColumn(
++                            label = stringResource(R.string.update_channel),
++                            value = channel,
++                            modifier = Modifier.weight(1f),
++                        )
++                    }
                  }
              }
          }
-@@ -358,8 +314,9 @@ private fun UpdaterCardPreview() {
+@@ -334,8 +296,10 @@ private fun Modifier.updaterHeaderPattern(
+ private fun InfoColumn(
+     label: String,
+     value: String,
++    modifier: Modifier = Modifier,
+ ) {
+     Column(
++        modifier = modifier,
+         verticalArrangement = Arrangement.spacedBy(SettingsSpace.extraSmall2),
+     ) {
+         Text(
+@@ -358,8 +322,9 @@ private fun UpdaterCardPreview() {
          UpdaterCard(
              buildVersion = "23.2",
              androidVersion = "16",
