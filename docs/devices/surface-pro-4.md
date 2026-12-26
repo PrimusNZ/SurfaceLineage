@@ -36,6 +36,7 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Suspend | ❌ | Suspend is turned off - See [Suspend](#suspend) |
 | Dock (USB Ethernet, DisplayPort) | ❔ | Untested |
 | Install to the internal drive | ✅ | Working |
+| Updates over the network | ✅ | Working |
 
 ## Known Issues
 

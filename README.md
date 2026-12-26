@@ -5,8 +5,7 @@
 **AI involvement:** This project is developed with heavy AI involvement, using Claude Code with
 Claude Opus. AI is used throughout, including for code, build scripts, patches and documentation.
 
-**Testing:** Builds are tested on real Surface Pro 3 hardware. Surface Pro 4 support is in
-development and has not been tested yet.
+**Testing:** Builds are tested on real Surface Pro 3 and Surface Pro 4 hardware.
 
 **Use at your own risk:** SurfaceLineage is experimental software, provided as is, without warranty
 of any kind. You install and use it entirely at your own risk. It may be unstable, and some hardware
@@ -51,10 +50,24 @@ Support for other Surface models is planned.
 
 Each device's page lists its hardware, what works and any known issues.
 
-| Device | Status |
-|---|---|
-| [Surface Pro 3](docs/devices/surface-pro-3.md) | Partial support: runs from USB, but not everything works yet |
-| [Surface Pro 4](docs/devices/surface-pro-4.md) | In development: most hardware works |
+| | [Surface Pro 3](docs/devices/surface-pro-3.md) | [Surface Pro 4](docs/devices/surface-pro-4.md) |
+|---|:---:|:---:|
+| Install to the internal drive | ✅ | ✅ |
+| Updates over the network | ✅ | ✅ |
+| Accelerated graphics and video playback | ✅ | ✅ |
+| Multi-touch screen | ✅ | ✅ |
+| Wi-Fi and Bluetooth | ✅ | ✅ |
+| Speakers, microphone and headphones | ✅ | ✅ |
+| Front and rear cameras | ✅ | ✅ |
+| Auto-rotate and auto-brightness | ✅ | ✅ |
+| Buttons and battery | ✅ | ✅ |
+| Type Cover | ✅ | ❔ |
+| Pen | ❔ | ❔ |
+| Dock and HDMI/DisplayPort audio | ❔ | ❔ |
+| Screen recording | ❌ | ❔ |
+| Suspend | ❌ | ❌ |
+
+✅ working, ❌ not working, ❔ not tested yet. SurfaceLineage also runs from a USB stick without installing it.
 
 Planned work is in [docs/deferred-tasks.md](docs/deferred-tasks.md).
 
@@ -203,8 +216,7 @@ The live system on the stick includes an **Install SurfaceLineage** app (it only
 from the stick). It erases the chosen internal drive, including Windows or any other operating
 system on it, copies SurfaceLineage from the stick, lets the data partition use the rest of the
 drive, installs the boot loader and adds SurfaceLineage to the firmware's boot list. It is tested on
-the Surface Pro 3. Boot entries of
-operating systems on that drive are removed; other drives' entries are kept. Android sets up the
+the Surface Pro 3 and 4. Boot entries of operating systems on that drive are removed; other drives' entries are kept. Android sets up the
 data partition on the first start from the drive.
 
 ### Updating an installed tablet
@@ -279,7 +291,7 @@ follows the VPN server. Choosing a time zone by hand in Settings stops the autom
 
 ## Development defaults
 
-While the Surface Pro 3 is being brought up, images are built with development defaults, so nothing has
+While hardware support is being developed, images are built with development defaults, so nothing has
 to be switched on again after every write:
 
 - Developer options and adb debugging are switched on at every boot, once the setup wizard is finished.
