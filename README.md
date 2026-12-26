@@ -114,6 +114,7 @@ Sources and build output are kept next to this repository, not inside it. The sc
 | `../kernel-src` | Kernel source | `KERNEL_SRC` |
 | `../lineage` | LineageOS source and build output | `LINEAGE_DIR` |
 | `../out/ota` | Updates for installed tablets: the update zips and the lists tablets read (`updates-signed.json`, `updates.json`) | Folder name after the `lineage-ota.sh` options, `--dir` for `ota_channel.py` |
+| `../out/ota/usb` | Compressed USB images, if you make them there | |
 | `../out/kernel-<date>` | Finished kernels and their modules | `KERNEL_OUT` |
 | `../out/android` | The Android disk image, and the results of its virtual machine test | |
 | `../out/test-usb` | The kernel test image | `TEST_USB_OUT` |
@@ -182,7 +183,13 @@ download the version named in `scripts/gboard-stage.sh` in a browser, and run
 `scripts/gboard-stage.sh <gboard.apk>` before `lineage-build.sh`. Without it, the build has the standard
 keyboard. Don't share images or updates that contain Gboard: it isn't licensed for redistribution.
 
-`scripts/image-compress.sh` makes an optional `.img.xz` copy for sharing.
+`scripts/image-compress.sh` makes an optional `.img.xz` copy for sharing. balenaEtcher and Rufus write it to a
+stick as it is; for `dd`, use `xz -dc <file>.img.xz | sudo dd of=/dev/<stick> bs=4M status=progress`. To offer it
+next to the updates, give the output as well:
+
+```sh
+scripts/image-compress.sh ../out/android/surfacelineage.img ../out/ota/usb/surfacelineage-24.0-<build>.img.xz
+```
 
 ### 4. USB stick
 
