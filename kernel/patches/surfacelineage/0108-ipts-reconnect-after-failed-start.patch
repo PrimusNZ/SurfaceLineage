@@ -1,0 +1,140 @@
+HID: ipts: make a new connection when the sensor can't be started
+
+On the Surface Pro 4, an answer from the touch sensor can get stuck while it switches modes after a cold
+start. From then on every command seems to get the answer to the one before it, so each attempt to start
+the sensor times out, and touch stays dead until the tablet restarts. Dropping the answers that the
+driver has already received doesn't help, because the stuck one hasn't reached the driver yet.
+
+- When starting the sensor fails, disconnect the MEI client and connect it again before the next attempt.
+  That is what unbinding and binding the driver does, which brings the sensor back.
+- Do the same when stopping the sensor fails, instead of giving up.
+- Try again in the same way when the very first start fails, while the driver is loading.
+---
+diff --git a/drivers/hid/ipts/control.c b/drivers/hid/ipts/control.c
+index 97ca87b..b2deec6 100644
+--- a/drivers/hid/ipts/control.c
++++ b/drivers/hid/ipts/control.c
+@@ -515,8 +515,17 @@ int ipts_control_restart(struct ipts_context *ipts)
+ 	mutex_lock(&ipts->restart_lock);
+ 
+ 	ret = _ipts_control_stop(ipts);
+-	if (ret)
+-		goto out;
++	if (ret) {
++		/*
++		 * The receiver loop has ended, but the sensor could still use the buffers. Without
++		 * a connection it can't, so they can be freed then.
++		 */
++		ipts_mei_reconnect(&ipts->mei);
++
++		ret = _ipts_control_stop(ipts);
++		if (ret)
++			goto out;
++	}
+ 
+ 	for (i = 0; i < IPTS_START_ATTEMPTS; i++) {
+ 		/*
+@@ -529,6 +538,18 @@ int ipts_control_restart(struct ipts_context *ipts)
+ 		 */
+ 		ipts_mei_clear(&ipts->mei);
+ 
++		/*
++		 * When a response gets stuck, every command gets the response to the one before it
++		 * from then on, and no attempt can succeed. Only a new connection clears that.
++		 */
++		if (i > 0) {
++			dev_warn(ipts->dev, "Reconnecting to the sensor\n");
++
++			ret = ipts_mei_reconnect(&ipts->mei);
++			if (ret)
++				continue;
++		}
++
+ 		ret = ipts_control_start(ipts);
+ 		if (!ret)
+ 			break;
+diff --git a/drivers/hid/ipts/main.c b/drivers/hid/ipts/main.c
+index 9fc4324..8cefd14 100644
+--- a/drivers/hid/ipts/main.c
++++ b/drivers/hid/ipts/main.c
+@@ -85,7 +85,13 @@ static int ipts_probe(struct mei_cl_device *cldev, const struct mei_cl_device_id
+ 	ret = ipts_control_start(ipts);
+ 	if (ret) {
+ 		dev_err(&cldev->dev, "Failed to start IPTS: %d\n", ret);
+-		return ret;
++
++		/*
++		 * If this fails as well, it has scheduled another restart.
++		 */
++		ret = ipts_control_restart(ipts);
++		if (ret)
++			dev_err(&cldev->dev, "Failed to restart IPTS: %d\n", ret);
+ 	}
+ 
+ 	return 0;
+diff --git a/drivers/hid/ipts/mei.c b/drivers/hid/ipts/mei.c
+index 4b1ff2c..f8a2a43 100644
+--- a/drivers/hid/ipts/mei.c
++++ b/drivers/hid/ipts/mei.c
+@@ -181,6 +181,39 @@ void ipts_mei_clear(struct ipts_mei *mei)
+ 	up_write(&mei->message_lock);
+ }
+ 
++int ipts_mei_reconnect(struct ipts_mei *mei)
++{
++	int ret = 0;
++
++	if (!mei)
++		return -EFAULT;
++
++	if (!mei->cldev)
++		return -EFAULT;
++
++	/*
++	 * This also removes the callback, and frees everything that is queued. The connection is
++	 * gone afterwards, even if the firmware didn't answer.
++	 */
++	ret = mei_cldev_disable(mei->cldev);
++	if (ret)
++		dev_warn(&mei->cldev->dev, "Failed to disconnect from MEI device: %d\n", ret);
++
++	ipts_mei_clear(mei);
++
++	ret = mei_cldev_enable(mei->cldev);
++	if (ret) {
++		dev_err(&mei->cldev->dev, "Failed to enable MEI device: %d\n", ret);
++		return ret;
++	}
++
++	ret = mei_cldev_register_rx_cb(mei->cldev, ipts_mei_incoming);
++	if (ret)
++		dev_err(&mei->cldev->dev, "Failed to register MEI callback: %d\n", ret);
++
++	return ret;
++}
++
+ int ipts_mei_init(struct ipts_mei *mei, struct mei_cl_device *cldev)
+ {
+ 	if (!mei)
+diff --git a/drivers/hid/ipts/mei.h b/drivers/hid/ipts/mei.h
+index e5d4a2e..cbe279c 100644
+--- a/drivers/hid/ipts/mei.h
++++ b/drivers/hid/ipts/mei.h
+@@ -60,6 +60,17 @@ int ipts_mei_send(struct ipts_mei *mei, void *data, size_t length);
+  */
+ void ipts_mei_clear(struct ipts_mei *mei);
+ 
++/**
++ * ipts_mei_reconnect() - Drops the connection to the MEI device and makes a new one.
++ * @mei: The IPTS MEI context.
++ *
++ * Responses that are still waiting on either side of the old connection are lost, so the
++ * receiver loop must not be running.
++ *
++ * Returns: 0 on success, <0 on error. After an error it can be called again.
++ */
++int ipts_mei_reconnect(struct ipts_mei *mei);
++
+ /**
+  * ipts_mei_init() - Initialize the MEI device context.
+  * @mei: The MEI device context to initialize.
