@@ -218,8 +218,11 @@ PRODUCT_COPY_FILES += \
 # ------------------------------------------------------------------ updates
 # Default update address, set in config.mk
 include device/microsoft/surface-common/config.mk
+# The Updater app is only included when an update address is set (normally in config.local.mk)
 ifneq ($(strip $(SURFACELINEAGE_UPDATE_ADDRESS)),)
 PRODUCT_PRODUCT_PROPERTIES += lineage.updater.uri=$(strip $(SURFACELINEAGE_UPDATE_ADDRESS))
+else
+PRODUCT_PACKAGES += SurfaceLineageNoUpdater
 endif
 
 # ------------------------------------------------------------------ DEVELOPMENT DEFAULTS
