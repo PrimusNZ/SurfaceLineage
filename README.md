@@ -187,9 +187,16 @@ On the tablet, open Settings > System > Updater > System update preferences and 
 address as the **Update address**. The tablet then checks it regularly and tells you when there is an
 update; it installs when you tap it.
 
-To build a default update address into the image, set `SURFACELINEAGE_UPDATE_ADDRESS` in
-`device/microsoft/surface-common/config.mk` before the build. An address set on the tablet always takes
-priority and never goes back to the default, even after an update.
+To build a default update address into the image, create `config.local.mk` in
+`device/microsoft/surface-common/` with this line before the build. Git ignores the file, so the address
+stays on your computer.
+
+```make
+SURFACELINEAGE_UPDATE_ADDRESS := https://example.com/updates
+```
+
+An address set on the tablet always takes priority and never goes back to the default, even after an
+update.
 
 `../out` also holds disk images, kernels and any boot logs you saved. If others can reach the web server,
 share only `updates.json` and the `surfacelineage-*.zip` files.
