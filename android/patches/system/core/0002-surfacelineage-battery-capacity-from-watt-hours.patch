@@ -1,0 +1,124 @@
+diff --git a/healthd/BatteryMonitor.cpp b/healthd/BatteryMonitor.cpp
+index 719f745..8974712 100644
+--- a/healthd/BatteryMonitor.cpp
++++ b/healthd/BatteryMonitor.cpp
+@@ -379,6 +379,27 @@ static base::Result<T, base::Errno, false> tryGetIntField(const String8& path) {
+     return value;
+ }
+ 
++// SurfaceLineage: some batteries (e.g. the Surface Pro 4's) report energy_* in uWh and power_now in uW
++// instead of charge_* in uAh and current_now in uA. Those files are only used when the usual ones are
++// missing (initWithBatteryDevice); convert their values with the battery's voltage.
++static base::Result<int, base::Errno, false> tryGetChargeField(const String8& path,
++                                                               const String8& voltagePath) {
++    auto value = tryGetIntField<int64_t>(path);
++    if (!value.ok()) return value.error();
++
++    const std::string name = android::base::Basename(path.c_str());
++    if (name.starts_with("energy_") || name.starts_with("power_")) {
++        auto microvolts = tryGetIntField<int64_t>(voltagePath);
++        if (!microvolts.ok()) return microvolts.error();
++        if (*microvolts <= 0) {
++            errno = ENODATA;
++            return base::ErrnoError();
++        }
++        *value = *value * 1000000 / *microvolts;
++    }
++    return static_cast<int>(*value);
++}
++
+ static base::Result<std::optional<std::string>, base::Errno, false> getPrintableStringField(
+         const String8& path) {
+     std::string buf;
+@@ -472,7 +493,9 @@ void BatteryMonitor::updateValues(void) {
+             tryGetIntField(mHealthdConfig->batteryVoltagePath).value_or(0) / 1000;
+ 
+     mHealthInfo->batteryCurrentMicroamps =
+-            tryGetIntField(mHealthdConfig->batteryCurrentNowPath).value_or(0);
++            tryGetChargeField(mHealthdConfig->batteryCurrentNowPath,
++                              mHealthdConfig->batteryVoltagePath)
++                    .value_or(0);
+ 
+     mHealthInfo->batteryFullChargeUah = getFullChargeUah();
+ 
+@@ -781,7 +804,14 @@ status_t BatteryMonitor::getProperty(int id, struct BatteryProperty* val) {
+             break;
+ 
+         case BATTERY_PROP_CURRENT_NOW:
+-            readIntProp(mHealthdConfig->batteryCurrentNowPath);
++            if (auto res = tryGetChargeField(mHealthdConfig->batteryCurrentNowPath,
++                                             mHealthdConfig->batteryVoltagePath);
++                res.ok()) {
++                val->valueInt64 = *res;
++                ret = OK;
++            } else {
++                ret = NAME_NOT_FOUND;
++            }
+             break;
+ 
+         case BATTERY_PROP_CURRENT_AVG:
+@@ -854,11 +884,15 @@ base::Result<int64_t, base::Errno, false> BatteryMonitor::getVoltageMinDesign()
+ }
+ 
+ int BatteryMonitor::getFullChargeUah() const {
+-    return tryGetIntField(mHealthdConfig->batteryFullChargePath).value_or(0);
++    return tryGetChargeField(mHealthdConfig->batteryFullChargePath,
++                             mHealthdConfig->batteryVoltageMinDesignPath)
++            .value_or(0);
+ }
+ 
+ int BatteryMonitor::getFullChargeDesignCapacityUah() const {
+-    return tryGetIntField(mHealthdConfig->batteryFullChargeDesignCapacityUahPath).value_or(0);
++    return tryGetChargeField(mHealthdConfig->batteryFullChargeDesignCapacityUahPath,
++                             mHealthdConfig->batteryVoltageMinDesignPath)
++            .value_or(0);
+ }
+ 
+ void BatteryMonitor::dumpState(int fd) {
+@@ -898,7 +932,9 @@ void BatteryMonitor::dumpState(int fd) {
+     snprintf(vs, sizeof(vs), "Real-time Values:\n");
+     write(fd, vs, strlen(vs));
+ 
+-    if (auto v = tryGetIntField(mHealthdConfig->batteryCurrentNowPath); v.ok()) {
++    if (auto v = tryGetChargeField(mHealthdConfig->batteryCurrentNowPath,
++                                   mHealthdConfig->batteryVoltagePath);
++        v.ok()) {
+         snprintf(vs, sizeof(vs), "  current now: %d\n", *v);
+         write(fd, vs, strlen(vs));
+     }
+@@ -962,12 +998,22 @@ void BatteryMonitor::initWithBatteryDevice(const char* const name) {
+         path.appendFormat("%s/%s/charge_full", POWER_SUPPLY_SYSFS_PATH, name);
+         if (access(path.c_str(), R_OK) == 0) mHealthdConfig->batteryFullChargePath = path;
+     }
++    if (mHealthdConfig->batteryFullChargePath.empty()) {
++        path.clear();
++        path.appendFormat("%s/%s/energy_full", POWER_SUPPLY_SYSFS_PATH, name);
++        if (access(path.c_str(), R_OK) == 0) mHealthdConfig->batteryFullChargePath = path;
++    }
+ 
+     if (mHealthdConfig->batteryCurrentNowPath.empty()) {
+         path.clear();
+         path.appendFormat("%s/%s/current_now", POWER_SUPPLY_SYSFS_PATH, name);
+         if (access(path.c_str(), R_OK) == 0) mHealthdConfig->batteryCurrentNowPath = path;
+     }
++    if (mHealthdConfig->batteryCurrentNowPath.empty()) {
++        path.clear();
++        path.appendFormat("%s/%s/power_now", POWER_SUPPLY_SYSFS_PATH, name);
++        if (access(path.c_str(), R_OK) == 0) mHealthdConfig->batteryCurrentNowPath = path;
++    }
+ 
+     if (mHealthdConfig->batteryCycleCountPath.empty()) {
+         path.clear();
+@@ -995,6 +1041,12 @@ void BatteryMonitor::initWithBatteryDevice(const char* const name) {
+         if (access(path.c_str(), R_OK) == 0)
+             mHealthdConfig->batteryFullChargeDesignCapacityUahPath = path;
+     }
++    if (mHealthdConfig->batteryFullChargeDesignCapacityUahPath.empty()) {
++        path.clear();
++        path.appendFormat("%s/%s/energy_full_design", POWER_SUPPLY_SYSFS_PATH, name);
++        if (access(path.c_str(), R_OK) == 0)
++            mHealthdConfig->batteryFullChargeDesignCapacityUahPath = path;
++    }
+ 
+     if (mHealthdConfig->batteryCurrentAvgPath.empty()) {
+         path.clear();

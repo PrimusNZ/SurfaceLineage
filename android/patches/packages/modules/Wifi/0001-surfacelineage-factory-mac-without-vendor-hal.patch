@@ -1,0 +1,17 @@
+diff --git a/service/java/com/android/server/wifi/WifiNative.java b/service/java/com/android/server/wifi/WifiNative.java
+index e2f6205..16ae70f 100644
+--- a/service/java/com/android/server/wifi/WifiNative.java
++++ b/service/java/com/android/server/wifi/WifiNative.java
+@@ -2614,6 +2614,12 @@ public class WifiNative {
+      * @return factory MAC address, or null on a failed call or if feature is unavailable.
+      */
+     public MacAddress getStaFactoryMacAddress(@NonNull String interfaceName) {
++        // SurfaceLineage: without a vendor Wi-Fi HAL nothing else can report the factory address, and
++        // nothing can change the interface's address either, so the current one is the factory one.
++        if (!mWifiVendorHal.isVendorHalSupported()) {
++            String mac = getMacAddress(interfaceName);
++            return mac == null ? null : MacAddress.fromString(mac);
++        }
+         return mWifiVendorHal.getStaFactoryMacAddress(interfaceName);
+     }
+ 
