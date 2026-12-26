@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Make an over-the-air update from the last LineageOS build, in a folder that any web server can
-# share: the update zip and updates.json, the list the Updater app reads. Set the folder's web address
-# as the update address in the app (Settings > System > Updater > System update preferences), or before
-# the build in device/microsoft/surface-common/config.mk.
+# share: the update zip and updates.json, the list the Updater app reads. The folder's web address is set
+# before the build (device/microsoft/surface-common/config.mk) and can be changed in the app.
 # It is a full update, so it installs over any older build. It's signed with Android's public test key.
 # Usage: scripts/lineage-ota.sh [out-folder]   (default: ../out)
 # Run after scripts/lineage-build.sh.

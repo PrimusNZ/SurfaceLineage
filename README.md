@@ -183,20 +183,18 @@ scripts/lineage-ota.sh [out-folder]  # make the update in ../out (or out-folder)
 
 The folder then holds the update zip and `updates.json`, the list the tablet reads. Share it with a web
 server that supports range requests, such as nginx, Apache or Caddy (Python's `http.server` doesn't).
-On the tablet, open Settings > System > Updater > System update preferences and enter the folder's web
-address as the **Update address**. The tablet then checks it regularly and tells you when there is an
-update; it installs when you tap it.
-
-To build a default update address into the image, create `config.local.mk` in
-`device/microsoft/surface-common/` with this line before the build. Git ignores the file, so the address
-stays on your computer.
+The Updater app is only in the build if you set the folder's web address before building. To do that, create
+`config.local.mk` in `device/microsoft/surface-common/` with the line below. Git ignores the file, so the
+address stays on your computer. Keep it for later builds too: an update made without it removes the app.
 
 ```make
 SURFACELINEAGE_UPDATE_ADDRESS := https://example.com/updates
 ```
 
-An address set on the tablet always takes priority and never goes back to the default, even after an
-update.
+The tablet checks that address regularly and tells you when there is an update; it installs when you tap it.
+To use a different address, change **Update address** in Settings > System > Updater > System update
+preferences. An address set on the tablet always takes priority and never goes back to the default, even
+after an update.
 
 `../out` also holds disk images, kernels and any boot logs you saved. If others can reach the web server,
 share only `updates.json` and the `surfacelineage-*.zip` files.
