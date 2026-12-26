@@ -1,7 +1,7 @@
 service vendor.dlkm_loader /vendor/bin/surface_dlkm_loader
     class main
     user root
-    group root system
+    group root system audio
     disabled
     oneshot
 

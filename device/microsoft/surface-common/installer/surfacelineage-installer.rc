@@ -2,9 +2,15 @@
 # Install SurfaceLineage app via surfacelineage.installer.request (see installer.sh).
 service surfacelineage_installer /system/bin/sh /product/etc/surfacelineage/installer.sh
     user root
-    group root
+    group root system
+    seclabel u:r:surface_installer:s0
     oneshot
     disabled
+
+# The installer's lists, log and mount points. (encryption=None: the folder already exists on installed
+# systems, and Android offers to erase the tablet if it can't set encryption on a folder with files.)
+on post-fs-data
+    mkdir /data/surfacelineage-installer 0755 root root encryption=None
 
 on property:surfacelineage.installer.request=*
     start surfacelineage_installer

@@ -7,12 +7,14 @@ service surfacelineage_dev_defaults /system/bin/sh /product/etc/surfacelineage/d
     class late_start
     user root
     group root
+    seclabel u:r:su:s0
     oneshot
     disabled
 
 service surfacelineage_dev_adb /system/bin/settings put global adb_enabled 1
     user system
     group system
+    seclabel u:r:su:s0
     oneshot
     disabled
 

@@ -1,7 +1,8 @@
 # Grow /data to the whole partition after an install that kept the live session (installed systems only)
 service surfacelineage_grow_data /system/bin/sh /product/etc/surfacelineage/grow-data.sh
     user root
-    group root
+    group root system
+    seclabel u:r:surface_grow_data:s0
     oneshot
     disabled
 

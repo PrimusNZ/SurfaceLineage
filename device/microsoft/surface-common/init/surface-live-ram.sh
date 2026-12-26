@@ -3,6 +3,8 @@
 # and /data, so nothing is written to the stick. Run by init before the partitions are mounted.
 # Sizes follow the RAM: user data may hold up to the RAM size (it's compressed, typically 2-3x), but
 # never uses more than 60% of the RAM; metadata is 64 MB like the partition it's copied to on install.
+# (vendor's own copies of the tools: SELinux doesn't let vendor scripts run the system's)
+export PATH=/vendor/bin
 mem_kb=$(awk '$1 == "MemTotal:" {print $2}' /proc/meminfo)
 make_drive() { # <name> <size> [memory limit]
   local id i
