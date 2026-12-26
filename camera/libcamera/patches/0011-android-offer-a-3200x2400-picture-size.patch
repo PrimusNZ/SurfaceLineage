@@ -1,0 +1,40 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Primus <330174+PrimusNZ@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 03:00:00 +1300
+Subject: [PATCH] android: offer a 3200x2400 picture size
+
+The largest picture of an 8 MP sensor such as the OV8865 is 3200x2432 on
+the IPU3, whose outputs have to be smaller than the 3264x2448 frame. That
+isn't 4:3, so camera apps that ask for 4:3 pass over it and take 1600x1216,
+a 2 MP picture.
+
+Offer 3200x2400 as well. It's 4:3, and the IPU3 can make it together with a
+smaller preview. Cameras with a smaller maximum don't get it.
+---
+ src/android/camera_capabilities.cpp | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/src/android/camera_capabilities.cpp b/src/android/camera_capabilities.cpp
+index 628e215..70a4a2f 100644
+--- a/src/android/camera_capabilities.cpp
++++ b/src/android/camera_capabilities.cpp
+@@ -41,6 +41,9 @@ namespace {
+  *
+  * The following 4:3 resolutions are defined as optional, but commonly
+  * supported by Android devices: (1280x960), (1600x1200).
++ *
++ * (3200x2400) gives 8 MP cameras, such as the OV8865, a large 4:3 picture: their
++ * maximum on the IPU3 is 3200x2432, which apps that ask for 4:3 pass over.
+  */
+ const std::vector<Size> camera3Resolutions = {
+ 	{ 320, 240 },
+@@ -48,7 +51,8 @@ const std::vector<Size> camera3Resolutions = {
+ 	{ 1280, 720 },
+ 	{ 1280, 960 },
+ 	{ 1600, 1200 },
+-	{ 1920, 1080 }
++	{ 1920, 1080 },
++	{ 3200, 2400 }
+ };
+ 
+ /*
