@@ -37,6 +37,12 @@ PRODUCT_COPY_FILES += \
     frameworks/native/data/etc/android.hardware.camera.front.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.camera.front.xml \
     frameworks/native/data/etc/android.software.verified_boot.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.software.verified_boot.xml
 
+# Lines of text that the boot animation shows under the tablet after an update (made by
+# boot/animation/messages.js in the repo)
+PRODUCT_COPY_FILES += \
+    device/microsoft/surface-common/bootanimation/update-starting.png:$(TARGET_COPY_OUT_PRODUCT)/media/bootanimation-update-starting.png \
+    device/microsoft/surface-common/bootanimation/update-failed.png:$(TARGET_COPY_OUT_PRODUCT)/media/bootanimation-update-failed.png
+
 # ------------------------------------------------------------------ boot, init, storage
 PRODUCT_PACKAGES += surface_dlkm_loader
 PRODUCT_COPY_FILES += \

@@ -1,0 +1,128 @@
+diff --git a/cmds/bootanimation/BootAnimation.cpp b/cmds/bootanimation/BootAnimation.cpp
+index 31b87d8..5444b68 100644
+--- a/cmds/bootanimation/BootAnimation.cpp
++++ b/cmds/bootanimation/BootAnimation.cpp
+@@ -44,6 +44,7 @@
+ #include <utils/Log.h>
+ #include <utils/SystemClock.h>
+ 
++#include <android-base/file.h>
+ #include <android-base/properties.h>
+ 
+ #include <ui/DisplayMode.h>
+@@ -110,6 +111,11 @@ static const int TEXT_CENTER_VALUE = INT_MAX;
+ static const int TEXT_MISSING_VALUE = INT_MIN;
+ static const char EXIT_PROP_NAME[] = "service.bootanim.exit";
+ static const char PROGRESS_PROP_NAME[] = "service.bootanim.progress";
++// SurfaceLineage: set by the boot control HAL to "starting" on the first start of an update, or
++// "failed" when it didn't start. Each has a line of text to show, as a picture.
++static const char UPDATE_PROP_NAME[] = "vendor.surface.update";
++static const char UPDATE_MESSAGE_PREFIX[] = "/product/media/bootanimation-update-";
++static constexpr float UPDATE_MESSAGE_CENTER_Y = 0.93f;  // of the animation's height
+ static const char CLOCK_ENABLED_PROP_NAME[] = "persist.sys.bootanim.clock.enabled";
+ static const char DECODE_RGB565_PROP_NAME[] = "persist.sys.bootanim.decode.rgb565";
+ static const int ANIM_ENTRY_NAME_MAX = ANIM_PATH_MAX + 1;
+@@ -1122,6 +1128,63 @@ void BootAnimation::drawProgress(int percent, const Font& font, const int xPos,
+     drawText(percentBuff, font, false, &x, &y, display);
+ }
+ 
++// SurfaceLineage: keeps mUpdateMessage in step with the update state, which can change while playing
++void BootAnimation::loadUpdateMessage() {
++    // Android restarting its user interface later on has nothing to do with the update
++    const std::string state = android::base::GetBoolProperty("sys.boot_completed", false)
++            ? "" : android::base::GetProperty(UPDATE_PROP_NAME, "");
++    if (state == mUpdateState) return;
++    mUpdateState = state;
++    if (mUpdateMessage.name != 0) {
++        glDeleteTextures(1, &mUpdateMessage.name);
++        mUpdateMessage.name = 0;
++    }
++    if (state != "starting" && state != "failed") return;
++
++    std::string file;
++    AndroidBitmapInfo info;
++    if (!android::base::ReadFileToString(UPDATE_MESSAGE_PREFIX + state + ".png", &file)) return;
++    void* pixels = decodeImage(file.data(), file.size(), &info, false, false);
++    if (pixels != nullptr && info.format == ANDROID_BITMAP_FORMAT_RGBA_8888) {
++        mUpdateMessage.w = info.width;
++        mUpdateMessage.h = info.height;
++        glGenTextures(1, &mUpdateMessage.name);
++        glBindTexture(GL_TEXTURE_2D, mUpdateMessage.name);
++        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, info.width, info.height, 0, GL_RGBA,
++                GL_UNSIGNED_BYTE, pixels);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
++    }
++    free(pixels);
++}
++
++void BootAnimation::drawUpdateMessage(const Animation& animation, float fade,
++                                      const Display& display) {
++    // The frame being shown may be in the default texture, so put back whatever was bound
++    GLint frameTexture = 0;
++    glGetIntegerv(GL_TEXTURE_BINDING_2D, &frameTexture);
++    loadUpdateMessage();
++    if (mUpdateMessage.name != 0) {
++        const float ratioW = static_cast<float>(display.width) / display.initWidth;
++        const float ratioH = static_cast<float>(display.height) / display.initHeight;
++        const float width = mUpdateMessage.w * ratioW;
++        const float height = mUpdateMessage.h * ratioH;
++        const float centerY = (display.height - animation.height * ratioH) / 2 +
++                animation.height * ratioH * UPDATE_MESSAGE_CENTER_Y;
++        glBindTexture(GL_TEXTURE_2D, mUpdateMessage.name);
++        glUseProgram(mImageShader);
++        glUniform1i(mImageTextureLocation, 0);
++        glUniform1f(mImageFadeLocation, fade);
++        glEnable(GL_BLEND);
++        drawTexturedQuad((display.width - width) / 2, display.height - centerY - height / 2,
++                width, height, display);
++        glDisable(GL_BLEND);
++    }
++    glBindTexture(GL_TEXTURE_2D, frameTexture);
++}
++
+ bool BootAnimation::parseAnimationDesc(Animation& animation)  {
+     ATRACE_CALL();
+     String8 desString;
+@@ -1654,6 +1717,17 @@ bool BootAnimation::playAnimation(const Animation& animation) {
+                     drawTexturedQuad(xc, frameDrawY, trimWidth, trimHeight, display);
+                     glDisable(GL_BLEND);
+ 
++                    if (!mShuttingDown) {
++                        // Fade in with the first part, and out with the last
++                        float messageFade = 0;
++                        if (partIdx == 0 && frameIdx == 0) {
++                            messageFade = 1.0f - fmin(frameIdxInPart / 20.0f, 1.0f);
++                        } else if (partIdx == numParts - 1) {
++                            messageFade = fmin(frameIdxInPart / 20.0f, 1.0f);
++                        }
++                        drawUpdateMessage(animation, messageFade, display);
++                    }
++
+                     if (mClockEnabled && mTimeIsAccurate && validClock(part)) {
+                         drawClock(animation.clockFont, part.clockPosX, part.clockPosY, display);
+                     }
+diff --git a/cmds/bootanimation/BootAnimation.h b/cmds/bootanimation/BootAnimation.h
+index 4e299fc..548f373 100644
+--- a/cmds/bootanimation/BootAnimation.h
++++ b/cmds/bootanimation/BootAnimation.h
+@@ -204,6 +204,8 @@ private:
+     void drawClock(const Font& font, const int xPos, const int yPos, const Display& display);
+     void drawProgress(int percent, const Font& font,
+                       const int xPos, const int yPos, const Display& display);
++    void loadUpdateMessage();
++    void drawUpdateMessage(const Animation& animation, float fade, const Display& display);
+     void fadeFrame(int frameLeft, int frameBottom, int frameWidth, int frameHeight,
+                    const Animation::Part& part, int fadedFramesCount);
+     void drawTexturedQuad(float xStart, float yStart,
+@@ -238,6 +240,8 @@ private:
+     sp<SurfaceComposerClient>       mSession;
+     AssetManager mAssets;
+     Texture     mAndroid[2];
++    Texture     mUpdateMessage = {};  // SurfaceLineage: line of text about an update
++    std::string mUpdateState;
+     int         mMaxWidth = 0;
+     int         mMaxHeight = 0;
+     int         mCurrentInset;

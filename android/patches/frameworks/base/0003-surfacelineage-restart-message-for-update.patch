@@ -1,0 +1,36 @@
+diff --git a/packages/SystemUI/res/values/surfacelineage_strings.xml b/packages/SystemUI/res/values/surfacelineage_strings.xml
+new file mode 100644
+index 0000000..74f641b
+--- /dev/null
++++ b/packages/SystemUI/res/values/surfacelineage_strings.xml
+@@ -0,0 +1,5 @@
++<?xml version="1.0" encoding="utf-8"?>
++<resources>
++    <!-- Shown while restarting, when an update has been installed [CHAR LIMIT=NONE] -->
++    <string name="surfacelineage_restart_for_update">Finishing the update. The logo may show for up to a minute.</string>
++</resources>
+diff --git a/packages/SystemUI/src/com/android/systemui/globalactions/ShutdownUi.java b/packages/SystemUI/src/com/android/systemui/globalactions/ShutdownUi.java
+index 0194c43..5d6011e 100644
+--- a/packages/SystemUI/src/com/android/systemui/globalactions/ShutdownUi.java
++++ b/packages/SystemUI/src/com/android/systemui/globalactions/ShutdownUi.java
+@@ -26,6 +26,7 @@ import android.graphics.Typeface;
+ import android.nearby.NearbyManager;
+ import android.net.platform.flags.Flags;
+ import android.os.PowerManager;
++import android.os.SystemProperties;
+ import android.util.Log;
+ import android.view.View;
+ import android.view.ViewGroup;
+@@ -120,6 +121,12 @@ public class ShutdownUi {
+ 
+         messageView.setText(getRebootMessage(isReboot, reason, rebootCustom));
+         String rebootReasonMessage = getReasonMessage(reason, rebootCustom);
++        // SurfaceLineage: the boot control HAL sets this while an update waits for a restart
++        if (isReboot && rebootReasonMessage == null
++                && "ready".equals(SystemProperties.get("vendor.surface.update"))) {
++            rebootReasonMessage = mContext.getString(
++                    com.android.systemui.res.R.string.surfacelineage_restart_for_update);
++        }
+         if (rebootReasonMessage != null) {
+             reasonView.setVisibility(View.VISIBLE);
+             reasonView.setText(rebootReasonMessage);

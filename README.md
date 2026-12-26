@@ -62,7 +62,7 @@ Planned work is in [docs/deferred-tasks.md](docs/deferred-tasks.md).
 
 | Path | What |
 |---|---|
-| `boot/animation/` | Boot animation drawing, and the script that renders it into the device tree |
+| `boot/animation/` | Boot animation drawing and the messages it shows after an update, and the scripts that render them into the device tree |
 | `android/patches/` | Patches to LineageOS source projects, in folders named after the project path |
 | `config/target-usb.conf` | The only USB stick the scripts may write to |
 | `device/microsoft/` | Android device tree. `surface-common/` holds the configuration, services, overlays and SELinux policy shared by all Surface models |
@@ -216,7 +216,8 @@ address you trust, and use `https://` for anything outside your own network.
 The internal drive has room for two copies of the system. An update goes to the unused copy while you
 keep using the tablet, and restarting tries it. If it crashes, or doesn't start fully within 5 minutes, the
 tablet goes back to the old copy, undoes what the update changed in your data, and shows a notification
-that the update failed.
+that the update failed. The restart screen and the boot animation say when an update is being finished or
+undone; the logo before the animation can't.
 
 ## Time and time zone
 

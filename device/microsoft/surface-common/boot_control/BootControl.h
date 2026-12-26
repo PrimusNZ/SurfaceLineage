@@ -54,6 +54,7 @@ class BootControl final : public BnBootControl {
     void load();
     bool save();
     bool makeCurrentDefault();  // needs mutex_
+    void publishUpdateState();  // needs mutex_
 
     std::mutex mutex_;
     State state_ = {};

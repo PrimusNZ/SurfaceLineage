@@ -40,6 +40,10 @@ constexpr char kBootfs[] = "/dev/surface_bootfs";  // and an update's boot files
 // An update's first start normally takes about a minute
 constexpr auto kTrialTimeout = 5min;
 
+// Where an update stands, for the messages while restarting and starting (android/patches):
+// "ready" for the restart, "starting" for the first time, "failed" to start, or empty
+constexpr char kUpdateProperty[] = "vendor.surface.update";
+
 bool ValidSlot(int32_t slot) { return slot >= 0 && slot < kSlots; }
 
 bool BootCompleted() { return GetProperty("sys.boot_completed", "") == "1"; }
@@ -223,9 +227,22 @@ BootControl::BootControl() {
         state_.successful[state_.active] = 0;
         state_.active = current_;
         save();
+        ::android::base::SetProperty(kUpdateProperty, "failed");
+    } else {
+        publishUpdateState();
     }
     LOG(INFO) << "running " << kSuffixes[current_] << ", default " << kSuffixes[state_.default_slot]
               << ", next " << kSuffixes[state_.active];
+}
+
+void BootControl::publishUpdateState() {
+    const char* value = "";
+    if (current_ != state_.default_slot) {
+        value = "starting";
+    } else if (state_.active != current_) {
+        value = "ready";
+    }
+    ::android::base::SetProperty(kUpdateProperty, value);
 }
 
 void BootControl::load() {
@@ -264,6 +281,7 @@ bool BootControl::makeCurrentDefault() {
     if (!WriteDefault(current_)) return false;
     LOG(INFO) << kSuffixes[current_] << " started fully and is now the default";
     state_.default_slot = current_;
+    publishUpdateState();
     return save();
 }
 
@@ -273,6 +291,8 @@ void BootControl::startTrialWatcher() {
         LOG(INFO) << "first start of " << kSuffixes[current_] << " after an update";
         if (!::android::base::WaitForProperty("sys.boot_completed", "1", kTrialTimeout)) {
             LOG(ERROR) << "the update didn't start in time; restarting to the previous system";
+            ::android::base::SetProperty(kUpdateProperty, "failed");
+            std::this_thread::sleep_for(6s);  // time for the boot animation to show it
             ::android::base::SetProperty("sys.powerctl", "reboot,update_timeout");
             std::this_thread::sleep_for(60s);
             sync();
@@ -342,6 +362,7 @@ ScopedAStatus BootControl::setActiveBootSlot(int32_t in_slot) {
     }
     state_.active = in_slot;
     state_.bootable[in_slot] = 1;
+    publishUpdateState();
     return Result(save(), "can't save the boot state");
 }
 
@@ -353,6 +374,7 @@ ScopedAStatus BootControl::setSlotAsUnbootable(int32_t in_slot) {
         // It was to be started next: stay with the default
         if (!loader::ClearOneShot()) return Result(false, "can't cancel the start of that system");
         state_.active = state_.default_slot;
+        publishUpdateState();
     }
     state_.bootable[in_slot] = state_.successful[in_slot] = 0;
     return Result(save(), "can't save the boot state");

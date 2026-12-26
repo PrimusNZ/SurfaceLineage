@@ -2,22 +2,17 @@
 // Render kickstand.js into the bootanimation.zip that the Android build installs.
 //   node boot/animation/render.js [output.zip]
 // Needs Playwright with Chromium, curl, ImageMagick and zip. Run it again after changing kickstand.js.
-const fs=require('fs'),os=require('os'),path=require('path'),crypto=require('crypto');
+const fs=require('fs'),os=require('os'),path=require('path');
 const {execFileSync:run}=require('child_process');
 const {chromium}=require('playwright');
+const loadFont=require('./font');
 
 const OUT=path.resolve(process.argv[2]||path.join(__dirname,'../../device/microsoft/surface-common/bootanimation/bootanimation.zip'));
 const WIDTH=2160,HEIGHT=1440,FPS=30;
-// Urbanist (SIL Open Font License), pinned
-const FONT_URL='https://raw.githubusercontent.com/google/fonts/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/urbanist/Urbanist%5Bwght%5D.ttf';
-const FONT_SHA='748362d51eb276840e9f0023cd2d98299bf709a95fb3a5ae4ffcb624c638ebb9';
 
 (async()=>{
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'bootanimation-'));
-  const ttf=path.join(tmp,'font.ttf'),dir=path.join(tmp,'zip');
-  run('curl',['-sfL',FONT_URL,'-o',ttf]);
-  const font=fs.readFileSync(ttf);
-  if(crypto.createHash('sha256').update(font).digest('hex')!==FONT_SHA)throw Error('font checksum does not match');
+  const dir=path.join(tmp,'zip'),font=loadFont();
 
   const browser=await chromium.launch(),page=await browser.newPage();
   await page.addScriptTag({content:fs.readFileSync(path.join(__dirname,'kickstand.js'),'utf8')});
