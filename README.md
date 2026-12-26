@@ -168,8 +168,30 @@ system on it, copies SurfaceLineage from the stick, lets the data partition use 
 drive, installs the boot loader and adds SurfaceLineage to the firmware's boot list. It is tested on
 the Surface Pro 3. Boot entries of
 operating systems on that drive are removed; other drives' entries are kept. Android sets up the
-data partition on the first start from the drive. To install newer fixes, boot a newer stick and
-install again.
+data partition on the first start from the drive.
+
+### Updating an installed tablet
+
+An installed tablet can update itself over the network. This is new and has not been tested on a tablet
+yet. SurfaceLineage has no update server: you build the updates and share them from any web server.
+
+```sh
+scripts/lineage-build.sh             # build the newer version
+scripts/lineage-ota.sh [out-folder]  # make the update in ../out/updates (or out-folder)
+```
+
+The folder then holds the update zip and `updates.json`, the list the tablet reads. Share it with a web
+server that supports range requests, such as nginx, Apache or Caddy (Python's `http.server` doesn't).
+On the tablet, open Settings > System > Updater > System update preferences and enter the folder's web
+address as the **Update address**. The tablet then checks it regularly and tells you when there is an
+update; it installs when you tap it.
+
+Updates are signed with Android's public test key, so the tablet can't tell who made one. Only use an
+address you trust, and use `https://` for anything outside your own network.
+
+The internal drive has room for two copies of the system. An update goes to the unused copy while you
+keep using the tablet, and restarting tries it. If it crashes, or doesn't start fully within 15 minutes,
+the next restart goes back to the old copy and undoes what the update changed in your data.
 
 ## Time and time zone
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Build SurfaceLineage in the LineageOS tree.
+# Build SurfaceLineage in the LineageOS tree: the images for scripts/lineage-image.sh, and the target
+# files and tools for scripts/lineage-ota.sh.
 # Usage: scripts/lineage-build.sh [product] [variant] [-- extra m arguments]
 #   default: lineage_surface userdebug, release config cp2a (LineageOS 24.0, vendor/lineage/vars/aosp_target_release)
 set -euo pipefail
@@ -20,5 +21,6 @@ source build/envsetup.sh >/dev/null
 lunch "$PRODUCT-$RELEASE-$VARIANT"
 set -u
 start=$(date +%s)
+[ $# -gt 0 ] || set -- droid target-files-package otatools
 m "$@"
 echo "build finished in $(( ($(date +%s) - start) / 60 )) min: $TREE/out/target/product/$(get_build_var TARGET_DEVICE)"

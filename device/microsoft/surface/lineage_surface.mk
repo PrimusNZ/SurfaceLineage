@@ -2,8 +2,6 @@
 #   lunch lineage_surface-cp2a-userdebug   (or: breakfast surface)
 SURFACE_KERNEL_DIR := vendor/surfacelineage/kernel
 $(call inherit-product, device/microsoft/surface-common/surface_common.mk)
-# No OTA updater: android/patches/vendor/lineage drops Updater when this is set
-SURFACELINEAGE_NO_UPDATER := true
 # LineageOS: tablet, Wi-Fi only (no telephony)
 $(call inherit-product, vendor/lineage/config/common_full_tablet_wifionly.mk)
 

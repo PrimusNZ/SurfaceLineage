@@ -1,7 +1,8 @@
 #!/system/bin/sh
 # SurfaceLineage installer back end. Runs as root, started by init (surfacelineage-installer.rc)
 # when the Install SurfaceLineage app sets surfacelineage.installer.request:
-#   detect          (at boot) live system? -> surfacelineage.installer.live=1 and app enabled
+#   detect          (at boot) live system? -> surfacelineage.installer.live=1, installer app enabled
+#                   and Updater app disabled (only an installed system can be updated)
 #   list            write the internal drives that can be installed to, to $W/drives.txt
 #   install:<disk>:<id>  install SurfaceLineage to /dev/block/<disk>, progress in $W/status.txt
 #                   (tagged with <id>); surfacelineage.installer.running=1 while it runs
@@ -368,9 +369,11 @@ do_detect() {
   if [ -n "$bd" ] && is_usb $bd; then
     setprop surfacelineage.installer.live 1
     pm enable org.surfacelineage.installer >/dev/null 2>&1
+    pm disable org.lineageos.updater >/dev/null 2>&1
   else
     setprop surfacelineage.installer.live 0
     pm disable org.surfacelineage.installer >/dev/null 2>&1
+    pm enable org.lineageos.updater >/dev/null 2>&1
   fi
 }
 

@@ -35,12 +35,8 @@ Screen recordings have choppy video and garbled sound. Recording at 1080x720 and
 microphone sound are in the code but untested. Test them, and fix what remains.
 
 ## Over-the-air updates
-Updates currently come from writing a newer stick and installing again. Add A/B over-the-air
-updates so an installed tablet can update itself.
-
-SurfaceLineage won't have an official update server. People who want a newer version build it
-themselves, so the update address must be a web URL the user can set (the image repository the
-tablet checks for updates), not one fixed in the build. Prometheus is just one such repository.
+Updates are in the code but untested on a tablet. Test an update from start to finish, then a broken one:
+the tablet must go back to the old copy, with user data as it was before.
 
 ## Device Wi-Fi MAC address
 Settings shows "Device Wi-Fi MAC address: Unavailable", because Android only gets the factory
