@@ -215,6 +215,13 @@ PRODUCT_COPY_FILES += \
     device/microsoft/surface-common/installer/installer.sh:$(TARGET_COPY_OUT_PRODUCT)/etc/surfacelineage/installer.sh \
     device/microsoft/surface-common/installer/surfacelineage-installer.rc:$(TARGET_COPY_OUT_PRODUCT)/etc/init/surfacelineage-installer.rc
 
+# ------------------------------------------------------------------ updates
+# Default update address, set in config.mk
+include device/microsoft/surface-common/config.mk
+ifneq ($(strip $(SURFACELINEAGE_UPDATE_ADDRESS)),)
+PRODUCT_PRODUCT_PROPERTIES += lineage.updater.uri=$(strip $(SURFACELINEAGE_UPDATE_ADDRESS))
+endif
+
 # ------------------------------------------------------------------ DEVELOPMENT DEFAULTS
 # Development only - turn off (SURFACELINEAGE_DEV_DEFAULTS := false) before a release. Also set
 # SURFACELINEAGE_DEV_DEFAULTS=false when running scripts/lineage-image.sh (KernelSU shell root).

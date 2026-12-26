@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Make an over-the-air update from the last LineageOS build, in a folder that any web server can
 # share: the update zip and updates.json, the list the Updater app reads. Set the folder's web address
-# as the update address in the app (Settings > System > Updater > System update preferences).
+# as the update address in the app (Settings > System > Updater > System update preferences), or before
+# the build in device/microsoft/surface-common/config.mk.
 # It is a full update, so it installs over any older build. It's signed with Android's public test key.
-# Usage: scripts/lineage-ota.sh [out-folder]   (default: ../out/updates)
+# Usage: scripts/lineage-ota.sh [out-folder]   (default: ../out)
 # Run after scripts/lineage-build.sh.
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -11,7 +12,7 @@ TOP="$(cd "$REPO_ROOT/.." && pwd)"
 TREE="${LINEAGE_DIR:-$TOP/lineage}"
 P="${PRODUCT_OUT:-$TREE/out/target/product/surface}"
 HOST="$TREE/out/host/linux-x86"
-OUT="$(realpath -m "${1:-$TOP/out/updates}")"
+OUT="$(realpath -m "${1:-$TOP/out}")"
 WORK="${WORK_DIR:-$TOP/work/lineage-ota}"
 TARGET_FILES="$(ls -t "$P"/obj/PACKAGING/target_files_intermediates/*target_files*.zip 2>/dev/null | head -1 || true)"
 [ -n "$TARGET_FILES" ] && [ -x "$HOST/bin/ota_from_target_files" ] \

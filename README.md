@@ -178,7 +178,7 @@ yet. SurfaceLineage has no update server: you build the updates and share them f
 
 ```sh
 scripts/lineage-build.sh             # build the newer version
-scripts/lineage-ota.sh [out-folder]  # make the update in ../out/updates (or out-folder)
+scripts/lineage-ota.sh [out-folder]  # make the update in ../out (or out-folder)
 ```
 
 The folder then holds the update zip and `updates.json`, the list the tablet reads. Share it with a web
@@ -186,6 +186,13 @@ server that supports range requests, such as nginx, Apache or Caddy (Python's `h
 On the tablet, open Settings > System > Updater > System update preferences and enter the folder's web
 address as the **Update address**. The tablet then checks it regularly and tells you when there is an
 update; it installs when you tap it.
+
+To build a default update address into the image, set `SURFACELINEAGE_UPDATE_ADDRESS` in
+`device/microsoft/surface-common/config.mk` before the build. An address set on the tablet always takes
+priority and never goes back to the default, even after an update.
+
+`../out` also holds disk images, kernels and any boot logs you saved. If others can reach the web server,
+share only `updates.json` and the `surfacelineage-*.zip` files.
 
 Updates are signed with Android's public test key, so the tablet can't tell who made one. Only use an
 address you trust, and use `https://` for anything outside your own network.
