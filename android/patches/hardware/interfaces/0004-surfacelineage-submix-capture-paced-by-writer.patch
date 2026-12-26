@@ -11,25 +11,37 @@
  class StreamInRemoteSubmix final : public StreamIn, public StreamRemoteSubmix {
 --- a/audio/aidl/default/r_submix/StreamRemoteSubmix.cpp
 +++ b/audio/aidl/default/r_submix/StreamRemoteSubmix.cpp
-@@ -140,6 +140,17 @@
+@@ -140,6 +140,29 @@
          *actualFrameCount = frameCount;
      }
      mFramesSinceStart += *actualFrameCount;
 +    // SurfaceLineage: while a writer (e.g. playback being captured) is active, the input read
-+    // waits for its data, so the writer sets the pace. Skip the CPU-clock pacing below, which
-+    // would otherwise drop or zero-fill audio (heard as clicks in screen recordings), and move
-+    // the clock reference so pacing resumes smoothly if the writer stops.
++    // waits for its data. Don't skip a transfer to catch up with the clock as below, which would
++    // drop or zero-fill audio (heard as clicks in screen recordings). But never read faster than
++    // real time: nothing else holds the writer back, and it fills up with silence when it runs
++    // ahead of the playback. After a delay, the reads can catch up by what fits in the pipe.
 +    if (mIsInput && mInputPacedByWriter) {
 +        mInputPacedByWriter = false;
 +        mSkipNextTransfer = false;
-+        mStartTimeNs = ::android::uptimeNanos() -
-+                       getDurationInUsForFrameCount(mFramesSinceStart) * NANOS_PER_MICROSECOND;
++        const int64_t nowNs = ::android::uptimeNanos();
++        const int64_t dueNs = mStartTimeNs + getDurationInUsForFrameCount(mFramesSinceStart) *
++                                                     NANOS_PER_MICROSECOND;
++        const int64_t bufferNs =
++                getDurationInUsForFrameCount(*actualFrameCount) * NANOS_PER_MICROSECOND;
++        const int64_t maxDelayNs =
++                getDurationInUsForFrameCount(getStreamPipeSizeInFrames(currentRoute)) *
++                NANOS_PER_MICROSECOND;
++        if (dueNs > nowNs) {
++            usleep(std::min(dueNs - nowNs, bufferNs) / NANOS_PER_MICROSECOND);
++        } else if (nowNs - dueNs > maxDelayNs) {
++            mStartTimeNs += nowNs - dueNs - maxDelayNs;
++        }
 +        return ::android::OK;
 +    }
      // If there is no route, always block, otherwise:
      //  - Input streams always need to block, output streams need to block when there is no sink.
      //  - When the sink exists, more sophisticated blocking algorithm is implemented by MonoPipe.
-@@ -283,8 +294,15 @@
+@@ -283,8 +306,15 @@
      // Try to wait as long as possible for the audio duration, but leave some time for the call to
      // 'transfer' to complete. 'mReadAttemptSleepUs' is a good constant for this purpose because it
      // is by definition "strictly inferior" to the typical buffer duration.
@@ -46,7 +58,7 @@
      const int64_t deadlineTimeNs = ::android::uptimeNanos() + durationUs * NANOS_PER_MICROSECOND;
  
      // in any case, it is emulated that data for the entire buffer was available
-@@ -344,6 +362,7 @@
+@@ -344,6 +374,7 @@
      } else {
          mReadFailureCount = 0;
      }
