@@ -2,6 +2,8 @@
 # Make an over-the-air update from the last LineageOS build, in a folder that any web server can
 # share: the update zip and updates.json, the list the Updater app reads. The folder's web address is set
 # before the build (device/microsoft/surface-common/config.mk) and can be changed in the app.
+# It's labelled unstable, so only tablets that opted in to unstable updates are offered it. Once it's
+# tested, scripts/ota_channel.py stable labels it stable, for every tablet.
 # It is a full update, so it installs over any older build. It's signed with Android's public test key.
 # Usage: scripts/lineage-ota.sh [out-folder]   (default: ../out)
 # Run after scripts/lineage-build.sh.
@@ -41,10 +43,12 @@ echo "== update list"
 for f in SYSTEM/build.prop SYSTEM_EXT/etc/build.prop PRODUCT/etc/build.prop; do
   unzip -p "$TARGET_FILES" "$f" 2>/dev/null || true
 done > "$WORK/build.prop"
-python3 -I - "$WORK/update.zip" "$WORK/build.prop" "$OUT" <<'PY'
-import hashlib, json, os, shutil, sys, time, zipfile
+python3 -IB - "$WORK/update.zip" "$WORK/build.prop" "$OUT" "$REPO_ROOT/scripts" <<'PY'
+import hashlib, os, shutil, sys, time, zipfile
 
-package, build_prop, out = sys.argv[1:]
+package, build_prop, out, scripts = sys.argv[1:]
+sys.path.insert(0, scripts)
+import ota_channel
 
 def key_values(text):
     return dict(l.strip().split("=", 1) for l in text.splitlines() if "=" in l and not l.startswith("#"))
@@ -59,7 +63,8 @@ with open(package, "rb") as f:
     sha256 = hashlib.file_digest(f, "sha256").hexdigest()
 
 # Everything the Updater app reads. The URL is relative to updates.json.
-updates = [{
+update = {
+    "channel": "unstable",
     "datetime": stamp,
     "type": prop["ro.lineage.releasetype"],
     "version": version,
@@ -72,14 +77,14 @@ updates = [{
         "os_sdk_level": int(meta["post-sdk-level"]),
         "ota_property_files": meta["ota-property-files"].strip(),
     }],
-}]
-# The package first, and each file under a temporary name: a tablet may check at any time
-for path, write in ((name, lambda p: shutil.copyfile(package, p)),
-                    ("updates.json", lambda p: open(p, "w").write(json.dumps(updates, indent=2) + "\n"))):
-    path = os.path.join(out, path)
-    write(path + ".part")
-    os.chmod(path + ".part", 0o644)
-    os.replace(path + ".part", path)
-print(f"update: {os.path.join(out, name)} ({os.path.getsize(package) >> 20} MiB)")
+}
+# The package first, under a temporary name until it's complete: a tablet may check at any time
+path = os.path.join(out, name)
+shutil.copyfile(package, path + ".part")
+os.chmod(path + ".part", 0o644)
+os.replace(path + ".part", path)
+# Updates whose zip was deleted leave the list
+ota_channel.save(out, [update] + [u for u in ota_channel.load(out) if u["files"][0]["filename"] != name])
+print(f"update (unstable): {os.path.join(out, name)} ({os.path.getsize(package) >> 20} MiB)")
 print(f"list:   {os.path.join(out, 'updates.json')}")
 PY

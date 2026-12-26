@@ -178,7 +178,8 @@ yet. SurfaceLineage has no update server: you build the updates and share them f
 
 ```sh
 scripts/lineage-build.sh             # build the newer version
-scripts/lineage-ota.sh [out-folder]  # make the update in ../out (or out-folder)
+scripts/lineage-ota.sh [out-folder]  # make the update in ../out (or out-folder), labelled unstable
+scripts/ota_channel.py stable        # once it's tested, offer it to every tablet
 ```
 
 The folder then holds the update zip and `updates.json`, the list the tablet reads. Share it with a web
@@ -195,6 +196,12 @@ The tablet checks that address regularly and tells you when there is an update; 
 To use a different address, change **Update address** in Settings > System > Updater > System update
 preferences. An address set on the tablet always takes priority and never goes back to the default, even
 after an update.
+
+New updates are labelled **unstable**. Only tablets with **Unstable updates** turned on in the Updater's
+System update preferences are offered them; it's off by default. Labelling an update **stable** offers it to
+every tablet, without building it again. `scripts/ota_channel.py` alone lists the updates and their labels,
+and `scripts/ota_channel.py stable|unstable <zip>` changes an older one. A tablet that
+already runs an unstable version keeps it until it's offered a newer update.
 
 `../out` also holds disk images, kernels and any boot logs you saved. If others can reach the web server,
 share only `updates.json` and the `surfacelineage-*.zip` files.

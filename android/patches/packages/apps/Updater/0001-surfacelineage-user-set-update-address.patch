@@ -55,19 +55,20 @@ index f8fd572..6cddecf 100644
      }
  
 diff --git a/app/src/main/java/org/lineageos/updater/UpdatesViewModel.kt b/app/src/main/java/org/lineageos/updater/UpdatesViewModel.kt
-index 0ef2321..c2c89a5 100644
+index 0ef2321..a777d6b 100644
 --- a/app/src/main/java/org/lineageos/updater/UpdatesViewModel.kt
 +++ b/app/src/main/java/org/lineageos/updater/UpdatesViewModel.kt
-@@ -14,6 +14,8 @@ import androidx.lifecycle.viewModelScope
+@@ -14,6 +14,9 @@ import androidx.lifecycle.viewModelScope
  import kotlinx.coroutines.flow.MutableStateFlow
  import kotlinx.coroutines.flow.StateFlow
  import kotlinx.coroutines.flow.asStateFlow
 +import kotlinx.coroutines.flow.collectIndexed
++import kotlinx.coroutines.flow.combine
 +import kotlinx.coroutines.flow.distinctUntilChanged
  import kotlinx.coroutines.flow.distinctUntilChangedBy
  import kotlinx.coroutines.flow.filter
  import kotlinx.coroutines.flow.onEach
-@@ -32,18 +34,20 @@ class UpdatesViewModel(
+@@ -32,18 +35,20 @@ class UpdatesViewModel(
          val updates: List<Update> = emptyList(),
          val isCheckingForUpdates: Boolean = false,
          val isOnline: Boolean = true,
@@ -89,15 +90,16 @@ index 0ef2321..c2c89a5 100644
          )
      }
  
-@@ -78,6 +82,16 @@ class UpdatesViewModel(
+@@ -78,6 +83,17 @@ class UpdatesViewModel(
                  .filter { it.isOnline }
                  .collect { fetchUpdates() }
          }
 +
 +        viewModelScope.launch {
-+            updaterApplication.userPreferencesRepository.updateAddressFlow
++            val preferences = updaterApplication.userPreferencesRepository
++            combine(preferences.updateAddressFlow, preferences.unstableUpdatesFlow, ::Pair)
 +                .distinctUntilChanged()
-+                .collectIndexed { index, address ->
++                .collectIndexed { index, (address, _) ->
 +                    _uiState.update { it.copy(hasUpdateAddress = address.isNotBlank()) }
 +                    // The network state above triggers the first check
 +                    if (index > 0) fetchUpdates()
@@ -106,8 +108,22 @@ index 0ef2321..c2c89a5 100644
      }
  
      fun fetchUpdates() {
+diff --git a/app/src/main/java/org/lineageos/updater/data/Update.kt b/app/src/main/java/org/lineageos/updater/data/Update.kt
+index 194dc02..739aaf0 100644
+--- a/app/src/main/java/org/lineageos/updater/data/Update.kt
++++ b/app/src/main/java/org/lineageos/updater/data/Update.kt
+@@ -130,5 +130,9 @@ data class Update(
+ 
+     companion object {
+         const val LOCAL_ID = "local"
++
++        // Update channels, kept as the update's type
++        const val TYPE_STABLE = "stable"
++        const val TYPE_UNSTABLE = "unstable"
+     }
+ }
 diff --git a/app/src/main/java/org/lineageos/updater/data/UpdatesRepository.kt b/app/src/main/java/org/lineageos/updater/data/UpdatesRepository.kt
-index c9e2350..45731fe 100644
+index c9e2350..2734ca7 100644
 --- a/app/src/main/java/org/lineageos/updater/data/UpdatesRepository.kt
 +++ b/app/src/main/java/org/lineageos/updater/data/UpdatesRepository.kt
 @@ -25,6 +25,7 @@ class UpdatesRepository(
@@ -118,7 +134,7 @@ index c9e2350..45731fe 100644
  ) {
      fun observeLocalUpdates(): Flow<List<Update>> = localDataSource.observeUpdates()
  
-@@ -33,13 +34,17 @@ class UpdatesRepository(
+@@ -33,20 +34,25 @@ class UpdatesRepository(
       * notification if new updates are found. Callers observe [observeLocalUpdates] for results —
       * Room only emits when the stored data actually changes.
       *
@@ -134,20 +150,32 @@ index c9e2350..45731fe 100644
  
 +        val address = userPreferencesRepository.getUpdateAddress()
 +        if (address.isBlank()) return null
++        val allowUnstable = userPreferencesRepository.getUnstableUpdates()
 +
          val localUpdates = withContext(Dispatchers.IO) {
              localDataSource.getUpdates()
          }.associateBy { it.downloadId }
-@@ -54,14 +59,16 @@ class UpdatesRepository(
+ 
+         withContext(Dispatchers.IO) {
+             localUpdates.values.filter {
+-                it.downloadId != Update.LOCAL_ID && !filterUpdates(it)
++                it.downloadId != Update.LOCAL_ID && !filterUpdates(it, allowUnstable)
+             }.forEach {
+                 it.file?.delete()
+                 localDataSource.removeUpdate(it.downloadId)
+@@ -54,14 +60,17 @@ class UpdatesRepository(
          }
  
          val networkUpdates = withContext(Dispatchers.IO) {
 -            networkDataSource.fetchUpdates().map { it.toUpdate() }.filter { filterUpdates(it) }
-+            networkDataSource.fetchUpdates(address).map { it.toUpdate() }.filter { filterUpdates(it) }
++            networkDataSource.fetchUpdates(address)
++                .filter { it.type.equals(DeviceInfoUtils.releaseType, ignoreCase = true) }
++                .map { it.toUpdate() }
++                .filter { filterUpdates(it, allowUnstable) }
          }
  
-         if (networkUpdates.isEmpty()) return System.currentTimeMillis()
- 
+-        if (networkUpdates.isEmpty()) return System.currentTimeMillis()
+-
          val networkIds = networkUpdates.map { it.downloadId }.toSet()
  
 -        if (localUpdates.isNotEmpty() && networkUpdates.any { it.downloadId !in localUpdates }) {
@@ -157,19 +185,40 @@ index c9e2350..45731fe 100644
              notificationHelper.showNewUpdatesNotification()
          }
  
+@@ -91,7 +100,7 @@ class UpdatesRepository(
+         return System.currentTimeMillis()
+     }
+ 
+-    private fun filterUpdates(update: Update): Boolean {
++    private fun filterUpdates(update: Update, allowUnstable: Boolean): Boolean {
+         val isCurrentBuild = update.timestamp == DeviceInfoUtils.buildDateTimestamp
+         val isOlderBuild = update.timestamp < DeviceInfoUtils.buildDateTimestamp
+ 
+@@ -105,8 +114,8 @@ class UpdatesRepository(
+             return false
+         }
+ 
+-        if (!update.type.equals(DeviceInfoUtils.releaseType, ignoreCase = true)) {
+-            Log.d(TAG, "${update.name} has type ${update.type}")
++        if (update.type != Update.TYPE_STABLE && !allowUnstable) {
++            Log.d(TAG, "${update.name} is unstable")
+             return false
+         }
+         return true
 diff --git a/app/src/main/java/org/lineageos/updater/data/UserPreferencesRepository.kt b/app/src/main/java/org/lineageos/updater/data/UserPreferencesRepository.kt
-index d4b71ba..285d3e9 100644
+index d4b71ba..f11ce27 100644
 --- a/app/src/main/java/org/lineageos/updater/data/UserPreferencesRepository.kt
 +++ b/app/src/main/java/org/lineageos/updater/data/UserPreferencesRepository.kt
-@@ -39,6 +39,7 @@ private object UserPreferencesKeys {
+@@ -39,6 +39,8 @@ private object UserPreferencesKeys {
      val METERED_NETWORK_WARNING = booleanPreferencesKey("metered_network_warning")
      val PERIODIC_CHECK_ENABLED = booleanPreferencesKey("periodic_check_enabled")
      val STREAM_UPDATES = booleanPreferencesKey("stream_updates")
++    val UNSTABLE_UPDATES = booleanPreferencesKey("unstable_updates")
 +    val UPDATE_ADDRESS = stringPreferencesKey("update_address")
  }
  
  class UserPreferencesRepository(context: Context) {
-@@ -124,6 +125,17 @@ class UserPreferencesRepository(context: Context) {
+@@ -124,6 +126,28 @@ class UserPreferencesRepository(context: Context) {
          userPreferences.edit { it[UserPreferencesKeys.STREAM_UPDATES] = value }
      }
  
@@ -184,9 +233,46 @@ index d4b71ba..285d3e9 100644
 +        userPreferences.edit { it[UserPreferencesKeys.UPDATE_ADDRESS] = value }
 +    }
 +
++    /** Whether updates labelled unstable are offered too, not only stable ones. */
++    val unstableUpdatesFlow: Flow<Boolean> = userPreferencesFlow.map { preferences ->
++        preferences[UserPreferencesKeys.UNSTABLE_UPDATES] ?: false
++    }
++
++    suspend fun getUnstableUpdates(): Boolean = unstableUpdatesFlow.first()
++
++    suspend fun setUnstableUpdates(value: Boolean) {
++        userPreferences.edit { it[UserPreferencesKeys.UNSTABLE_UPDATES] = value }
++    }
++
      fun getRecoveryUpdateEnabled(): Boolean = DeviceInfoUtils.isRecoveryUpdateEnabled
  
      fun setRecoveryUpdateEnabled(enabled: Boolean) {
+diff --git a/app/src/main/java/org/lineageos/updater/data/source/network/NetworkUpdate.kt b/app/src/main/java/org/lineageos/updater/data/source/network/NetworkUpdate.kt
+index 8e2ff5b..a6e53ad 100644
+--- a/app/src/main/java/org/lineageos/updater/data/source/network/NetworkUpdate.kt
++++ b/app/src/main/java/org/lineageos/updater/data/source/network/NetworkUpdate.kt
+@@ -21,6 +21,8 @@ import org.lineageos.updater.misc.Constants
+ @Serializable
+ @JsonIgnoreUnknownKeys
+ data class NetworkUpdate(
++    /** "stable" or "unstable". An update without a label counts as unstable. */
++    @SerialName("channel") val channel: String? = null,
+     // @SerialName("date") val date: String,
+     @SerialName("datetime") val datetime: Long,
+     @SerialName("files") val files: List<NetworkUpdateFile>,
+@@ -71,7 +73,11 @@ fun NetworkUpdate.toUpdate(): Update {
+         downloadId = file.sha256,
+         name = file.filename,
+         timestamp = datetime,
+-        type = type,
++        type = if (channel.equals(Update.TYPE_STABLE, ignoreCase = true)) {
++            Update.TYPE_STABLE
++        } else {
++            Update.TYPE_UNSTABLE
++        },
+         fileSize = file.size,
+         downloadUrl = file.url,
+         version = version,
 diff --git a/app/src/main/java/org/lineageos/updater/data/source/network/UpdatesNetworkDataSource.kt b/app/src/main/java/org/lineageos/updater/data/source/network/UpdatesNetworkDataSource.kt
 index 2f1407f..7aa668d 100644
 --- a/app/src/main/java/org/lineageos/updater/data/source/network/UpdatesNetworkDataSource.kt
@@ -343,10 +429,10 @@ index 4f3a2a4..44209a3 100644
              override val title = stringResource(R.string.menu_auto_updates_check)
 diff --git a/app/src/main/java/org/lineageos/updater/preferences/UpdateAddressPreference.kt b/app/src/main/java/org/lineageos/updater/preferences/UpdateAddressPreference.kt
 new file mode 100644
-index 0000000..d543ca9
+index 0000000..fd542de
 --- /dev/null
 +++ b/app/src/main/java/org/lineageos/updater/preferences/UpdateAddressPreference.kt
-@@ -0,0 +1,115 @@
+@@ -0,0 +1,130 @@
 +/*
 + * SPDX-FileCopyrightText: The SurfaceLineage Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -376,17 +462,24 @@ index 0000000..d543ca9
 +import androidx.lifecycle.compose.collectAsStateWithLifecycle
 +import com.android.settingslib.spa.widget.preference.Preference
 +import com.android.settingslib.spa.widget.preference.PreferenceModel
++import com.android.settingslib.spa.widget.preference.SwitchPreference
++import com.android.settingslib.spa.widget.preference.SwitchPreferenceModel
 +import com.android.settingslib.spa.widget.ui.Category
 +import kotlinx.coroutines.launch
 +import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 +import org.lineageos.updater.R
 +import org.lineageos.updater.data.UserPreferencesRepository
 +
-+/** Where updates come from: a web address set by the user, as there is no official update server. */
++/**
++ * Where updates come from: a web address set by the user, as there is no official update server, and
++ * whether to include unstable updates.
++ */
 +@Composable
 +internal fun UpdateAddressPreference(repository: UserPreferencesRepository) {
 +    val coroutineScope = rememberCoroutineScope()
 +    val address by repository.updateAddressFlow.collectAsStateWithLifecycle("")
++    val unstableUpdates by repository.unstableUpdatesFlow.collectAsStateWithLifecycle(false)
++    val unstableUpdatesSummary = stringResource(R.string.unstable_updates_summary)
 +    var showDialog by rememberSaveable { mutableStateOf(false) }
 +    val unsetSummary = stringResource(R.string.update_address_summary_unset)
 +
@@ -395,6 +488,14 @@ index 0000000..d543ca9
 +            override val title = stringResource(R.string.update_address)
 +            override val summary = { address.ifBlank { unsetSummary } }
 +            override val onClick = { showDialog = true }
++        })
++        SwitchPreference(object : SwitchPreferenceModel {
++            override val title = stringResource(R.string.unstable_updates)
++            override val summary = { unstableUpdatesSummary }
++            override val checked = { unstableUpdates }
++            override val onCheckedChange: (Boolean) -> Unit = { value ->
++                coroutineScope.launch { repository.setUnstableUpdates(value) }
++            }
 +        })
 +    }
 +
@@ -463,7 +564,7 @@ index 0000000..d543ca9
 +    )
 +}
 diff --git a/app/src/main/java/org/lineageos/updater/updates/state/UpdateItemStateMapper.kt b/app/src/main/java/org/lineageos/updater/updates/state/UpdateItemStateMapper.kt
-index 1b97368..6640053 100644
+index 1b97368..5e4108d 100644
 --- a/app/src/main/java/org/lineageos/updater/updates/state/UpdateItemStateMapper.kt
 +++ b/app/src/main/java/org/lineageos/updater/updates/state/UpdateItemStateMapper.kt
 @@ -159,9 +159,6 @@ class UpdateItemStateMapper(
@@ -476,6 +577,19 @@ index 1b97368..6640053 100644
              },
          )
  
+@@ -172,7 +169,11 @@ class UpdateItemStateMapper(
+             buildVersion = context.getString(
+                 R.string.list_build_version,
+                 update.version,
+-            ),
++            ) + if (update.type == Update.TYPE_UNSTABLE) {
++                " • " + context.getString(R.string.update_unstable)
++            } else {
++                ""
++            },
+             status = state.titleRes?.let { context.getString(it) } ?: "",
+             fileSize = Formatter.formatShortFileSize(context, update.fileSize),
+             androidUpdateInfo = when {
 diff --git a/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheck.kt b/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheck.kt
 index 9609642..5cde229 100644
 --- a/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheck.kt
@@ -520,7 +634,7 @@ index 49dce2a..1bcde19 100644
                  application.appStateRepository.setLastCheckedTimestamp(fetchedAt)
              }
 diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
-index df56e15..9498239 100644
+index df56e15..0b9d6b3 100644
 --- a/app/src/main/res/values/strings.xml
 +++ b/app/src/main/res/values/strings.xml
 @@ -24,7 +24,6 @@
@@ -531,7 +645,7 @@ index df56e15..9498239 100644
  
      <string name="verification_failed_notification">Verification failed</string>
      <string name="verifying_download_notification">Verifying update</string>
-@@ -74,6 +73,16 @@
+@@ -74,6 +73,19 @@
      <string name="header_last_updates_check_time">Last checked: <xliff:g id="time" example="01:23">%1$s</xliff:g></string>
      <string name="header_last_updates_check">Last checked: <xliff:g id="date" example="Jan 12">%1$s</xliff:g> (<xliff:g id="time" example="01:23">%2$s</xliff:g>)</string>
  
@@ -543,6 +657,9 @@ index df56e15..9498239 100644
 +    <string name="update_address_dialog_hint" translatable="false">https://example.com/updates</string>
 +    <string name="update_address_http_warning">This address isn\'t encrypted, so others on the network could change an update. Only use it on a network you trust.</string>
 +    <string name="update_address_invalid">Enter a full address that starts with https:// or http://</string>
++    <string name="unstable_updates">Unstable updates</string>
++    <string name="unstable_updates_summary">Also offer updates that are still being tested. They may not work properly.</string>
++    <string name="update_unstable">Unstable</string>
 +    <string name="update_address_missing">To check for updates, set an update address in System update preferences.</string>
 +
      <!-- Background sync -->
