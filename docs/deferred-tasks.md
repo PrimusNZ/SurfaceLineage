@@ -14,11 +14,20 @@ The Marvell Wi-Fi driver fails to suspend, so a wake lock keeps the tablet awake
 turns off). Fix suspend and resume in the kernel driver, then remove the wake lock.
 
 ## SELinux enforcing
-SELinux is permissive. Once the hardware works, fix the remaining denials and switch to enforcing.
-The installer's root script (installer/installer.sh, started by init) then needs its own SELinux
-domain and file labels, which means moving it to the system_ext partition with its own policy. The boot
-control service (boot_control/) needs rules to mount and change the EFI partition and the firmware's
-variables, or updates stop working.
+SELinux is permissive: it only logs what it would block. The rules cover what the Surface Pro 3 and
+Surface Pro 4 logged in normal use, apart from a few harmless entries, and compile without exceptions
+to Android's own limits. They haven't run on a tablet yet. Before switching to enforcing:
+- Collect the log again on both models with these rules. Not covered yet: early start-up, installing an
+  update, its first start and its fallback, a USB stick, screen recording, the pen, the Type Cover and
+  the dock.
+- Test running from the USB stick and installing to the internal drive. Those rules come from reading
+  the scripts (`installer/installer.sh`, `init/surface-live-ram.sh`), not from a log.
+- Make the installer ask Android whether the charger is connected (`power_ok`): with SELinux enforcing
+  it can't read the battery's files, and would refuse to install.
+- The fallback after a failed update restarts the tablet a minute later than now, because the boot
+  control service may not ask init for the restart and restarts by itself instead.
+- Check that a virtual machine and the USB stick start with SELinux enforcing before the installed
+  system does.
 
 ## HDMI/DisplayPort audio and dock
 Test sound over HDMI/DisplayPort, and the dock's Ethernet and display outputs.
