@@ -6,9 +6,9 @@
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TOP="$(cd "$REPO_ROOT/.." && pwd)"
-IMG="${1:-$TOP/out/android/surfacelineage.img}"
+IMG="${1:-$REPO_ROOT/out/android/surfacelineage.img}"
 SECS="${2:-300}"
-OUT="${OUT_DIR:-$TOP/out/android/qemu-test}"
+OUT="${OUT_DIR:-$REPO_ROOT/out/android/qemu-test}"
 MT="$TOP/work/test-usb/sysroot/usr/bin"
 export MTOOLS_SKIP_CHECK=1
 mkdir -p "$OUT"

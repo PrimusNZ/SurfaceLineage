@@ -5,11 +5,11 @@
 # Missing-hardware errors (ENODEV and the like) are expected in a VM. Unknown symbols,
 # symbol version mismatches and invalid module formats are real failures.
 #
-# Usage: scripts/kernel-test-qemu.sh [dist-dir]   (default: newest ../out/kernel-*)
+# Usage: scripts/kernel-test-qemu.sh [dist-dir]   (default: newest out/kernel-*)
 # Output: <dist-dir>/qemu-test/{serial.log,initramfs.cpio.zst,result.txt}
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DIST="${1:-$(ls -d "$REPO_ROOT"/../out/kernel-* | sort | tail -1)}"
+DIST="${1:-$(ls -d "$REPO_ROOT"/out/kernel-* | sort | tail -1)}"
 DIST="$(cd "$DIST" && pwd)"
 OUT="$DIST/qemu-test"
 WORK="${WORK_DIR:-$REPO_ROOT/../work/qemu-test}"

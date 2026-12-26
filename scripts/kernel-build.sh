@@ -4,7 +4,7 @@
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 KSRC="${KERNEL_SRC:-$REPO_ROOT/../kernel-src}"
-OUT="${KERNEL_OUT:-$REPO_ROOT/../out/kernel-$(date +%Y%m%d)}"
+OUT="${KERNEL_OUT:-$REPO_ROOT/out/kernel-$(date +%Y%m%d)}"
 what="${1:-all}"
 cd "$KSRC"
 

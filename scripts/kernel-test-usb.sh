@@ -5,16 +5,16 @@
 #
 # The test only mounts the stick's own partition (label SDTEST). It never touches internal disks.
 #
-# Usage: scripts/kernel-test-usb.sh [dist-dir]   (default: newest ../out/kernel-*)
-# Output: ../out/test-usb/surfacelineage-kernel-test.img
+# Usage: scripts/kernel-test-usb.sh [dist-dir]   (default: newest out/kernel-*)
+# Output: out/test-usb/surfacelineage-kernel-test.img
 #
 # Host tools: apt-get (downloads only, nothing is installed), dpkg-deb, python3, readelf,
 # cpio, zstd, depmod, sfdisk, mkfs.fat.
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-DIST="${1:-$(ls -d "$REPO_ROOT"/../out/kernel-* | sort | tail -1)}"
+DIST="${1:-$(ls -d "$REPO_ROOT"/out/kernel-* | sort | tail -1)}"
 DIST="$(cd "$DIST" && pwd)"
-OUTDIR="${TEST_USB_OUT:-$REPO_ROOT/../out/test-usb}"
+OUTDIR="${TEST_USB_OUT:-$REPO_ROOT/out/test-usb}"
 WORK="${WORK_DIR:-$REPO_ROOT/../work/test-usb}"
 IMG="$OUTDIR/surfacelineage-kernel-test.img"
 IMG_MB=1024

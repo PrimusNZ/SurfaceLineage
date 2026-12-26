@@ -93,6 +93,7 @@ Planned work is in [docs/deferred-tasks.md](docs/deferred-tasks.md).
 | `touch/iptsd/` | Android build files for iptsd, and the service that starts it |
 | `scripts/` | Sync, build, image, signing key, update, USB and test scripts |
 | `keys/` | Your private signing keys, made by `scripts/make-keys.sh`. Empty in the repository, and Git ignores what you put there. Set `KEYS_DIR` to keep them elsewhere |
+| `out/` | Finished kernels, images and updates. Empty in the repository, and Git ignores what the scripts put there |
 
 ## Requirements
 
@@ -107,18 +108,19 @@ Planned work is in [docs/deferred-tasks.md](docs/deferred-tasks.md).
 - About 100 GB of free disk space for the kernel, plus space for the LineageOS source and build output.
 - A full Android build peaks at about 43 GB of memory.
 
-Sources and build output are kept next to this repository, not inside it. The scripts create these folders:
+Sources and temporary files are kept next to this repository, and finished builds in its `out` folder. The
+scripts create these folders:
 
 | Folder | Contents | Override |
 |---|---|---|
 | `../kernel-src` | Kernel source | `KERNEL_SRC` |
 | `../lineage` | LineageOS source and build output | `LINEAGE_DIR` |
-| `../out/ota` | Updates for installed tablets: the update zips and the lists tablets read (`updates-signed.json`, `updates.json`) | Folder name after the `lineage-ota.sh` options, `--dir` for `ota_channel.py` |
-| `../out/ota/usb` | Compressed USB images, if you make them there | |
-| `../out/kernel-<date>` | Finished kernels and their modules | `KERNEL_OUT` |
-| `../out/android` | The Android disk image, and the results of its virtual machine test | |
-| `../out/test-usb` | The kernel test image | `TEST_USB_OUT` |
-| `../out/logs` | Boot logs copied off a USB stick | |
+| `out/ota` | Updates for installed tablets: the update zips and the lists tablets read (`updates-signed.json`, `updates.json`) | Folder name after the `lineage-ota.sh` options, `--dir` for `ota_channel.py` |
+| `out/ota/usb` | Compressed USB images, if you make them there | |
+| `out/kernel-<date>` | Finished kernels and their modules | `KERNEL_OUT` |
+| `out/android` | The Android disk image, and the results of its virtual machine test | |
+| `out/test-usb` | The kernel test image | `TEST_USB_OUT` |
+| `out/logs` | Boot logs copied off a USB stick | |
 | `../work` | Temporary files and downloads, with a folder for each step: `firmware`, `iptsd`, `libcamera`, `lineage-image`, `lineage-ota`, `mesa`, `qemu-test` and `test-usb`. Keep `test-usb` and `libcamera`: later builds use the tools in them | |
 
 ## Building
@@ -128,7 +130,7 @@ Sources and build output are kept next to this repository, not inside it. The sc
 ```sh
 scripts/kernel-sync.sh       # download the kernel source at the pinned version
 scripts/kernel-apply.sh      # apply the linux-surface and SurfaceLineage patches and KernelSU
-scripts/kernel-build.sh      # build the kernel and Surface modules into ../out/kernel-<date>/
+scripts/kernel-build.sh      # build the kernel and Surface modules into out/kernel-<date>/
 scripts/kernel-test-usb.sh   # build the kernel test image
 ```
 
@@ -152,7 +154,7 @@ signs Android and its apps with them, and `lineage-ota.sh` signs updates.
 - **Keep them private.** The `.pk8` files have no password. Anyone who has them can make updates that your
   tablets accept.
 - **Back up the folder** on another drive or computer. Deleting the repository folder, or running
-  `git clean -x`, deletes the keys too. A tablet only installs updates signed with the key
+  `git clean -x`, deletes the keys and everything in `out` too. A tablet only installs updates signed with the key
   its current system has. If you lose the keys, or make new ones, installed tablets have to be reinstalled
   from USB, which erases them.
 
@@ -171,7 +173,7 @@ scripts/kernelsu-stage.sh         # download the KernelSU manager app and copy i
 scripts/iptsd-stage.sh            # download iptsd (multi-touch on the Surface Pro 4 and newer) and copy it in
 scripts/libcamera-stage.sh        # download libcamera (built-in cameras on the Surface Pro 4) and copy it in
 scripts/lineage-build.sh          # apply android/patches and build Android (userdebug)
-scripts/lineage-image.sh          # create the disk image in ../out/android/ and print its path
+scripts/lineage-image.sh          # create the disk image in out/android/ and print its path
 ```
 
 For later builds, only repeat the steps whose inputs changed, then run `lineage-build.sh` and
@@ -188,7 +190,7 @@ stick as it is; for `dd`, use `xz -dc <file>.img.xz | sudo dd of=/dev/<stick> bs
 next to the updates, give the output as well:
 
 ```sh
-scripts/image-compress.sh ../out/android/surfacelineage.img ../out/ota/usb/surfacelineage-24.0-<build>.img.xz
+scripts/image-compress.sh out/android/surfacelineage.img out/ota/usb/surfacelineage-24.0-<build>.img.xz
 ```
 
 ### 4. USB stick
@@ -242,11 +244,12 @@ updates and share them from any web server.
 
 ```sh
 scripts/lineage-build.sh             # build the newer version
-scripts/lineage-ota.sh -c "Test camera support"     # make the update in ../out/ota, labelled unstable
+scripts/lineage-ota.sh -c "Test camera support"     # make the update in out/ota, labelled unstable
 scripts/ota_channel.py stable -c "Fix the camera"   # once it's tested, offer it to every tablet
 ```
 
-`../out/ota` then holds the update zip and `updates-signed.json`, the list the tablet reads. Share it with a web
+`out/ota` then holds the update zip and `updates-signed.json`, the list the tablet reads. Share that folder, not
+the whole repository, with a web
 server that supports range requests, such as nginx, Apache or Caddy (Python's `http.server` doesn't).
 The Updater app is only in the build if you set the folder's web address before building. To do that, create
 `config.local.mk` in `device/microsoft/surface-common/` with the line below. Git ignores the file, so the
@@ -334,7 +337,7 @@ scripts/lineage-test-qemu.sh   # boot the Android image in a virtual machine and
 The virtual machine has no display the kernel can use, so the second test checks startup, not the
 interface.
 
-`scripts/kernel-test-usb.sh` builds `../out/test-usb/surfacelineage-kernel-test.img`, which tests the kernel
+`scripts/kernel-test-usb.sh` builds `out/test-usb/surfacelineage-kernel-test.img`, which tests the kernel
 on a Surface without Android. It shows a touch test pattern, plays a tone, scans for Wi-Fi and
 Bluetooth, and checks the sensors, battery, input devices and dock. It writes its results to
 `reports/<n>/` on the stick and powers off. It never writes to the internal drive.

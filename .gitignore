@@ -1,5 +1,7 @@
-# Build output and kernel sources live outside the repo (../kernel-src, ../out)
-out/
+# Finished builds and updates: only the empty folder is in the repository
+/out/*
+!/out/.placeholder
+# The kernel source lives outside the repo (../kernel-src)
 kernel-src/
 bazel-*
 *.img

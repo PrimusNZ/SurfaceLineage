@@ -2,11 +2,11 @@
 # Make a compressed copy of a SurfaceLineage disk image for sharing/downloading (balenaEtcher and
 # Rufus write .img.xz directly; for dd: `xz -dc img.xz | dd of=...`), plus its sha256.
 # Usage: scripts/image-compress.sh [image] [output.img.xz]
-#   default: ../out/android/surfacelineage.img, compressed next to the image
-# For a download next to the updates, for example ../out/ota/usb/surfacelineage-24.0-<build>.img.xz.
+#   default: out/android/surfacelineage.img, compressed next to the image
+# For a download next to the updates, for example out/ota/usb/surfacelineage-24.0-<build>.img.xz.
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-IMG="${1:-$REPO_ROOT/../out/android/surfacelineage.img}"
+IMG="${1:-$REPO_ROOT/out/android/surfacelineage.img}"
 XZ="${2:-$IMG.xz}"
 [ -f "$IMG" ] || { echo "image $IMG not found"; exit 1; }
 [[ "$XZ" == *.img.xz ]] || { echo "the output's name must end in .img.xz"; exit 1; }

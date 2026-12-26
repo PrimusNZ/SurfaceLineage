@@ -7,7 +7,7 @@
 # The newest 5 stable and 5 unstable updates are kept in the folder.
 # It is a full update, so it installs over any older build that is signed with the same key: the one the
 # build uses, from scripts/make-keys.sh.
-# Usage: scripts/lineage-ota.sh [-m] -c "change" [-c "change"]... [out-folder]   (default: ../out/ota)
+# Usage: scripts/lineage-ota.sh [-m] -c "change" [-c "change"]... [out-folder]   (default: out/ota)
 #   -c   a line of the change log that the Updater app shows: what changed since the previous update,
 #        stable or unstable, such as "Test camera support"
 #   -m   a migration update: it is signed with Android's public test key, so tablets with a test key build
@@ -27,7 +27,7 @@ while getopts c:m o; do
 done
 shift $((OPTIND - 1))
 [ ${#CHANGES[@]} -gt 0 ] || { echo 'say what changed since the previous update: -c "change", for each change'; exit 1; }
-OUT="$(realpath -m "${1:-$TOP/out/ota}")"
+OUT="$(realpath -m "${1:-$REPO_ROOT/out/ota}")"
 WORK="${WORK_DIR:-$TOP/work/lineage-ota}"
 TARGET_FILES="$(ls -t "$P"/obj/PACKAGING/target_files_intermediates/*target_files*.zip 2>/dev/null | head -1 || true)"
 [ -n "$TARGET_FILES" ] && [ -x "$HOST/bin/ota_from_target_files" ] \

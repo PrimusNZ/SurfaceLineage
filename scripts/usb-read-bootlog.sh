@@ -6,7 +6,7 @@ REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 source "$REPO_ROOT/scripts/lib-target-usb.sh"
 check_target_usb
 # Default: the logs folder inside the web-served output folder, so they can be read in a browser
-OUT="${1:-$REPO_ROOT/../out/logs/surface-android-$(date +%Y%m%d-%H%M)}"
+OUT="${1:-$REPO_ROOT/out/logs/surface-android-$(date +%Y%m%d-%H%M)}"
 META="$(target_part metadata)"
 MNT="$(mktemp -d)"
 mount -o ro,noload "$META" "$MNT"

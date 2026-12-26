@@ -6,7 +6,7 @@
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TOP="$(cd "$REPO_ROOT/.." && pwd)"
-DIST="${1:-$(ls -d "$TOP"/out/kernel-* | sort | tail -1)}"
+DIST="${1:-$(ls -d "$REPO_ROOT"/out/kernel-* | sort | tail -1)}"
 TREE="${2:-${LINEAGE_DIR:-$TOP/lineage}}"
 K="$TREE/vendor/surfacelineage/kernel"
 # Skylake display power-saving (DMC) firmware, from the linux-firmware release pinned here. The file

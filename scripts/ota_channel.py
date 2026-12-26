@@ -21,7 +21,7 @@ Usage: scripts/ota_channel.py                          list the updates, newest 
                                                        label an update (default: the newest)
   -c "change"      a line of the change log for that label. Give one for each change. Needed unless the
                    update already has a change log for the label; it replaces the one it had.
-  --dir <folder>   the folder with the lists (default: ../out/ota)
+  --dir <folder>   the folder with the lists (default: out/ota)
 """
 import argparse
 import json
@@ -124,12 +124,12 @@ def save(folder, updates):
 
 
 def main():
-    top = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+    repo = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("channel", nargs="?", choices=CHANNELS)
     parser.add_argument("zip", nargs="?")
     parser.add_argument("-c", "--change", action="append", default=[])
-    parser.add_argument("--dir", default=os.path.join(top, "out", "ota"))
+    parser.add_argument("--dir", default=os.path.join(repo, "out", "ota"))
     args = parser.parse_args()
     if args.change and not args.channel:
         parser.error("-c needs the label it is for: stable or unstable")

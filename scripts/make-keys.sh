@@ -13,7 +13,7 @@ KEYS="$(realpath -m "${2:-${KEYS_DIR:-$REPO_ROOT/keys}}")"
 command -v openssl >/dev/null || { echo "openssl not found"; exit 1; }
 # Never where git or the web server for updates could share them
 case "$KEYS/" in
-  "$(realpath -m "$REPO_ROOT/../out")"/*) echo "keep the keys out of ../out: a web server may share it"; exit 1;;
+  "$REPO_ROOT/out"/*) echo "keep the keys out of the out folder: a web server may share it"; exit 1;;
   "$REPO_ROOT"/*) git -C "$REPO_ROOT" check-ignore -q "$KEYS/releasekey.pk8" \
     || { echo "git doesn't ignore $KEYS, so the keys could end up on GitHub: use the keys folder"; exit 1; };;
 esac
