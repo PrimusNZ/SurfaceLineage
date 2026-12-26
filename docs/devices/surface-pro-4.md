@@ -22,7 +22,8 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Media playback | ✅ | Working |
 | Screen recording | ❔ | Untested |
 | Bluetooth pairing | ✅ | Working |
-| Bluetooth audio, keyboards and mice | ❔ | Untested |
+| Bluetooth audio | ✅ | Working |
+| Bluetooth keyboards and mice | ❔ | Untested |
 | Bluetooth internet sharing | ❔ | Untested |
 | Wi-Fi | ✅ | Working |
 | Wi-Fi MAC address in Settings | ✅ | Working |
