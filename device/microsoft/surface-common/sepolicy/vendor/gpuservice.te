@@ -1,0 +1,2 @@
+# The GPU drivers read the size of the memory when Android lists what the GPU can do
+allow gpuservice proc_meminfo:file r_file_perms;
