@@ -28,8 +28,8 @@ Reduce the size of the super and userdata partitions in the stick image (the ins
 installed system's userdata the whole drive).
 
 ## Surface Pro 4 support
-The Surface Pro 4 starts and shows the Android interface. Multi-touch (`iptsd`) is in the code but has not
-been tested on it. Test that, the graphics drivers and the rest of the hardware, and add a hardware page.
+Most of the hardware works. The cameras don't, and some items are untested: see its
+[hardware page](devices/surface-pro-4.md).
 
 ## Screen recording
 Screen recordings have choppy video and garbled sound. Recording at 1080x720 and a fix for the lost

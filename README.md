@@ -39,7 +39,7 @@ Support for other Surface models is planned.
 - **Kernel:** the AOSP `android17-6.18` common kernel (GKI) with the linux-surface patches and a set
   of Surface vendor modules.
 - **Graphics:** Mesa, using `crocus` for OpenGL ES and `hasvk` for Vulkan on the Surface Pro 3. The
-  `iris` and `anv` drivers are included for the Surface Pro 4, but are not tested yet.
+  `iris` and `anv` drivers are used on the Surface Pro 4.
 - **Root:** [KernelSU](https://github.com/tiann/KernelSU) is built into the kernel. Its manager app
   is installed on first boot.
 - **Image:** a raw `.img` that runs Android directly from a USB stick, with an installer for the
@@ -54,7 +54,7 @@ Each device's page lists its hardware, what works and any known issues.
 | Device | Status |
 |---|---|
 | [Surface Pro 3](docs/devices/surface-pro-3.md) | Partial support: runs from USB, but not everything works yet |
-| Surface Pro 4 | In development: not tested yet |
+| [Surface Pro 4](docs/devices/surface-pro-4.md) | In development: most hardware works, but not the cameras |
 
 Planned work is in [docs/deferred-tasks.md](docs/deferred-tasks.md).
 
