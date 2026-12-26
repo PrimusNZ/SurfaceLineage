@@ -63,6 +63,21 @@ index f8fd572..63fe047 100644
          )
      }
  
+diff --git a/app/src/main/java/org/lineageos/updater/UpdaterReceiver.java b/app/src/main/java/org/lineageos/updater/UpdaterReceiver.java
+index d143b02..4338bf8 100644
+--- a/app/src/main/java/org/lineageos/updater/UpdaterReceiver.java
++++ b/app/src/main/java/org/lineageos/updater/UpdaterReceiver.java
+@@ -41,7 +41,9 @@ public class UpdaterReceiver extends BroadcastReceiver {
+             pm.reboot(null);
+         } else if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
+             Utils.removeUncryptFiles(Utils.getDownloadPath(context));
+-            UpdatesCheckWorker.schedulePeriodicCheck(context);
++            // Reschedules so that a changed default interval replaces the one already queued
++            UpdatesCheckWorker.reschedulePeriodicCheck(context);
++            UpdatesCheckWorker.scheduleBootCheck(context);
+ 
+             SharedPreferences pref = PreferenceManager.getDefaultSharedPreferences(context);
+             String downloadId = pref.getString(Constants.PREF_NEEDS_REBOOT_ID, null);
 diff --git a/app/src/main/java/org/lineageos/updater/UpdatesScaffoldActivity.kt b/app/src/main/java/org/lineageos/updater/UpdatesScaffoldActivity.kt
 index bb6bc87..4bcaf92 100644
 --- a/app/src/main/java/org/lineageos/updater/UpdatesScaffoldActivity.kt
@@ -332,6 +347,19 @@ index 0000000..e608827
 +        const val CHANNEL = ".channel"
 +    }
 +}
+diff --git a/app/src/main/java/org/lineageos/updater/data/CheckInterval.kt b/app/src/main/java/org/lineageos/updater/data/CheckInterval.kt
+index 7a5e1e6..54d71aa 100644
+--- a/app/src/main/java/org/lineageos/updater/data/CheckInterval.kt
++++ b/app/src/main/java/org/lineageos/updater/data/CheckInterval.kt
+@@ -14,7 +14,7 @@ enum class CheckInterval(val duration: Duration, val storageValue: String) {
+     MONTHLY(30.days, "monthly");
+ 
+     companion object {
+-        val default = WEEKLY
++        val default = DAILY
+ 
+         fun fromStorageValue(value: String?) =
+             entries.find { it.storageValue == value } ?: default
 diff --git a/app/src/main/java/org/lineageos/updater/data/Update.kt b/app/src/main/java/org/lineageos/updater/data/Update.kt
 index 194dc02..ac4fbe6 100644
 --- a/app/src/main/java/org/lineageos/updater/data/Update.kt
@@ -472,10 +500,15 @@ index c9e2350..f9eb083 100644
          }
          return true
 diff --git a/app/src/main/java/org/lineageos/updater/data/UserPreferencesRepository.kt b/app/src/main/java/org/lineageos/updater/data/UserPreferencesRepository.kt
-index d4b71ba..f11ce27 100644
+index d4b71ba..1e138de 100644
 --- a/app/src/main/java/org/lineageos/updater/data/UserPreferencesRepository.kt
 +++ b/app/src/main/java/org/lineageos/updater/data/UserPreferencesRepository.kt
-@@ -39,6 +39,8 @@ private object UserPreferencesKeys {
+@@ -35,10 +35,13 @@ private val Context.userPreferencesDataStore: DataStore<Preferences> by preferen
+ private object UserPreferencesKeys {
+     val AB_PERF_MODE = booleanPreferencesKey("ab_perf_mode")
+     val AUTO_DELETE = booleanPreferencesKey("auto_delete_updates")
++    val BOOT_CHECK_ENABLED = booleanPreferencesKey("boot_check_enabled")
+     val CHECK_INTERVAL = stringPreferencesKey("check_interval")
      val METERED_NETWORK_WARNING = booleanPreferencesKey("metered_network_warning")
      val PERIODIC_CHECK_ENABLED = booleanPreferencesKey("periodic_check_enabled")
      val STREAM_UPDATES = booleanPreferencesKey("stream_updates")
@@ -484,7 +517,28 @@ index d4b71ba..f11ce27 100644
  }
  
  class UserPreferencesRepository(context: Context) {
-@@ -124,6 +126,28 @@ class UserPreferencesRepository(context: Context) {
+@@ -112,6 +115,20 @@ class UserPreferencesRepository(context: Context) {
+         }
+     }
+ 
++    /** Whether to check for updates once each time the device starts up. */
++    val bootCheckEnabledFlow: Flow<Boolean> = userPreferencesFlow.map { preferences ->
++        preferences[UserPreferencesKeys.BOOT_CHECK_ENABLED] ?: true
++    }
++
++    suspend fun getBootCheckEnabled(): Boolean = bootCheckEnabledFlow.first()
++
++    suspend fun setBootCheckEnabled(enabled: Boolean) {
++        userPreferences.edit { it[UserPreferencesKeys.BOOT_CHECK_ENABLED] = enabled }
++        if (!enabled) {
++            UpdatesCheckWorker.cancelBootCheck(appContext)
++        }
++    }
++
+     val streamUpdatesFlow: Flow<Boolean> = userPreferencesFlow.map { preferences ->
+         preferences[UserPreferencesKeys.STREAM_UPDATES] ?: true
+     }
+@@ -124,6 +141,28 @@ class UserPreferencesRepository(context: Context) {
          userPreferences.edit { it[UserPreferencesKeys.STREAM_UPDATES] = value }
      }
  
@@ -1044,10 +1098,22 @@ index 47489ac..1484a60 100644
          notificationManager.notify(ID_INSTALL_ERROR, notification)
      }
 diff --git a/app/src/main/java/org/lineageos/updater/preferences/PreferencesScreen.kt b/app/src/main/java/org/lineageos/updater/preferences/PreferencesScreen.kt
-index 4f3a2a4..44209a3 100644
+index 4f3a2a4..6fb7ce0 100644
 --- a/app/src/main/java/org/lineageos/updater/preferences/PreferencesScreen.kt
 +++ b/app/src/main/java/org/lineageos/updater/preferences/PreferencesScreen.kt
-@@ -78,6 +78,8 @@ private fun PreferencesContent(
+@@ -63,9 +63,11 @@ private fun PreferencesContent(
+         true
+     )
+     val periodicCheckEnabled by repository.periodicCheckEnabledFlow.collectAsStateWithLifecycle(true)
++    val bootCheckEnabled by repository.bootCheckEnabledFlow.collectAsStateWithLifecycle(true)
+     var recoveryUpdateEnabled by remember { mutableStateOf(repository.getRecoveryUpdateEnabled()) }
+ 
+     val autoUpdatesCheckSummary = stringResource(R.string.menu_auto_updates_check_summary)
++    val bootUpdatesCheckSummary = stringResource(R.string.menu_boot_updates_check_summary)
+     val autoDeleteUpdatesSummary = stringResource(R.string.menu_auto_delete_updates_summary)
+     val streamUpdatesSummary = stringResource(R.string.menu_stream_updates_summary)
+     val meteredNetworkWarningSummary = stringResource(R.string.menu_metered_network_warning_summary)
+@@ -78,6 +80,8 @@ private fun PreferencesContent(
          }
      }
  
@@ -1056,6 +1122,22 @@ index 4f3a2a4..44209a3 100644
      Category(title = stringResource(R.string.pref_category_background_sync)) {
          SwitchPreference(object : SwitchPreferenceModel {
              override val title = stringResource(R.string.menu_auto_updates_check)
+@@ -111,6 +115,15 @@ private fun PreferencesContent(
+                 coroutineScope.launch { repository.setCheckInterval(interval) }
+             }
+         })
++
++        SwitchPreference(object : SwitchPreferenceModel {
++            override val title = stringResource(R.string.menu_boot_updates_check)
++            override val summary = { bootUpdatesCheckSummary }
++            override val checked = { bootCheckEnabled }
++            override val onCheckedChange: (Boolean) -> Unit = { value ->
++                coroutineScope.launch { repository.setBootCheckEnabled(value) }
++            }
++        })
+     }
+ 
+     Category(title = stringResource(R.string.pref_category_download_install)) {
 diff --git a/app/src/main/java/org/lineageos/updater/preferences/UpdateAddressPreference.kt b/app/src/main/java/org/lineageos/updater/preferences/UpdateAddressPreference.kt
 new file mode 100644
 index 0000000..fd542de
@@ -1310,10 +1392,10 @@ index 9609642..5cde229 100644
                  R.raw.sysupdater_error,
                  R.string.updates_check_failed,
 diff --git a/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheckWorker.kt b/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheckWorker.kt
-index 49dce2a..1bcde19 100644
+index 49dce2a..11fe186 100644
 --- a/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheckWorker.kt
 +++ b/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheckWorker.kt
-@@ -33,7 +33,7 @@ class UpdatesCheckWorker(
+@@ -33,9 +33,11 @@ class UpdatesCheckWorker(
      override suspend fun doWork(): Result {
          return try {
              val application = applicationContext as UpdaterApplication
@@ -1321,9 +1403,57 @@ index 49dce2a..1bcde19 100644
 +            val fetchedAt = application.updatesRepository.fetchUpdates(inBackground = true)
              if (fetchedAt != null) {
                  application.appStateRepository.setLastCheckedTimestamp(fetchedAt)
++            } else if (!application.networkMonitor.currentNetworkState.isOnline) {
++                return Result.retry()
              }
+             Result.success()
+         } catch (e: Exception) {
+@@ -47,7 +49,7 @@ class UpdatesCheckWorker(
+     companion object {
+         private const val TAG = "UpdatesCheckWorker"
+ 
+-        private const val WORK_NAME_ONESHOT = "update_check_oneshot"
++        private const val WORK_NAME_BOOT = "update_check_boot"
+         private const val WORK_NAME_PERIODIC = "update_check_periodic"
+ 
+         private val networkConstraints = Constraints.Builder()
+@@ -60,14 +62,26 @@ class UpdatesCheckWorker(
+         }
+ 
+         @JvmStatic
+-        fun scheduleOneshotCheck(context: Context) {
+-            WorkManager.getInstance(context).enqueueUniqueWork(
+-                WORK_NAME_ONESHOT,
+-                ExistingWorkPolicy.KEEP,
+-                OneTimeWorkRequestBuilder<UpdatesCheckWorker>()
+-                    .setConstraints(networkConstraints)
+-                    .build(),
+-            )
++        fun cancelBootCheck(context: Context) {
++            WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME_BOOT)
++        }
++
++        /** Checks once after starting up, as soon as the network is connected. */
++        @JvmStatic
++        fun scheduleBootCheck(context: Context) {
++            CoroutineScope(Dispatchers.IO + SupervisorJob()).launch {
++                val prefs =
++                    (context.applicationContext as UpdaterApplication).userPreferencesRepository
++                if (prefs.getBootCheckEnabled()) {
++                    WorkManager.getInstance(context).enqueueUniqueWork(
++                        WORK_NAME_BOOT,
++                        ExistingWorkPolicy.REPLACE,
++                        OneTimeWorkRequestBuilder<UpdatesCheckWorker>()
++                            .setConstraints(networkConstraints)
++                            .build(),
++                    )
++                }
++            }
+         }
+ 
+         @JvmStatic
 diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
-index df56e15..a253a6e 100644
+index df56e15..137ba30 100644
 --- a/app/src/main/res/values/strings.xml
 +++ b/app/src/main/res/values/strings.xml
 @@ -16,7 +16,7 @@
@@ -1351,7 +1481,7 @@ index df56e15..a253a6e 100644
      <string name="installation_suspended_notification">Installation suspended</string>
  
      <string name="new_updates_found_title">New updates</string>
-@@ -74,6 +74,21 @@
+@@ -74,11 +74,28 @@
      <string name="header_last_updates_check_time">Last checked: <xliff:g id="time" example="01:23">%1$s</xliff:g></string>
      <string name="header_last_updates_check">Last checked: <xliff:g id="date" example="Jan 12">%1$s</xliff:g> (<xliff:g id="time" example="01:23">%2$s</xliff:g>)</string>
  
@@ -1373,7 +1503,14 @@ index df56e15..a253a6e 100644
      <!-- Background sync -->
      <string name="pref_category_background_sync">Background sync</string>
      <string name="menu_auto_updates_check">Periodically check for updates</string>
-@@ -112,7 +127,7 @@
+     <string name="menu_auto_updates_check_summary">Check for updates in the background</string>
+     <string name="menu_auto_updates_check_interval">Check every</string>
++    <string name="menu_boot_updates_check">Check on boot</string>
++    <string name="menu_boot_updates_check_summary">Check for updates after starting up, once Wi-Fi is connected</string>
+     <string name="time_unit_day">Day</string>
+     <string name="time_unit_week">Week</string>
+     <string name="time_unit_month">Month</string>
+@@ -112,7 +129,7 @@
      <string name="header_android_version">Android <xliff:g id="version" example="16">%1$s</xliff:g></string>
  
      <!-- Banner -->
@@ -1382,7 +1519,7 @@ index df56e15..a253a6e 100644
      <string name="header_build_version" translatable="false">LineageOS <xliff:g id="version" example="23.2">%1$s</xliff:g></string>
      <string name="build_date">Build date</string>
      <string name="security_update">Security update</string>
-@@ -126,8 +141,15 @@
+@@ -126,8 +143,15 @@
      <string name="updates_zero_state_title">No updates available</string>
      <string name="updates_zero_state_description">New builds for this device will appear here when available.</string>
  

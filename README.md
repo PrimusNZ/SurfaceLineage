@@ -203,7 +203,9 @@ address stays on your computer. Keep it for later builds too: an update made wit
 SURFACELINEAGE_UPDATE_ADDRESS := https://example.com/updates
 ```
 
-The tablet checks that address regularly and tells you when there is an update; it installs when you tap it.
+The tablet checks that address once a day and after starting up, once it's connected, and shows a
+notification when there is a new update; it installs when you tap it. **Check every** and **Check on boot**
+in Settings > System > Updater > System update preferences change that.
 To use a different address, change **Update address** in Settings > System > Updater > System update
 preferences. An address set on the tablet always takes priority and never goes back to the default, even
 after an update.
