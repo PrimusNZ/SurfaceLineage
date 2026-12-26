@@ -1,5 +1,7 @@
 # SurfaceLineage
 
+![SurfaceLineage boot splash: a tablet on its kickstand showing the LineageOS logo](docs/images/boot-splash.png)
+
 ## Disclaimer
 
 **AI involvement:** This project is developed with heavy AI involvement, using Claude Code with
