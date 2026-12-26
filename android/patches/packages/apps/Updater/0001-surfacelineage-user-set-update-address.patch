@@ -466,6 +466,131 @@ index 7fd2dd2..abd18c7 100644
      }
  }
  
+diff --git a/app/src/main/java/org/lineageos/updater/deviceinfo/UpdaterCard.kt b/app/src/main/java/org/lineageos/updater/deviceinfo/UpdaterCard.kt
+index 7254303..432d9a5 100644
+--- a/app/src/main/java/org/lineageos/updater/deviceinfo/UpdaterCard.kt
++++ b/app/src/main/java/org/lineageos/updater/deviceinfo/UpdaterCard.kt
+@@ -6,7 +6,6 @@
+ package org.lineageos.updater.deviceinfo
+ 
+ import android.graphics.RuntimeShader
+-import androidx.compose.foundation.Image
+ import androidx.compose.foundation.background
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Box
+@@ -16,31 +15,24 @@ import androidx.compose.foundation.layout.Spacer
+ import androidx.compose.foundation.layout.fillMaxWidth
+ import androidx.compose.foundation.layout.height
+ import androidx.compose.foundation.layout.padding
+-import androidx.compose.foundation.layout.width
+ import androidx.compose.material3.Card
+ import androidx.compose.material3.CardDefaults
+ import androidx.compose.material3.MaterialTheme
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+-import androidx.compose.runtime.remember
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.draw.drawWithCache
+ import androidx.compose.ui.graphics.Color
+-import androidx.compose.ui.graphics.ColorFilter
+ import androidx.compose.ui.graphics.ShaderBrush
+ import androidx.compose.ui.graphics.Shape
+ import androidx.compose.ui.graphics.layer.CompositingStrategy
+ import androidx.compose.ui.graphics.layer.drawLayer
+ import androidx.compose.ui.graphics.toArgb
+-import androidx.compose.ui.layout.ContentScale
+-import androidx.compose.ui.platform.LocalDensity
+ import androidx.compose.ui.res.colorResource
+-import androidx.compose.ui.res.painterResource
+ import androidx.compose.ui.res.stringResource
+ import androidx.compose.ui.text.font.FontFamily
+ import androidx.compose.ui.text.font.FontWeight
+ import androidx.compose.ui.unit.dp
+-import androidx.compose.ui.unit.em
+ import com.android.settingslib.spa.debug.UiModePreviews
+ import com.android.settingslib.spa.framework.theme.SettingsDimension
+ import com.android.settingslib.spa.framework.theme.SettingsShape.CornerExtraLarge1
+@@ -50,15 +42,6 @@ import org.lineageos.updater.R
+ import kotlin.math.max
+ import kotlin.math.roundToInt
+ 
+-// Brand guide: "Mark height based on text x-height". Approximate Roboto x-height from font size.
+-private const val MARK_X_HEIGHT_RATIO = 0.55f
+-
+-// Brand guide: "Do not warp, transform". Derive width from height to keep logo proportions.
+-private const val MARK_WIDTH_MULTIPLIER = 2.5f
+-
+-// Brand guide: "higher numbers' lower edges". Scale the gap from the mark, not a fixed dp.
+-private const val VERSION_MARK_SPACING_RATIO = 0.10f
+-
+ // Pattern: preferred circle radius before snapping the pattern to the card height.
+ private const val PATTERN_BASE_RADIUS_DP = 25
+ 
+@@ -206,25 +189,10 @@ fun UpdaterCard(
+     val patternColor = colorResource(R.color.brand_pattern)
+     val sheenColor = colorResource(R.color.brand_sheen)
+ 
+-    val density = LocalDensity.current
+-    val displayLarge = MaterialTheme.typography.displayLarge
+-
+-    val versionStyle = remember(displayLarge) {
+-        /*
+-         * Brand guide: "Roboto Light version text, spaced in 8%".
+-         */
+-        displayLarge.copy(
+-            fontFamily = FontFamily.SansSerif,
+-            fontWeight = FontWeight.Light,
+-            letterSpacing = (-0.08).em,
+-            lineHeight = displayLarge.fontSize,
+-        )
+-    }
+-
+-    val markHeight = remember(versionStyle, density) {
+-        with(density) { (versionStyle.fontSize.toPx() * MARK_X_HEIGHT_RATIO).toDp() }
+-    }
+-    val markWidth = markHeight * MARK_WIDTH_MULTIPLIER
++    val titleStyle = MaterialTheme.typography.displaySmall.copy(
++        fontFamily = FontFamily.SansSerif,
++        fontWeight = FontWeight.Light,
++    )
+ 
+     Card(
+         modifier = modifier.fillMaxWidth(),
+@@ -244,30 +212,13 @@ fun UpdaterCard(
+                 ),
+         ) {
+             Column(modifier = Modifier.fillMaxWidth()) {
+-                Row(
++                Text(
++                    text = stringResource(R.string.surfacelineage_version, buildVersion),
++                    style = titleStyle,
+                     modifier = Modifier
+                         .fillMaxWidth()
+                         .padding(SettingsDimension.paddingLarge),
+-                ) {
+-                    Image(
+-                        painter = painterResource(R.drawable.lineage_mark_tight),
+-                        contentDescription = stringResource(R.string.brand_name),
+-                        modifier = Modifier
+-                            .width(markWidth)
+-                            .alignBy { it.measuredHeight },
+-                        contentScale = ContentScale.FillWidth,
+-                        // Brand guide: "Use white when on dark backgrounds".
+-                        colorFilter = ColorFilter.tint(onBrandColor),
+-                    )
+-
+-                    Spacer(modifier = Modifier.width(markWidth * VERSION_MARK_SPACING_RATIO))
+-
+-                    Text(
+-                        text = buildVersion,
+-                        style = versionStyle,
+-                        modifier = Modifier.alignByBaseline(),
+-                    )
+-                }
++                )
+ 
+                 Spacer(modifier = Modifier.height(SettingsSpace.medium5))
+ 
 diff --git a/app/src/main/java/org/lineageos/updater/notifications/NotificationHelper.kt b/app/src/main/java/org/lineageos/updater/notifications/NotificationHelper.kt
 index 47489ac..bd494b5 100644
 --- a/app/src/main/java/org/lineageos/updater/notifications/NotificationHelper.kt
