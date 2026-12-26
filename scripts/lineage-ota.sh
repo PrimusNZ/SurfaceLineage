@@ -4,6 +4,7 @@
 # before the build (device/microsoft/surface-common/config.mk) and can be changed in the app.
 # It's labelled unstable, so only tablets that opted in to unstable updates are offered it. Once it's
 # tested, scripts/ota_channel.py stable labels it stable, for every tablet.
+# The newest 5 stable and 5 unstable updates are kept in the folder.
 # It is a full update, so it installs over any older build. It's signed with Android's public test key.
 # Usage: scripts/lineage-ota.sh [out-folder]   (default: ../out)
 # Run after scripts/lineage-build.sh.
@@ -83,7 +84,7 @@ path = os.path.join(out, name)
 shutil.copyfile(package, path + ".part")
 os.chmod(path + ".part", 0o644)
 os.replace(path + ".part", path)
-# Updates whose zip was deleted leave the list
+# Updates whose zip is gone leave the list, and old updates are deleted
 ota_channel.save(out, [update] + [u for u in ota_channel.load(out) if u["files"][0]["filename"] != name])
 print(f"update (unstable): {os.path.join(out, name)} ({os.path.getsize(package) >> 20} MiB)")
 print(f"list:   {os.path.join(out, 'updates.json')}")

@@ -173,8 +173,8 @@ data partition on the first start from the drive.
 
 ### Updating an installed tablet
 
-An installed tablet can update itself over the network. This is new and has not been tested on a tablet
-yet. SurfaceLineage has no update server: you build the updates and share them from any web server.
+An installed tablet can update itself over the network. SurfaceLineage has no update server: you build the
+updates and share them from any web server.
 
 ```sh
 scripts/lineage-build.sh             # build the newer version
@@ -200,8 +200,11 @@ after an update.
 New updates are labelled **unstable**. Only tablets with **Unstable updates** turned on in the Updater's
 System update preferences are offered them; it's off by default. Labelling an update **stable** offers it to
 every tablet, without building it again. `scripts/ota_channel.py` alone lists the updates and their labels,
-and `scripts/ota_channel.py stable|unstable <zip>` changes an older one. A tablet that
-already runs an unstable version keeps it until it's offered a newer update.
+and `scripts/ota_channel.py stable|unstable <zip>` changes an older one. A tablet that already runs an
+unstable version keeps it until it's offered a newer update.
+
+The folder keeps the newest 5 stable and 5 unstable updates. When a new update or a changed label makes
+more than that, the oldest leave the list and their zips are deleted.
 
 `../out` also holds disk images, kernels and any boot logs you saved. If others can reach the web server,
 share only `updates.json` and the `surfacelineage-*.zip` files.
