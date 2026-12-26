@@ -27,7 +27,7 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Wi-Fi | ✅ | Working |
 | Wi-Fi MAC address in Settings | ✅ | Working |
 | Cameras (front and rear) | ✅ | Working |
-| Camera video recording | ❔ | Untested |
+| Camera video recording | ✅ | Working |
 | Infrared camera | ❌ | Not supported - See [Infrared camera](#infrared-camera) |
 | Battery | ✅ | Working |
 | Battery capacity in Settings | ✅ | Working |
