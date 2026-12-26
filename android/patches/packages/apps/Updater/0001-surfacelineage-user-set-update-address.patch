@@ -245,13 +245,13 @@ index 2f1407f..7aa668d 100644
      }
  }
 diff --git a/app/src/main/java/org/lineageos/updater/deviceinfo/DeviceInfoBanner.kt b/app/src/main/java/org/lineageos/updater/deviceinfo/DeviceInfoBanner.kt
-index 4ecc2fc..cd30bfa 100644
+index 7fd2dd2..abd18c7 100644
 --- a/app/src/main/java/org/lineageos/updater/deviceinfo/DeviceInfoBanner.kt
 +++ b/app/src/main/java/org/lineageos/updater/deviceinfo/DeviceInfoBanner.kt
-@@ -10,11 +10,8 @@ import android.icu.text.DateFormat
+@@ -9,11 +9,8 @@ import android.content.res.Configuration
+ import android.icu.text.DateFormat
  import android.icu.util.TimeZone
  import androidx.compose.foundation.layout.Column
- import androidx.compose.foundation.layout.PaddingValues
 -import androidx.compose.foundation.layout.Spacer
  import androidx.compose.foundation.layout.fillMaxWidth
 -import androidx.compose.foundation.layout.height
@@ -260,7 +260,7 @@ index 4ecc2fc..cd30bfa 100644
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.remember
  import androidx.compose.ui.Modifier
-@@ -23,11 +20,8 @@ import androidx.compose.ui.platform.LocalContext
+@@ -22,11 +19,8 @@ import androidx.compose.ui.platform.LocalContext
  import androidx.compose.ui.tooling.preview.Preview
  import com.android.settingslib.spa.debug.UiModePreviews
  import com.android.settingslib.spa.framework.theme.SettingsDimension
@@ -269,13 +269,23 @@ index 4ecc2fc..cd30bfa 100644
  import com.android.settingslib.spa.framework.theme.SettingsTheme
 -import org.lineageos.updater.deviceinfo.actions.DeviceInfoActionButtons
 -import org.lineageos.updater.deviceinfo.actions.DeviceInfoTvAction
- import org.lineageos.updater.ui.tv.isTelevision
  import org.lineageos.updater.util.StringUtil
  import java.util.Date
-@@ -86,22 +80,9 @@ fun DeviceInfoBanner(
+ 
+@@ -63,9 +57,6 @@ fun DeviceInfoBanner(
+     securityPatch: String,
+     modifier: Modifier = Modifier,
+ ) {
+-    val uiMode = LocalConfiguration.current.uiMode
+-    val isTv = (uiMode and Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION
+-
+     Column(
+         modifier = modifier
+             .fillMaxWidth()
+@@ -77,22 +68,8 @@ fun DeviceInfoBanner(
+             buildDate = buildDate,
              securityPatch = securityPatch,
              modifier = Modifier.fillMaxWidth(),
-             compact = isTv,
 -            shape = if (isTv) {
 -                CornerExtraLarge1
 -            } else {
@@ -286,7 +296,7 @@ index 4ecc2fc..cd30bfa 100644
 -            },
 +            shape = CornerExtraLarge1,
          )
- 
+-
 -        if (!isTv) {
 -            Spacer(modifier = Modifier.height(SettingsDimension.paddingTiny))
 -            DeviceInfoActionButtons()
@@ -297,10 +307,10 @@ index 4ecc2fc..cd30bfa 100644
  }
  
 diff --git a/app/src/main/java/org/lineageos/updater/preferences/PreferencesScreen.kt b/app/src/main/java/org/lineageos/updater/preferences/PreferencesScreen.kt
-index b569de1..7f29622 100644
+index 4f3a2a4..44209a3 100644
 --- a/app/src/main/java/org/lineageos/updater/preferences/PreferencesScreen.kt
 +++ b/app/src/main/java/org/lineageos/updater/preferences/PreferencesScreen.kt
-@@ -108,6 +108,8 @@ private fun PreferencesContent(
+@@ -78,6 +78,8 @@ private fun PreferencesContent(
          }
      }
  
@@ -430,18 +440,6 @@ index 0000000..d543ca9
 +        },
 +    )
 +}
-diff --git a/app/src/main/java/org/lineageos/updater/ui/tv/TvUpdatesScreen.kt b/app/src/main/java/org/lineageos/updater/ui/tv/TvUpdatesScreen.kt
-index 4d5df6f..9ca4a2a 100644
---- a/app/src/main/java/org/lineageos/updater/ui/tv/TvUpdatesScreen.kt
-+++ b/app/src/main/java/org/lineageos/updater/ui/tv/TvUpdatesScreen.kt
-@@ -141,6 +141,7 @@ private fun TvUpdatesList(
-     val checkSummary = when (checkUiState.displayedState) {
-         UpdatesCheckState.Checking -> stringResource(R.string.checking_for_updates)
-         UpdatesCheckState.NoInternet -> stringResource(R.string.check_your_internet_connection)
-+        UpdatesCheckState.NoAddress -> stringResource(R.string.update_address_missing)
-         UpdatesCheckState.Error -> stringResource(R.string.updates_check_failed)
-         UpdatesCheckState.Idle -> remember(checkModel.lastCheckedTimestamp) {
-             formatLastCheckedText(context, checkModel.lastCheckedTimestamp)
 diff --git a/app/src/main/java/org/lineageos/updater/updates/state/UpdateItemStateMapper.kt b/app/src/main/java/org/lineageos/updater/updates/state/UpdateItemStateMapper.kt
 index 1b97368..6640053 100644
 --- a/app/src/main/java/org/lineageos/updater/updates/state/UpdateItemStateMapper.kt
@@ -457,7 +455,7 @@ index 1b97368..6640053 100644
          )
  
 diff --git a/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheck.kt b/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheck.kt
-index 91b2618..d1437a1 100644
+index 9609642..5cde229 100644
 --- a/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheck.kt
 +++ b/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheck.kt
 @@ -52,6 +52,7 @@ sealed interface UpdatesCheckState {
