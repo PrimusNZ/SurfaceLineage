@@ -147,6 +147,19 @@ index b012b2d..5ca80cf 100644
      }
  
      public void cancel() {
+diff --git a/app/src/main/java/org/lineageos/updater/controller/UpdaterService.java b/app/src/main/java/org/lineageos/updater/controller/UpdaterService.java
+index 58eb810..87fee3a 100644
+--- a/app/src/main/java/org/lineageos/updater/controller/UpdaterService.java
++++ b/app/src/main/java/org/lineageos/updater/controller/UpdaterService.java
+@@ -497,7 +497,7 @@ public class UpdaterService extends Service {
+     private void setNotificationTitle(Update update) {
+         String buildDate = StringUtil.getDateLocalizedUTC(this,
+                 FormatStyle.MEDIUM, update.getTimestamp());
+-        String buildInfo = getString(R.string.list_build_version_date,
++        String buildInfo = getString(R.string.surfacelineage_version_date,
+                 update.getVersion(), buildDate);
+         mNotificationStyle.setBigContentTitle(buildInfo);
+         mNotificationBuilder.setContentTitle(buildInfo);
 diff --git a/app/src/main/java/org/lineageos/updater/data/Update.kt b/app/src/main/java/org/lineageos/updater/data/Update.kt
 index 194dc02..739aaf0 100644
 --- a/app/src/main/java/org/lineageos/updater/data/Update.kt
@@ -454,12 +467,15 @@ index 7fd2dd2..abd18c7 100644
  }
  
 diff --git a/app/src/main/java/org/lineageos/updater/notifications/NotificationHelper.kt b/app/src/main/java/org/lineageos/updater/notifications/NotificationHelper.kt
-index 47489ac..b768cc0 100644
+index 47489ac..bd494b5 100644
 --- a/app/src/main/java/org/lineageos/updater/notifications/NotificationHelper.kt
 +++ b/app/src/main/java/org/lineageos/updater/notifications/NotificationHelper.kt
-@@ -80,6 +80,7 @@ class NotificationHelper(context: Context) {
+@@ -78,8 +78,9 @@ class NotificationHelper(context: Context) {
+             installTimestamp,
+         )
          val buildInfo = appContext.getString(
-             R.string.list_build_version_date, DeviceInfoUtils.buildVersion, buildDate,
+-            R.string.list_build_version_date, DeviceInfoUtils.buildVersion, buildDate,
++            R.string.surfacelineage_version_date, DeviceInfoUtils.buildVersion, buildDate,
          )
 +        val message = appContext.getString(R.string.update_failed_went_back, buildInfo)
          val intent = PendingIntent.getActivity(
@@ -625,8 +641,21 @@ index 0000000..fd542de
 +        },
 +    )
 +}
+diff --git a/app/src/main/java/org/lineageos/updater/updates/action/UpdateActionHandler.kt b/app/src/main/java/org/lineageos/updater/updates/action/UpdateActionHandler.kt
+index 8c0ab12..70f1def 100644
+--- a/app/src/main/java/org/lineageos/updater/updates/action/UpdateActionHandler.kt
++++ b/app/src/main/java/org/lineageos/updater/updates/action/UpdateActionHandler.kt
+@@ -250,7 +250,7 @@ class UpdateActionHandler(
+             update.timestamp,
+         )
+         val buildInfoText = activity.getString(
+-            R.string.list_build_version_date,
++            R.string.surfacelineage_version_date,
+             update.version,
+             buildDate,
+         )
 diff --git a/app/src/main/java/org/lineageos/updater/updates/state/UpdateItemStateMapper.kt b/app/src/main/java/org/lineageos/updater/updates/state/UpdateItemStateMapper.kt
-index 1b97368..5e4108d 100644
+index 1b97368..9deda88 100644
 --- a/app/src/main/java/org/lineageos/updater/updates/state/UpdateItemStateMapper.kt
 +++ b/app/src/main/java/org/lineageos/updater/updates/state/UpdateItemStateMapper.kt
 @@ -159,9 +159,6 @@ class UpdateItemStateMapper(
@@ -639,9 +668,12 @@ index 1b97368..5e4108d 100644
              },
          )
  
-@@ -172,7 +169,11 @@ class UpdateItemStateMapper(
+@@ -170,9 +167,13 @@ class UpdateItemStateMapper(
+             isLocal = state.isFullyDownloaded,
+             buildDate = StringUtil.formatBuildDate(context, update.timestamp),
              buildVersion = context.getString(
-                 R.string.list_build_version,
+-                R.string.list_build_version,
++                R.string.surfacelineage_version,
                  update.version,
 -            ),
 +            ) + if (update.type == Update.TYPE_UNSTABLE) {
@@ -696,9 +728,18 @@ index 49dce2a..1bcde19 100644
                  application.appStateRepository.setLastCheckedTimestamp(fetchedAt)
              }
 diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
-index df56e15..4e7e7ae 100644
+index df56e15..25e1342 100644
 --- a/app/src/main/res/values/strings.xml
 +++ b/app/src/main/res/values/strings.xml
+@@ -16,7 +16,7 @@
+ 
+     <!-- Directory where the downloads will be exported to.
+          The path is relative to the root of the external storage.-->
+-    <string name="export_path" translatable="false">LineageOS updates/</string>
++    <string name="export_path" translatable="false">SurfaceLineage updates/</string>
+ 
+     <!--
+         Optional placeholders replaced at runtime:
 @@ -24,7 +24,6 @@
            {type} - Build type
            {incr} - Incremental version
@@ -711,7 +752,7 @@ index df56e15..4e7e7ae 100644
      <string name="download_switch_confirm_title">Pause active download?</string>
      <string name="download_switch_confirm_message">Another update is currently downloading. Starting this one will pause the other.</string>
      <string name="update_failed_notification">Update failed</string>
-+    <string name="update_failed_went_back"><xliff:g id="build" example="LineageOS 24.0 - Dec 26, 2026">%1$s</xliff:g> didn\'t start, so the tablet went back to the version it had. Your apps and files are as they were before.</string>
++    <string name="update_failed_went_back"><xliff:g id="build" example="SurfaceLineage 24.0 - Dec 26, 2026">%1$s</xliff:g> didn\'t start, so the tablet went back to the version it had. Your apps and files are as they were before.</string>
      <string name="installation_suspended_notification">Installation suspended</string>
  
      <string name="new_updates_found_title">New updates</string>
@@ -735,3 +776,21 @@ index df56e15..4e7e7ae 100644
      <!-- Background sync -->
      <string name="pref_category_background_sync">Background sync</string>
      <string name="menu_auto_updates_check">Periodically check for updates</string>
+@@ -112,7 +125,7 @@
+     <string name="header_android_version">Android <xliff:g id="version" example="16">%1$s</xliff:g></string>
+ 
+     <!-- Banner -->
+-    <string name="brand_name" translatable="false">LineageOS</string>
++    <string name="brand_name" translatable="false">SurfaceLineage</string>
+     <string name="header_build_version" translatable="false">LineageOS <xliff:g id="version" example="23.2">%1$s</xliff:g></string>
+     <string name="build_date">Build date</string>
+     <string name="security_update">Security update</string>
+@@ -126,6 +139,8 @@
+     <string name="updates_zero_state_title">No updates available</string>
+     <string name="updates_zero_state_description">New builds for this device will appear here when available.</string>
+ 
++    <string name="surfacelineage_version" translatable="false">SurfaceLineage <xliff:g id="version" example="24.0">%1$s</xliff:g></string>
++    <string name="surfacelineage_version_date" translatable="false">SurfaceLineage <xliff:g id="version" example="24.0">%1$s</xliff:g> - <xliff:g id="date" example="December 26, 2026">%2$s</xliff:g></string>
+     <string name="list_build_version">LineageOS <xliff:g id="version" example="14.1">%1$s</xliff:g></string>
+     <string name="list_build_version_date">LineageOS <xliff:g id="version" example="14.1">%1$s</xliff:g> - <xliff:g id="date" example="July 11, 2017">%2$s</xliff:g></string>
+     <string name="list_update_size">Update size: <xliff:g id="size" example="1.34 GB">%1$s</xliff:g></string>
