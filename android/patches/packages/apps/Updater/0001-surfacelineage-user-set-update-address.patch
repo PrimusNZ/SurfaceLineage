@@ -672,7 +672,7 @@ index 8e2ff5b..2a09d0b 100644
          downloadUrl = file.url,
          version = version,
 diff --git a/app/src/main/java/org/lineageos/updater/data/source/network/UpdatesNetworkDataSource.kt b/app/src/main/java/org/lineageos/updater/data/source/network/UpdatesNetworkDataSource.kt
-index 2f1407f..7aa668d 100644
+index 2f1407f..13575ad 100644
 --- a/app/src/main/java/org/lineageos/updater/data/source/network/UpdatesNetworkDataSource.kt
 +++ b/app/src/main/java/org/lineageos/updater/data/source/network/UpdatesNetworkDataSource.kt
 @@ -4,38 +4,32 @@
@@ -704,7 +704,7 @@ index 2f1407f..7aa668d 100644
 -                .replace("{type}", DeviceInfoUtils.releaseType.lowercase())
 -                .replace("{incr}", DeviceInfoUtils.buildVersionIncremental)
 -        }
-+private const val UPDATES_LIST_NAME = "updates.json"
++private const val UPDATES_LIST_NAME = "updates-signed.json"
  
 +class UpdatesNetworkDataSource {
      private val client = OkHttpClient.Builder()
@@ -714,8 +714,8 @@ index 2f1407f..7aa668d 100644
  
 -    fun fetchUpdates(): List<NetworkUpdate> {
 +    /**
-+     * Fetches the list of updates from [address]: a folder that holds updates.json, or the address of
-+     * the list itself (ending in .json, or using the {device}, {type} or {incr} placeholders).
++     * Fetches the list of updates from [address]: a folder that holds updates-signed.json, or the address
++     * of the list itself (ending in .json, or using the {device}, {type} or {incr} placeholders).
 +     * Update files may be given relative to the list.
 +     */
 +    fun fetchUpdates(address: String): List<NetworkUpdate> {
@@ -1453,7 +1453,7 @@ index 49dce2a..11fe186 100644
  
          @JvmStatic
 diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
-index df56e15..137ba30 100644
+index df56e15..b18c7a8 100644
 --- a/app/src/main/res/values/strings.xml
 +++ b/app/src/main/res/values/strings.xml
 @@ -16,7 +16,7 @@
@@ -1489,9 +1489,9 @@ index df56e15..137ba30 100644
 +    <string name="pref_category_update_address">Update source</string>
 +    <string name="update_address">Update address</string>
 +    <string name="update_address_summary_unset">Not set. SurfaceLineage has no update server of its own.</string>
-+    <string name="update_address_dialog_message">The web address of a folder with SurfaceLineage updates you built. Only use an address you trust: the tablet can\'t check who made an update.</string>
++    <string name="update_address_dialog_message">The web address of a folder with SurfaceLineage updates you built. The tablet only installs updates signed with the same key as its current system.</string>
 +    <string name="update_address_dialog_hint" translatable="false">https://example.com/updates</string>
-+    <string name="update_address_http_warning">This address isn\'t encrypted, so others on the network could change an update. Only use it on a network you trust.</string>
++    <string name="update_address_http_warning">This address isn\'t encrypted, so others on the network can see or block updates. Only use it on a network you trust.</string>
 +    <string name="update_address_invalid">Enter a full address that starts with https:// or http://</string>
 +    <string name="unstable_updates">Unstable updates</string>
 +    <string name="unstable_updates_summary">Also offer updates that are still being tested. They may not work properly.</string>

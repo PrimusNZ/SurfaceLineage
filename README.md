@@ -97,6 +97,7 @@ Sources and build output are kept next to this repository, not inside it:
 | `../lineage` | LineageOS source and build output | `LINEAGE_DIR` |
 | `../out` | Finished kernels and images | |
 | `../work` | Temporary files and downloads | |
+| `../keys` | Your private signing keys | `KEYS_DIR` |
 
 ## Building
 
@@ -113,7 +114,30 @@ Run `kernel-test-usb.sh` at least once, even if you don't use its image: it also
 firmware, systemd-boot and mtools that the Android steps need. `lineage-stage-kernel.sh` downloads the
 Skylake display and camera firmware from [linux-firmware](https://gitlab.com/kernel-firmware/linux-firmware).
 
-### 2. Android
+### 2. Signing keys
+
+Make your own signing keys once, before the first Android build. The name says who made the image, and
+anyone who has the image can read it.
+
+```sh
+scripts/make-keys.sh <your-name>      # for example your GitHub name; needs openssl
+```
+
+This writes the keys to `../keys`, outside the repository. `lineage-build.sh` signs Android and its apps with
+them, and `lineage-ota.sh` signs updates.
+
+- **Keep them private.** The `.pk8` files have no password. Anyone who has them can make updates that your
+  tablets accept. Never put them on GitHub, or in `../out` if you share that folder.
+- **Back up the folder** on another drive or computer. A tablet only installs updates signed with the key
+  its current system has. If you lose the keys, or make new ones, installed tablets have to be reinstalled
+  from USB, which erases them.
+
+For the same reason, a tablet with someone else's build can't take updates from yours: install yours from USB.
+
+Without keys, the build uses Android's public test keys, which anyone can sign with. Don't use such a build
+for more than a test.
+
+### 3. Android
 
 ```sh
 scripts/lineage-sync.sh           # download LineageOS 24.0
@@ -137,7 +161,7 @@ keyboard. Don't share images or updates that contain Gboard: it isn't licensed f
 
 `scripts/image-compress.sh` makes an optional `.img.xz` copy for sharing.
 
-### 3. USB stick
+### 4. USB stick
 
 ```sh
 scripts/write-usb.sh <image>
@@ -193,7 +217,7 @@ scripts/lineage-ota.sh -c "Test camera support"     # make the update in ../out,
 scripts/ota_channel.py stable -c "Fix the camera"   # once it's tested, offer it to every tablet
 ```
 
-The folder then holds the update zip and `updates.json`, the list the tablet reads. Share it with a web
+The folder then holds the update zip and `updates-signed.json`, the list the tablet reads. Share it with a web
 server that supports range requests, such as nginx, Apache or Caddy (Python's `http.server` doesn't).
 The Updater app is only in the build if you set the folder's web address before building. To do that, create
 `config.local.mk` in `device/microsoft/surface-common/` with the line below. Git ignores the file, so the
@@ -227,11 +251,16 @@ on the tablet. **Channel** in the panel says whether that version is stable or u
 The folder keeps the newest 5 stable and 5 unstable updates. When a new update or a changed label makes
 more than that, the oldest leave the list and their zips are deleted.
 
-`../out` also holds disk images, kernels and any boot logs you saved. If others can reach the web server,
-share only `updates.json` and the `surfacelineage-*.zip` files.
+A tablet whose build has Android's public test keys can move to your keys without a reinstall. Make one update
+with `scripts/lineage-ota.sh -m`, from a build with your keys. This migration update is signed with the test
+key, so the tablet installs it, and from then on the tablet only accepts your key. Builds with the test keys
+read `updates.json`, where the migration update stays for good. It doesn't count towards the 5.
 
-Updates are signed with Android's public test key, so the tablet can't tell who made one. Only use an
-address you trust, and use `https://` for anything outside your own network.
+`../out` also holds disk images, kernels and any boot logs you saved. If others can reach the web server,
+share only `updates-signed.json`, `updates.json` and the `surfacelineage-*.zip` files.
+
+Updates are signed with your key, so a changed update, or one made by anyone else, is refused. Use `https://`
+for anything outside your own network, so that nobody can see or block your updates.
 
 The internal drive has room for two copies of the system. An update goes to the unused copy while you
 keep using the tablet, and restarting tries it. If it crashes, or doesn't start fully within 5 minutes, the
