@@ -11,7 +11,6 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Touchscreen (N-trig, 1b96:1b05) | ✅ | Working |
 | Pen | ❔ | Untested |
 | Type Cover (045e:07e8) | ✅ | Working |
-| Type Cover in the boot menu | ✅ | Working |
 | Power button | ✅ | Working |
 | Windows button | ✅ | Working |
 | Volume buttons | ✅ | Working |
@@ -34,7 +33,6 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Automatic time zone | ✅ | Working |
 | Suspend | ❌ | The Wi-Fi driver fails to suspend, so suspend is turned off - See [Suspend](#suspend) |
 | Dock (USB Ethernet, DisplayPort) | ❔ | Untested |
-| Touch in the boot menu | ✅ | Working |
 | Install to the internal drive | ✅ | Working |
 
 ## Known Issues

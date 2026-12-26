@@ -632,7 +632,7 @@ public class InstallerActivity extends Activity {
         String msg;
         if (work < 100) msg = "Checking the drive";
         else if (work < 300) msg = "Removing the old partitions";
-        else if (work < 550) msg = "Installing the boot menu";
+        else if (work < 550) msg = "Installing the boot loader";
         else if (work < setup) msg = "Preparing the data partitions";
         else if (work < setup + copy) msg = "Copying the system (" + (int) (work - setup) + " of 8192 MB)";
         else if (work < setup + copy + check)

@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Assemble a bootable SurfaceLineage disk image (raw GPT) from a LineageOS build:
-#   1 EFI      FAT32: rEFInd, kernel, initramfs (vendor + generic ramdisk), bootconfig per entry
+#   1 EFI      FAT32: systemd-boot, kernel, initramfs (vendor + generic ramdisk), bootconfig per entry
 #   2 misc     boot control / bootloader messages
 #   3 metadata ext4 (metadata encryption, Virtual A/B state)
 #   4 super    dynamic partitions (system, system_ext, product, vendor, vendor_dlkm, system_dlkm; single slot)
 #   5 userdata formatted by Android on first boot
-# rEFInd boot menu (touch: tap an entry; each has its own icon; first entry after 5 s if untouched):
-#   SurfaceLineage                  Intel graphics (Mesa)
-#   SurfaceLineage (safe graphics)  SwiftShader, serial console on ttyS0 (VMs, unsupported GPUs)
-#   SurfaceLineage (debug)          Intel graphics, verbose kernel log
+# systemd-boot starts Android straight away, with no boot menu. Three boot entries are on the disk;
+# loader/loader.conf names the one that starts (scripts/usb-set-entry.sh changes it on a stick):
+#   surfacelineage        Intel graphics (Mesa); the default
+#   surfacelineage-safe   SwiftShader, serial console on ttyS0 (VMs, unsupported GPUs)
+#   surfacelineage-debug  Intel graphics, verbose kernel log
 # Every entry saves boot logs to /metadata/bootlog (userdebug).
 # SELinux permissive until hardware bring-up is done (policy kept); single slot, no A/B.
 # Usage: scripts/lineage-image.sh [out-image] [userdata-GiB]
@@ -21,23 +22,12 @@ HOSTBIN="$TREE/out/host/linux-x86/bin"
 IMG="${1:-$TOP/out/android/surfacelineage.img}"
 USERDATA_GB="${2:-4}"
 WORK="${WORK_DIR:-$TOP/work/lineage-image}"
-# rEFInd from Debian's archive (apt-get download verifies it against the signed repository);
-# version and package checksum pinned here.
-REFIND_DEB_VERSION=0.14.2-2.1
-REFIND_DEB_SHA256=c0362e67b8926d1bcb515cda8bff8aebdc4376bf008fba9c7a440a184840a8b6
-REFIND_DIR="$TOP/work/refind"
-REFIND="$REFIND_DIR/x/usr/share/refind/refind"
-if [ ! -f "$REFIND/refind_x64.efi" ]; then
-  mkdir -p "$REFIND_DIR"
-  (cd "$REFIND_DIR" && apt-get download "refind=$REFIND_DEB_VERSION")
-  echo "$REFIND_DEB_SHA256  $REFIND_DIR/refind_${REFIND_DEB_VERSION}_amd64.deb" | sha256sum -c --status \
-    || { echo "rEFInd package checksum mismatch"; exit 1; }
-  dpkg-deb -x "$REFIND_DIR/refind_${REFIND_DEB_VERSION}_amd64.deb" "$REFIND_DIR/x"
-fi
+# systemd-boot (Debian's systemd-boot-efi), unpacked by scripts/kernel-test-usb.sh
+SDBOOT="$(find "$TOP/work/test-usb/sysroot" -name systemd-bootx64.efi 2>/dev/null | head -1)"
 MT="$TOP/work/test-usb/sysroot/usr/bin"
 export MTOOLS_SKIP_CHECK=1
 for f in kernel vendor_ramdisk.img ramdisk.img super.img; do [ -e "$P/$f" ] || { echo "missing $P/$f (build first)"; exit 1; }; done
-[ -x "$MT/mcopy" ] || { echo "mtools not found: run scripts/kernel-test-usb.sh once"; exit 1; }
+[ -n "$SDBOOT" ] && [ -x "$MT/mcopy" ] || { echo "systemd-boot/mtools not found: run scripts/kernel-test-usb.sh once"; exit 1; }
 
 ESP_MB=512; MISC_MB=4; META_MB=64
 SUPER_BYTES=$(sed -n 's/^BOARD_SUPER_PARTITION_SIZE := //p' "$REPO_ROOT/device/microsoft/surface-common/BoardConfigCommon.mk")
@@ -79,11 +69,8 @@ bootconfig "$WORK/bootconfig-debug.img" intel
 # ESP
 E="$WORK/esp.img"
 mkfs.fat -F 32 -n SLBOOT -C "$E" $((ESP_MB * 1024)) >/dev/null
-"$MT/mmd" -i "$E" ::/EFI ::/EFI/BOOT ::/surfacelineage
-"$MT/mcopy" -i "$E" "$REFIND/refind_x64.efi" ::/EFI/BOOT/BOOTX64.EFI
-"$MT/mcopy" -s -i "$E" "$REFIND/icons" ::/EFI/BOOT/
-"$MT/mcopy" -i "$E" "$REPO_ROOT"/boot/refind-icons/*.png ::/EFI/BOOT/icons/
-"$MT/mcopy" -i "$E" "$REPO_ROOT"/boot/refind-background.png ::/EFI/BOOT/background.png
+"$MT/mmd" -i "$E" ::/EFI ::/EFI/BOOT ::/loader ::/loader/entries ::/surfacelineage
+"$MT/mcopy" -i "$E" "$SDBOOT" ::/EFI/BOOT/BOOTX64.EFI
 "$MT/mcopy" -i "$E" "$P/kernel" ::/surfacelineage/kernel
 # One initramfs: the vendor ramdisk (first stage, fstab, SATA modules) followed by the generic ramdisk,
 # as one cpio in a single legacy-LZ4 stream. Two separately compressed ramdisks loaded back to back
@@ -95,44 +82,35 @@ cat "$WORK/vendor_ramdisk.cpio" "$WORK/ramdisk.cpio" | "$HOSTBIN/lz4" -l -12 --f
 "$MT/mcopy" -i "$E" "$WORK/bootconfig-intel.img" ::/surfacelineage/bootconfig-intel.img
 "$MT/mcopy" -i "$E" "$WORK/bootconfig-safe.img" ::/surfacelineage/bootconfig-safe.img
 "$MT/mcopy" -i "$E" "$WORK/bootconfig-debug.img" ::/surfacelineage/bootconfig-debug.img
-# rEFInd menu. Each entry passes both initrds in its options, the combined initramfs first and the
-# entry's bootconfig last (the kernel's EFI stub loads every initrd= in order, and Android finds the
-# bootconfig at the very end). Don't add an "initrd" line as well: rEFInd then loads that file in a
-# way the kernel ignores, and the kernel panics with no initramfs.
-# Touch mode: tap an entry. rEFInd shows no entry names in touch mode, so each entry has its own
-# icon (boot/refind-icons). Background: boot/refind-background.png (made for this project),
-# scaled to fill the screen; the keyboard hints are hidden. No showtools line: this rEFInd adds
-# it to its built-in tools instead of replacing them, which shows every tool twice.
-# default_selection 1 always picks the first entry.
-cat > "$WORK/refind.conf" <<EOF
-timeout 5
-enable_touch
-hideui badges,hints
-banner background.png
-banner_scale fillscreen
-use_nvram false
-scanfor manual
-default_selection 1
-
-menuentry "SurfaceLineage" {
-    icon /EFI/BOOT/icons/os_surfacelineage.png
-    loader /surfacelineage/kernel
-    options "initrd=\\surfacelineage\\initramfs.img initrd=\\surfacelineage\\bootconfig-intel.img $CMDLINE"
-}
-
-menuentry "SurfaceLineage (safe graphics)" {
-    icon /EFI/BOOT/icons/os_surfacelineage_safe.png
-    loader /surfacelineage/kernel
-    options "initrd=\\surfacelineage\\initramfs.img initrd=\\surfacelineage\\bootconfig-safe.img $CMDLINE 8250.nr_uarts=4 console=ttyS0,115200 earlycon"
-}
-
-menuentry "SurfaceLineage (debug)" {
-    icon /EFI/BOOT/icons/os_surfacelineage_debug.png
-    loader /surfacelineage/kernel
-    options "initrd=\\surfacelineage\\initramfs.img initrd=\\surfacelineage\\bootconfig-debug.img $CMDLINE loglevel=7 ignore_loglevel"
-}
+# systemd-boot entries. Each loads the combined initramfs first and its bootconfig last (Android
+# finds the bootconfig at the very end of the loaded initrds).
+# menu-disabled: never show a menu and ignore keys. With a merely hidden menu, holding Volume Down to
+# start from the stick would count as a key press and open it.
+cat > "$WORK/loader.conf" <<EOF
+default surfacelineage.conf
+timeout menu-disabled
+console-mode keep
+auto-entries no
+auto-firmware no
+editor no
 EOF
-"$MT/mcopy" -i "$E" "$WORK/refind.conf" ::/EFI/BOOT/refind.conf
+entry() { # <file name> <title> <bootconfig> <kernel options>
+  cat > "$WORK/$1.conf" <<EOF
+title   $2
+version $KREL
+linux   /surfacelineage/kernel
+initrd  /surfacelineage/initramfs.img
+initrd  /surfacelineage/$3
+options $4
+EOF
+  "$MT/mcopy" -i "$E" "$WORK/$1.conf" "::/loader/entries/$1.conf"
+}
+entry surfacelineage "SurfaceLineage" bootconfig-intel.img "$CMDLINE"
+entry surfacelineage-safe "SurfaceLineage (safe graphics)" bootconfig-safe.img \
+  "$CMDLINE 8250.nr_uarts=4 console=ttyS0,115200 earlycon"
+entry surfacelineage-debug "SurfaceLineage (debug)" bootconfig-debug.img \
+  "$CMDLINE loglevel=7 ignore_loglevel"
+"$MT/mcopy" -i "$E" "$WORK/loader.conf" ::/loader/loader.conf
 
 # metadata (ext4) and super (unsparsed)
 "$HOSTBIN/mke2fs" -q -t ext4 -b 4096 -L metadata "$WORK/metadata.img" "${META_MB}M"

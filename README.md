@@ -23,7 +23,7 @@ not start, and hardware damage.
 
 **No affiliation:** SurfaceLineage is an independent, unofficial project. It is not affiliated with,
 endorsed by, sponsored by or supported by Microsoft, Google, Intel, Anthropic, LineageOS, the
-Android Open Source Project, linux-surface, KernelSU, Mesa, rEFInd or any other company or project
+Android Open Source Project, linux-surface, KernelSU, Mesa, systemd or any other company or project
 whose work it uses or mentions. Please do not report SurfaceLineage problems to them; report them to
 this project instead. All product names, logos and trademarks belong to their respective owners, and
 are used only to identify the hardware and software involved.
@@ -61,7 +61,6 @@ Planned work is in [docs/deferred-tasks.md](docs/deferred-tasks.md).
 
 | Path | What |
 |---|---|
-| `boot/refind-icons/` | Boot menu icons, one per entry |
 | `android/patches/` | Patches to LineageOS source projects, in folders named after the project path |
 | `config/target-usb.conf` | The only USB stick the scripts may write to |
 | `device/microsoft/` | Android device tree. `surface-common/` holds the configuration, services, overlays and SELinux policy shared by all Surface models |
@@ -106,8 +105,7 @@ scripts/kernel-test-usb.sh   # build the kernel test image
 ```
 
 Run `kernel-test-usb.sh` at least once, even if you don't use its image: it also downloads the Marvell
-firmware and mtools that the Android steps need. The Android image step downloads the rEFInd boot
-menu from Debian's package archive the first time it runs, and `lineage-stage-kernel.sh` downloads the
+firmware, systemd-boot and mtools that the Android steps need. `lineage-stage-kernel.sh` downloads the
 Skylake display firmware from [linux-firmware](https://gitlab.com/kernel-firmware/linux-firmware).
 
 ### 2. Android
@@ -139,21 +137,20 @@ file.
 
 ## Booting on a Surface
 
-Turn Secure Boot off, then hold Volume Down while pressing Power to boot from the stick. The boot menu
-(rEFInd) is used by touch: tap an entry to start it. rEFInd shows no entry names in touch mode, so each
-entry has its own icon. If nothing is tapped it may start the first entry after 5 seconds. It has three
-entries:
+Turn Secure Boot off, then hold Volume Down while pressing Power to boot from the stick. Android starts
+straight away: the boot loader (systemd-boot) shows no menu. The stick has three boot entries, and
+starts the normal one unless you change it:
 
-| Icon | Entry | Use |
-|---|---|---|
-| Green, START | SurfaceLineage | Normal start with Intel graphics |
-| Orange, SAFE | SurfaceLineage (safe graphics) | Software rendering, for virtual machines and unsupported GPUs |
-| Red, DEBUG | SurfaceLineage (debug) | Intel graphics with a detailed kernel log |
+| Entry | Use |
+|---|---|
+| `intel` | Normal start with Intel graphics |
+| `safe` | Software rendering, for virtual machines and unsupported GPUs |
+| `debug` | Intel graphics with a detailed kernel log |
 
 These scripts change a written stick from the build computer:
 
 ```sh
-scripts/usb-set-entry.sh <intel|safe|debug>             # choose the default boot entry
+scripts/usb-set-entry.sh <intel|safe|debug>             # choose which entry starts
 scripts/usb-set-selinux.sh <permissive|enforcing>       # change the SELinux mode
 scripts/usb-read-bootlog.sh                             # copy the boot logs off the stick
 ```
@@ -168,7 +165,7 @@ to the stick's metadata partition. These include a detailed Bluetooth log and th
 The live system on the stick includes an **Install SurfaceLineage** app (it only appears when running
 from the stick). It erases the chosen internal drive, including Windows or any other operating
 system on it, copies SurfaceLineage from the stick, lets the data partition use the rest of the
-drive, installs the boot menu and adds SurfaceLineage to the firmware's boot list. It is tested on
+drive, installs the boot loader and adds SurfaceLineage to the firmware's boot list. It is tested on
 the Surface Pro 3. Boot entries of
 operating systems on that drive are removed; other drives' entries are kept. Android sets up the
 data partition on the first start from the drive. To install newer fixes, boot a newer stick and

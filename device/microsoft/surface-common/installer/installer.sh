@@ -91,7 +91,7 @@ status() { # <state> <step> <percent> <message>; RUN_ID is the app's ID for this
 # Progress in "work units" (1 unit = copying 1 MB of the system), weighted by how long each part
 # takes on a Surface Pro 3 (USB 3 stick to SATA SSD): the system copy ran at about 50 MB/s, checking
 # it took 1.45 times as long, the session copy (RAM to SSD) about 0.15 units per MB, and the
-# partitioning, boot menu and boot list about 650 units together. The app divides the work left by
+# partitioning, boot loader and boot list about 650 units together. The app divides the work left by
 # the speed measured since STARTED to show the time left; percent follows the same units.
 STARTED=0; WORK=0; TOTAL=0
 # Steps shown as "Step X of Y": 8 when the session is kept (copying it is step 7), otherwise 7
@@ -317,12 +317,12 @@ do_install() {
     [ -b "$(part $d $n)" ] || fail "The new partitions didn't appear"
   done
 
-  progress 3 300 "Installing the boot menu"
+  progress 3 300 "Installing the boot loader"
   newfs_msdos -F 32 -c 8 -L SLBOOT "$(part $d 1)" >> $W/install.log 2>&1 || fail "Formatting the boot partition failed"
   mkdir -p $W/src $W/dst
   mount -t vfat -o ro $src_esp $W/src || fail "Can't read the USB stick's boot partition"
   mount -t vfat "$(part $d 1)" $W/dst || fail "Can't open the new boot partition"
-  cp -r $W/src/EFI $W/src/surfacelineage $W/dst/ || fail "Copying the boot menu failed"
+  cp -r $W/src/EFI $W/src/loader $W/src/surfacelineage $W/dst/ || fail "Copying the boot loader failed"
   for b in $W/dst/surfacelineage/bootconfig-*.img; do fix_bootconfig "$b" "$esp_guid"; done
   sync; umount $W/src; umount $W/dst
 
