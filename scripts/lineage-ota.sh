@@ -6,7 +6,9 @@
 # tested, scripts/ota_channel.py stable labels it stable, for every tablet.
 # The newest 5 stable and 5 unstable updates are kept in the folder.
 # It is a full update, so it installs over any older build. It's signed with Android's public test key.
-# Usage: scripts/lineage-ota.sh [out-folder]   (default: ../out)
+# Usage: scripts/lineage-ota.sh -c "change" [-c "change"]... [out-folder]   (default: ../out)
+#   -c   a line of the change log that the Updater app shows: what changed since the previous update,
+#        stable or unstable, such as "Test camera support"
 # Run after scripts/lineage-build.sh.
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -14,6 +16,12 @@ TOP="$(cd "$REPO_ROOT/.." && pwd)"
 TREE="${LINEAGE_DIR:-$TOP/lineage}"
 P="${PRODUCT_OUT:-$TREE/out/target/product/surface}"
 HOST="$TREE/out/host/linux-x86"
+CHANGES=()
+while getopts c: o; do
+  case "$o" in c) CHANGES+=("$OPTARG");; *) exit 1;; esac
+done
+shift $((OPTIND - 1))
+[ ${#CHANGES[@]} -gt 0 ] || { echo 'say what changed since the previous update: -c "change", for each change'; exit 1; }
 OUT="$(realpath -m "${1:-$TOP/out}")"
 WORK="${WORK_DIR:-$TOP/work/lineage-ota}"
 TARGET_FILES="$(ls -t "$P"/obj/PACKAGING/target_files_intermediates/*target_files*.zip 2>/dev/null | head -1 || true)"
@@ -44,10 +52,10 @@ echo "== update list"
 for f in SYSTEM/build.prop SYSTEM_EXT/etc/build.prop PRODUCT/etc/build.prop; do
   unzip -p "$TARGET_FILES" "$f" 2>/dev/null || true
 done > "$WORK/build.prop"
-python3 -IB - "$WORK/update.zip" "$WORK/build.prop" "$OUT" "$REPO_ROOT/scripts" <<'PY'
+python3 -IB - "$WORK/update.zip" "$WORK/build.prop" "$OUT" "$REPO_ROOT/scripts" "${CHANGES[@]}" <<'PY'
 import hashlib, os, shutil, sys, time, zipfile
 
-package, build_prop, out, scripts = sys.argv[1:]
+package, build_prop, out, scripts, *lines = sys.argv[1:]
 sys.path.insert(0, scripts)
 import ota_channel
 
@@ -59,7 +67,8 @@ with zipfile.ZipFile(package) as z:
     meta = key_values(z.read("META-INF/com/android/metadata").decode())
 stamp = int(meta["post-timestamp"])
 version = prop["ro.lineage.build.version"]
-name = f"surfacelineage-{version}-{time.strftime('%Y%m%d-%H%M', time.gmtime(stamp))}.zip"
+build = time.strftime("%Y%m%d-%H%M", time.gmtime(stamp))
+name = f"surfacelineage-{version}-{build}.zip"
 with open(package, "rb") as f:
     sha256 = hashlib.file_digest(f, "sha256").hexdigest()
 
@@ -68,7 +77,8 @@ update = {
     "channel": "unstable",
     "datetime": stamp,
     "type": prop["ro.lineage.releasetype"],
-    "version": version,
+    "version": f"{version} build {build}",  # the app shows it as it is
+    "changes": {"unstable": ota_channel.changes(lines)},
     "files": [{
         "filename": name,
         "url": name,

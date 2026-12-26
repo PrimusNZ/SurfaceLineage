@@ -5,8 +5,16 @@ New updates are labelled unstable: only tablets that opted in to unstable update
 Label an update stable once it has been tested, and every tablet is offered it.
 The newest 5 stable and 5 unstable updates are kept. Older ones leave the list and their zips are deleted.
 
+Each update has a change log for each channel, which the Updater app shows:
+  unstable   what changed since the previous update, tested or not: "Test camera support"
+  stable     what changed since the last stable update, only what is confirmed to work:
+             "Fix front camera crashing on video", not "Test a fix for the front camera"
+
 Usage: scripts/ota_channel.py                          list the updates, newest first
-       scripts/ota_channel.py stable|unstable [zip]    label an update (default: the newest)
+       scripts/ota_channel.py stable|unstable [zip] [-c "change"]...
+                                                       label an update (default: the newest)
+  -c "change"      a line of the change log for that label. Give one for each change. Needed unless the
+                   update already has a change log for the label; it replaces the one it had.
   --dir <folder>   the folder with updates.json (default: ../out)
 """
 import argparse
@@ -33,7 +41,35 @@ def load(folder):
     for update in updates:
         if update.get("channel") not in CHANNELS:
             update["channel"] = "unstable"
+        # The app shows the version, so the build number goes with it
+        if "build" not in update["version"]:
+            update["version"] += f" build {build(update)}"
     return sorted(updates, key=lambda u: u["datetime"], reverse=True)
+
+
+def build(update):
+    """The build number that tells updates of the same version apart, from the zip's name."""
+    return update["files"][0]["filename"].removesuffix(".zip").split("-", 2)[2]
+
+
+def changes(lines):
+    """The lines of a change log, tidied up."""
+    lines = [" ".join(line.split()) for line in lines]
+    if not lines or not all(lines):
+        sys.exit('the change log is empty: give each change with -c "change"')
+    return lines
+
+
+def since_stable(updates, update):
+    """The unstable change logs from after the last stable update up to this one, oldest first."""
+    found = []
+    for u in updates:
+        if u["datetime"] > update["datetime"]:
+            continue
+        if u is not update and u["channel"] == "stable":
+            break
+        found.append(u)
+    return [(build(u), line) for u in reversed(found) for line in u.get("changes", {}).get("unstable", [])]
 
 
 def newest(updates):
@@ -65,8 +101,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("channel", nargs="?", choices=CHANNELS)
     parser.add_argument("zip", nargs="?")
+    parser.add_argument("-c", "--change", action="append", default=[])
     parser.add_argument("--dir", default=os.path.join(top, "out"))
     args = parser.parse_args()
+    if args.change and not args.channel:
+        parser.error("-c needs the label it is for: stable or unstable")
 
     updates = load(args.dir)
     if not updates:
@@ -76,13 +115,26 @@ def main():
         chosen = [u for u in updates if u["files"][0]["filename"] == name]
         if not chosen:
             sys.exit(f"{name} is not in the list")
+        before = chosen[0]["channel"]
         chosen[0]["channel"] = args.channel
         if chosen[0] not in newest(updates):
             sys.exit(f"{name} is older than the {KEEP} {args.channel} updates that are kept: nothing changed")
+        if args.change:
+            chosen[0].setdefault("changes", {})[args.channel] = changes(args.change)
+        elif not chosen[0].get("changes", {}).get(args.channel):
+            chosen[0]["channel"] = before
+            print(f"{name} needs a change log to be {args.channel}: nothing changed")
+            if args.channel == "stable":
+                print("Give what is confirmed to work since the last stable update, each with -c. To check:")
+                for number, line in since_stable(updates, chosen[0]):
+                    print(f"  {number}  {line}")
+            sys.exit(1)
         updates = save(args.dir, updates)
     for update in updates:
         built = time.strftime("%Y-%m-%d %H:%M", time.localtime(update["datetime"]))
         print(f"{update['channel']:<9} {update['files'][0]['filename']}  (built {built})")
+        for line in update.get("changes", {}).get(update["channel"], []):
+            print(f"          - {line}")
 
 
 if __name__ == "__main__":

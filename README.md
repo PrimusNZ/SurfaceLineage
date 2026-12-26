@@ -189,8 +189,8 @@ updates and share them from any web server.
 
 ```sh
 scripts/lineage-build.sh             # build the newer version
-scripts/lineage-ota.sh [out-folder]  # make the update in ../out (or out-folder), labelled unstable
-scripts/ota_channel.py stable        # once it's tested, offer it to every tablet
+scripts/lineage-ota.sh -c "Test camera support"     # make the update in ../out, labelled unstable
+scripts/ota_channel.py stable -c "Fix the camera"   # once it's tested, offer it to every tablet
 ```
 
 The folder then holds the update zip and `updates.json`, the list the tablet reads. Share it with a web
@@ -213,6 +213,13 @@ System update preferences are offered them; it's off by default. Labelling an up
 every tablet, without building it again. `scripts/ota_channel.py` alone lists the updates and their labels,
 and `scripts/ota_channel.py stable|unstable <zip>` changes an older one. A tablet that already runs an
 unstable version keeps it until it's offered a newer update.
+
+The Updater shows each update's build number, such as `20261226-0652` (the date and time it was built, in
+UTC), and what's new in it. Give a `-c` for each change:
+
+- **Unstable:** what changed since the previous update, stable or unstable, tested or not.
+- **Stable:** what changed since the last stable update, and only what is confirmed to work.
+  `scripts/ota_channel.py stable` without `-c` lists the unstable changes to choose from.
 
 The folder keeps the newest 5 stable and 5 unstable updates. When a new update or a changed label makes
 more than that, the oldest leave the list and their zips are deleted.

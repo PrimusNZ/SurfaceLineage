@@ -147,6 +147,20 @@ index b012b2d..5ca80cf 100644
      }
  
      public void cancel() {
+diff --git a/app/src/main/java/org/lineageos/updater/controller/UpdaterController.java b/app/src/main/java/org/lineageos/updater/controller/UpdaterController.java
+index 9b85612..2e27626 100644
+--- a/app/src/main/java/org/lineageos/updater/controller/UpdaterController.java
++++ b/app/src/main/java/org/lineageos/updater/controller/UpdaterController.java
+@@ -338,6 +338,9 @@ public class UpdaterController {
+                             .setDownloadUrl(updateInfo.getDownloadUrl())
+                             .setOsPatchLevel(updateInfo.getOsPatchLevel())
+                             .setOsSdkLevel(updateInfo.getOsSdkLevel())
++                            .setType(updateInfo.getType())
++                            .setVersion(updateInfo.getVersion())
++                            .setChanges(updateInfo.getChanges())
+                             .setPayloadMetadataOffset(updateInfo.getPayloadMetadataOffset())
+                             .setPayloadMetadataSize(updateInfo.getPayloadMetadataSize())
+                             .setPayloadOffset(updateInfo.getPayloadOffset())
 diff --git a/app/src/main/java/org/lineageos/updater/controller/UpdaterService.java b/app/src/main/java/org/lineageos/updater/controller/UpdaterService.java
 index 58eb810..87fee3a 100644
 --- a/app/src/main/java/org/lineageos/updater/controller/UpdaterService.java
@@ -161,10 +175,50 @@ index 58eb810..87fee3a 100644
          mNotificationStyle.setBigContentTitle(buildInfo);
          mNotificationBuilder.setContentTitle(buildInfo);
 diff --git a/app/src/main/java/org/lineageos/updater/data/Update.kt b/app/src/main/java/org/lineageos/updater/data/Update.kt
-index 194dc02..739aaf0 100644
+index 194dc02..ac4fbe6 100644
 --- a/app/src/main/java/org/lineageos/updater/data/Update.kt
 +++ b/app/src/main/java/org/lineageos/updater/data/Update.kt
-@@ -130,5 +130,9 @@ data class Update(
+@@ -31,6 +31,8 @@ data class Update(
+     val timestamp: Long = 0,
+     val type: String? = null,
+     val version: String = "",
++    /** What changed, one change per line */
++    val changes: String? = null,
+ ) {
+     fun withAvailableOnline(v: Boolean) = copy(isAvailableOnline = v)
+     fun withDownloadId(v: String) = copy(downloadId = v)
+@@ -76,6 +78,7 @@ data class Update(
+         private var timestamp: Long = 0,
+         private var type: String? = null,
+         private var version: String = "",
++        private var changes: String? = null,
+     ) {
+         constructor(update: Update) : this(
+             update.isAvailableOnline, update.downloadId, update.downloadUrl,
+@@ -84,7 +87,7 @@ data class Update(
+             update.payloadMetadataOffset, update.payloadMetadataSize, update.payloadOffset,
+             update.payloadSize, update.payloadPropertiesOffset, update.payloadPropertiesSize,
+             update.progress, update.speed, update.status, update.timestamp, update.type,
+-            update.version,
++            update.version, update.changes,
+         )
+ 
+         fun setAvailableOnline(v: Boolean) = apply { isAvailableOnline = v }
+@@ -110,11 +113,12 @@ data class Update(
+         fun setTimestamp(v: Long) = apply { timestamp = v }
+         fun setType(v: String?) = apply { type = v }
+         fun setVersion(v: String) = apply { version = v }
++        fun setChanges(v: String?) = apply { changes = v }
+         fun build() = Update(
+             isAvailableOnline, downloadId, downloadUrl, eta, file, fileSize,
+             isFinalizing, installProgress, name, osPatchLevel, osSdkLevel, payloadMetadataOffset,
+             payloadMetadataSize, payloadOffset, payloadSize, payloadPropertiesOffset,
+-            payloadPropertiesSize, progress, speed, status, timestamp, type, version,
++            payloadPropertiesSize, progress, speed, status, timestamp, type, version, changes,
+         )
+     }
+ 
+@@ -130,5 +134,9 @@ data class Update(
  
      companion object {
          const val LOCAL_ID = "local"
@@ -299,29 +353,107 @@ index d4b71ba..f11ce27 100644
      fun getRecoveryUpdateEnabled(): Boolean = DeviceInfoUtils.isRecoveryUpdateEnabled
  
      fun setRecoveryUpdateEnabled(enabled: Boolean) {
+diff --git a/app/src/main/java/org/lineageos/updater/data/source/local/UpdateEntity.kt b/app/src/main/java/org/lineageos/updater/data/source/local/UpdateEntity.kt
+index 357694f..b8c9a78 100644
+--- a/app/src/main/java/org/lineageos/updater/data/source/local/UpdateEntity.kt
++++ b/app/src/main/java/org/lineageos/updater/data/source/local/UpdateEntity.kt
+@@ -70,7 +70,10 @@ data class UpdateEntity(
+     val payloadPropertiesSize: Long?,
+ 
+     @ColumnInfo(name = "download_url")
+-    val downloadUrl: String?
++    val downloadUrl: String?,
++
++    @ColumnInfo(name = "changes")
++    val changes: String?
+ )
+ 
+ fun Update.toEntity() = UpdateEntity(
+@@ -90,7 +93,8 @@ fun Update.toEntity() = UpdateEntity(
+     payloadSize = payloadSize,
+     payloadPropertiesOffset = payloadPropertiesOffset,
+     payloadPropertiesSize = payloadPropertiesSize,
+-    downloadUrl = downloadUrl
++    downloadUrl = downloadUrl,
++    changes = changes
+ )
+ 
+ fun UpdateEntity.toUpdate() = Update(
+@@ -110,5 +114,6 @@ fun UpdateEntity.toUpdate() = Update(
+     payloadSize = payloadSize,
+     payloadPropertiesOffset = payloadPropertiesOffset,
+     payloadPropertiesSize = payloadPropertiesSize,
+-    downloadUrl = downloadUrl
++    downloadUrl = downloadUrl,
++    changes = changes
+ )
+diff --git a/app/src/main/java/org/lineageos/updater/data/source/local/UpdatesDatabase.kt b/app/src/main/java/org/lineageos/updater/data/source/local/UpdatesDatabase.kt
+index 87333b3..9779ab6 100644
+--- a/app/src/main/java/org/lineageos/updater/data/source/local/UpdatesDatabase.kt
++++ b/app/src/main/java/org/lineageos/updater/data/source/local/UpdatesDatabase.kt
+@@ -17,7 +17,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
+  *
+  * Use [UpdatesLocalDataSource] to interact with data.
+  */
+-@Database(entities = [UpdateEntity::class], version = 4, exportSchema = true)
++// The schema isn't exported: the platform build can't write to the source folder
++@Database(entities = [UpdateEntity::class], version = 5, exportSchema = false)
+ abstract class UpdatesDatabase : RoomDatabase() {
+     abstract fun updateDao(): UpdateDao
+ 
+@@ -76,6 +77,12 @@ abstract class UpdatesDatabase : RoomDatabase() {
+             }
+         }
+ 
++        private val MIGRATION_4_5 = object : Migration(4, 5) {
++            override fun migrate(db: SupportSQLiteDatabase) {
++                db.execSQL("ALTER TABLE `updates` ADD COLUMN `changes` TEXT")
++            }
++        }
++
+         @JvmStatic
+         fun getInstance(context: Context): UpdatesDatabase = instance ?: synchronized(this) {
+             instance ?: Room.databaseBuilder(
+@@ -83,7 +90,7 @@ abstract class UpdatesDatabase : RoomDatabase() {
+                 UpdatesDatabase::class.java,
+                 "updates.db"
+             )
+-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
++                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                 .build()
+                 .also { instance = it }
+         }
 diff --git a/app/src/main/java/org/lineageos/updater/data/source/network/NetworkUpdate.kt b/app/src/main/java/org/lineageos/updater/data/source/network/NetworkUpdate.kt
-index 8e2ff5b..a6e53ad 100644
+index 8e2ff5b..2a09d0b 100644
 --- a/app/src/main/java/org/lineageos/updater/data/source/network/NetworkUpdate.kt
 +++ b/app/src/main/java/org/lineageos/updater/data/source/network/NetworkUpdate.kt
-@@ -21,6 +21,8 @@ import org.lineageos.updater.misc.Constants
+@@ -21,6 +21,10 @@ import org.lineageos.updater.misc.Constants
  @Serializable
  @JsonIgnoreUnknownKeys
  data class NetworkUpdate(
 +    /** "stable" or "unstable". An update without a label counts as unstable. */
 +    @SerialName("channel") val channel: String? = null,
++    /** What changed, for each channel: the wording and the starting point differ */
++    @SerialName("changes") val changes: Map<String, List<String>> = emptyMap(),
      // @SerialName("date") val date: String,
      @SerialName("datetime") val datetime: Long,
      @SerialName("files") val files: List<NetworkUpdateFile>,
-@@ -71,7 +73,11 @@ fun NetworkUpdate.toUpdate(): Update {
+@@ -67,11 +71,18 @@ fun NetworkUpdate.toUpdate(): Update {
+     val payloadRange = packageFileRanges[Constants.AB_PAYLOAD_BIN_PATH]
+     val payloadPropertiesRange = packageFileRanges[Constants.AB_PAYLOAD_PROPERTIES_PATH]
+ 
++    val type = if (channel.equals(Update.TYPE_STABLE, ignoreCase = true)) {
++        Update.TYPE_STABLE
++    } else {
++        Update.TYPE_UNSTABLE
++    }
++
+     return Update(
          downloadId = file.sha256,
          name = file.filename,
          timestamp = datetime,
--        type = type,
-+        type = if (channel.equals(Update.TYPE_STABLE, ignoreCase = true)) {
-+            Update.TYPE_STABLE
-+        } else {
-+            Update.TYPE_UNSTABLE
-+        },
+         type = type,
++        changes = changes[type]?.joinToString("\n"),
          fileSize = file.size,
          downloadUrl = file.url,
          version = version,
@@ -405,12 +537,15 @@ index 2f1407f..7aa668d 100644
      }
  }
 diff --git a/app/src/main/java/org/lineageos/updater/deviceinfo/DeviceInfoBanner.kt b/app/src/main/java/org/lineageos/updater/deviceinfo/DeviceInfoBanner.kt
-index 7fd2dd2..abd18c7 100644
+index 7fd2dd2..82a0d97 100644
 --- a/app/src/main/java/org/lineageos/updater/deviceinfo/DeviceInfoBanner.kt
 +++ b/app/src/main/java/org/lineageos/updater/deviceinfo/DeviceInfoBanner.kt
-@@ -9,11 +9,8 @@ import android.content.res.Configuration
- import android.icu.text.DateFormat
- import android.icu.util.TimeZone
+@@ -6,14 +6,9 @@
+ package org.lineageos.updater.deviceinfo
+ 
+ import android.content.res.Configuration
+-import android.icu.text.DateFormat
+-import android.icu.util.TimeZone
  import androidx.compose.foundation.layout.Column
 -import androidx.compose.foundation.layout.Spacer
  import androidx.compose.foundation.layout.fillMaxWidth
@@ -420,7 +555,7 @@ index 7fd2dd2..abd18c7 100644
  import androidx.compose.runtime.Composable
  import androidx.compose.runtime.remember
  import androidx.compose.ui.Modifier
-@@ -22,11 +19,8 @@ import androidx.compose.ui.platform.LocalContext
+@@ -22,13 +17,9 @@ import androidx.compose.ui.platform.LocalContext
  import androidx.compose.ui.tooling.preview.Preview
  import com.android.settingslib.spa.debug.UiModePreviews
  import com.android.settingslib.spa.framework.theme.SettingsDimension
@@ -430,9 +565,38 @@ index 7fd2dd2..abd18c7 100644
 -import org.lineageos.updater.deviceinfo.actions.DeviceInfoActionButtons
 -import org.lineageos.updater.deviceinfo.actions.DeviceInfoTvAction
  import org.lineageos.updater.util.StringUtil
- import java.util.Date
+-import java.util.Date
  
-@@ -63,9 +57,6 @@ fun DeviceInfoBanner(
+ @Composable
+ fun DeviceInfoBanner(modifier: Modifier = Modifier) {
+@@ -37,11 +28,7 @@ fun DeviceInfoBanner(modifier: Modifier = Modifier) {
+     val locale = remember(context, configuration.locales) { StringUtil.getCurrentLocale(context) }
+     val buildVersion = remember { DeviceInfoUtils.buildVersion }
+     val androidVersion = remember { DeviceInfoUtils.androidVersion }
+-    val buildDate = remember(locale) {
+-        DateFormat.getInstanceForSkeleton("MMMd", locale)
+-            .apply { timeZone = TimeZone.getTimeZone("UTC") }
+-            .format(Date(DeviceInfoUtils.buildDateTimestamp * 1000L))
+-    }
++    val buildNumber = remember { DeviceInfoUtils.buildNumber(DeviceInfoUtils.buildDateTimestamp) }
+     val securityPatch = remember(locale) {
+         StringUtil.formatSecurityPatch(context, DeviceInfoUtils.buildSecurityPatch)
+     }
+@@ -49,7 +36,7 @@ fun DeviceInfoBanner(modifier: Modifier = Modifier) {
+     DeviceInfoBanner(
+         buildVersion = buildVersion,
+         androidVersion = androidVersion,
+-        buildDate = buildDate,
++        buildNumber = buildNumber,
+         securityPatch = securityPatch,
+         modifier = modifier,
+     )
+@@ -59,13 +46,10 @@ fun DeviceInfoBanner(modifier: Modifier = Modifier) {
+ fun DeviceInfoBanner(
+     buildVersion: String,
+     androidVersion: String,
+-    buildDate: String,
++    buildNumber: String,
      securityPatch: String,
      modifier: Modifier = Modifier,
  ) {
@@ -442,8 +606,12 @@ index 7fd2dd2..abd18c7 100644
      Column(
          modifier = modifier
              .fillMaxWidth()
-@@ -77,22 +68,8 @@ fun DeviceInfoBanner(
-             buildDate = buildDate,
+@@ -74,25 +58,11 @@ fun DeviceInfoBanner(
+         UpdaterCard(
+             buildVersion = buildVersion,
+             androidVersion = androidVersion,
+-            buildDate = buildDate,
++            buildNumber = buildNumber,
              securityPatch = securityPatch,
              modifier = Modifier.fillMaxWidth(),
 -            shape = if (isTv) {
@@ -466,8 +634,45 @@ index 7fd2dd2..abd18c7 100644
      }
  }
  
+@@ -111,7 +81,7 @@ private fun DeviceInfoBannerPreview() {
+         DeviceInfoBanner(
+             buildVersion = "23.2",
+             androidVersion = "16",
+-            buildDate = "Feb 20",
++            buildNumber = "20260220-1200",
+             securityPatch = "Feb 2026",
+         )
+     }
+diff --git a/app/src/main/java/org/lineageos/updater/deviceinfo/DeviceInfoUtils.kt b/app/src/main/java/org/lineageos/updater/deviceinfo/DeviceInfoUtils.kt
+index 126a7a4..35ebba1 100644
+--- a/app/src/main/java/org/lineageos/updater/deviceinfo/DeviceInfoUtils.kt
++++ b/app/src/main/java/org/lineageos/updater/deviceinfo/DeviceInfoUtils.kt
+@@ -8,6 +8,10 @@ package org.lineageos.updater.deviceinfo
+ import android.os.Build
+ import android.os.SystemProperties
+ import com.android.settingslib.DeviceInfoUtils as SettingsLibDeviceInfoUtils
++import java.time.Instant
++import java.time.ZoneOffset
++import java.time.format.DateTimeFormatter
++import java.util.Locale
+ 
+ object DeviceInfoUtils : SettingsLibDeviceInfoUtils() {
+ 
+@@ -36,6 +40,12 @@ object DeviceInfoUtils : SettingsLibDeviceInfoUtils() {
+     @JvmStatic
+     val buildVersion: String = SystemProperties.get(PROP_BUILD_VERSION, "")
+ 
++    /** The number that tells builds of a version apart, as in the update's file name */
++    fun buildNumber(timestamp: Long): String =
++        DateTimeFormatter.ofPattern("yyyyMMdd-HHmm", Locale.ROOT)
++            .withZone(ZoneOffset.UTC)
++            .format(Instant.ofEpochSecond(timestamp))
++
+     @JvmStatic
+     val buildVersionIncremental: String = SystemProperties.get(PROP_BUILD_VERSION_INCREMENTAL, "")
+ 
 diff --git a/app/src/main/java/org/lineageos/updater/deviceinfo/UpdaterCard.kt b/app/src/main/java/org/lineageos/updater/deviceinfo/UpdaterCard.kt
-index 7254303..432d9a5 100644
+index 7254303..7f7caca 100644
 --- a/app/src/main/java/org/lineageos/updater/deviceinfo/UpdaterCard.kt
 +++ b/app/src/main/java/org/lineageos/updater/deviceinfo/UpdaterCard.kt
 @@ -6,7 +6,6 @@
@@ -526,6 +731,15 @@ index 7254303..432d9a5 100644
  // Pattern: preferred circle radius before snapping the pattern to the card height.
  private const val PATTERN_BASE_RADIUS_DP = 25
  
+@@ -196,7 +179,7 @@ private const val PATTERN_SHADER_SRC =
+ fun UpdaterCard(
+     buildVersion: String,
+     androidVersion: String,
+-    buildDate: String,
++    buildNumber: String,
+     securityPatch: String,
+     modifier: Modifier = Modifier,
+     shape: Shape = CornerExtraLarge1,
 @@ -206,25 +189,10 @@ fun UpdaterCard(
      val patternColor = colorResource(R.color.brand_pattern)
      val sheenColor = colorResource(R.color.brand_sheen)
@@ -591,22 +805,44 @@ index 7254303..432d9a5 100644
  
                  Spacer(modifier = Modifier.height(SettingsSpace.medium5))
  
+@@ -285,8 +236,8 @@ fun UpdaterCard(
+                         value = stringResource(R.string.header_android_version, androidVersion),
+                     )
+                     InfoColumn(
+-                        label = stringResource(R.string.build_date),
+-                        value = buildDate,
++                        label = stringResource(R.string.build_number),
++                        value = buildNumber,
+                     )
+                     InfoColumn(
+                         label = stringResource(R.string.security_update),
+@@ -358,7 +309,7 @@ private fun UpdaterCardPreview() {
+         UpdaterCard(
+             buildVersion = "23.2",
+             androidVersion = "16",
+-            buildDate = "Feb 20",
++            buildNumber = "20260220-1200",
+             securityPatch = "Feb 2026",
+             modifier = Modifier.padding(SettingsDimension.itemPadding),
+         )
 diff --git a/app/src/main/java/org/lineageos/updater/notifications/NotificationHelper.kt b/app/src/main/java/org/lineageos/updater/notifications/NotificationHelper.kt
-index 47489ac..bd494b5 100644
+index 47489ac..1484a60 100644
 --- a/app/src/main/java/org/lineageos/updater/notifications/NotificationHelper.kt
 +++ b/app/src/main/java/org/lineageos/updater/notifications/NotificationHelper.kt
-@@ -78,8 +78,9 @@ class NotificationHelper(context: Context) {
+@@ -78,8 +78,11 @@ class NotificationHelper(context: Context) {
              installTimestamp,
          )
          val buildInfo = appContext.getString(
 -            R.string.list_build_version_date, DeviceInfoUtils.buildVersion, buildDate,
-+            R.string.surfacelineage_version_date, DeviceInfoUtils.buildVersion, buildDate,
++            R.string.surfacelineage_version_date,
++            DeviceInfoUtils.buildVersion + " build " + DeviceInfoUtils.buildNumber(installTimestamp),
++            buildDate,
          )
 +        val message = appContext.getString(R.string.update_failed_went_back, buildInfo)
          val intent = PendingIntent.getActivity(
              appContext, 0,
              Intent(appContext, UpdatesActivity::class.java).apply {
-@@ -95,8 +96,8 @@ class NotificationHelper(context: Context) {
+@@ -95,8 +98,8 @@ class NotificationHelper(context: Context) {
                  .setContentIntent(intent)
                  .setSmallIcon(R.drawable.ic_notification)
                  .setContentTitle(appContext.getString(R.string.update_failed_notification))
@@ -766,6 +1002,30 @@ index 0000000..fd542de
 +        },
 +    )
 +}
+diff --git a/app/src/main/java/org/lineageos/updater/updates/UpdateItem.kt b/app/src/main/java/org/lineageos/updater/updates/UpdateItem.kt
+index f9c3fed..c01ee13 100644
+--- a/app/src/main/java/org/lineageos/updater/updates/UpdateItem.kt
++++ b/app/src/main/java/org/lineageos/updater/updates/UpdateItem.kt
+@@ -160,6 +160,19 @@ fun UpdateItem(
+                                         )
+                                     )
+                                 }
++                                if (state.changes.isNotEmpty()) {
++                                    Text(
++                                        text = stringResource(R.string.list_changes),
++                                        modifier = Modifier.padding(top = SettingsSpace.small1),
++                                        style = MaterialTheme.typography.bodySmallEmphasized,
++                                    )
++                                    state.changes.forEach { change ->
++                                        Row {
++                                            Text(text = "• ")
++                                            Text(text = change)
++                                        }
++                                    }
++                                }
+                                 HorizontalDivider(
+                                     modifier = Modifier.padding(
+                                         top = SettingsSpace.small1,
 diff --git a/app/src/main/java/org/lineageos/updater/updates/action/UpdateActionHandler.kt b/app/src/main/java/org/lineageos/updater/updates/action/UpdateActionHandler.kt
 index 8c0ab12..70f1def 100644
 --- a/app/src/main/java/org/lineageos/updater/updates/action/UpdateActionHandler.kt
@@ -779,8 +1039,20 @@ index 8c0ab12..70f1def 100644
              update.version,
              buildDate,
          )
+diff --git a/app/src/main/java/org/lineageos/updater/updates/state/UpdateItemState.kt b/app/src/main/java/org/lineageos/updater/updates/state/UpdateItemState.kt
+index 5a95c6a..c790ead 100644
+--- a/app/src/main/java/org/lineageos/updater/updates/state/UpdateItemState.kt
++++ b/app/src/main/java/org/lineageos/updater/updates/state/UpdateItemState.kt
+@@ -19,6 +19,7 @@ data class UpdateItemState(
+     val fileSize: String,
+     val androidUpdateInfo: String,
+     val securityUpdate: String,
++    val changes: List<String> = emptyList(),
+     @param:StringRes val installNote: Int,
+ 
+     val progress: ProgressState?,
 diff --git a/app/src/main/java/org/lineageos/updater/updates/state/UpdateItemStateMapper.kt b/app/src/main/java/org/lineageos/updater/updates/state/UpdateItemStateMapper.kt
-index 1b97368..9deda88 100644
+index 1b97368..ff79a39 100644
 --- a/app/src/main/java/org/lineageos/updater/updates/state/UpdateItemStateMapper.kt
 +++ b/app/src/main/java/org/lineageos/updater/updates/state/UpdateItemStateMapper.kt
 @@ -159,9 +159,6 @@ class UpdateItemStateMapper(
@@ -809,6 +1081,14 @@ index 1b97368..9deda88 100644
              status = state.titleRes?.let { context.getString(it) } ?: "",
              fileSize = Formatter.formatShortFileSize(context, update.fileSize),
              androidUpdateInfo = when {
+@@ -188,6 +189,7 @@ class UpdateItemStateMapper(
+             securityUpdate = update.osPatchLevel?.let {
+                 StringUtil.formatSecurityPatch(context, it)
+             } ?: "",
++            changes = update.changes?.lines()?.filter { it.isNotBlank() }.orEmpty(),
+             installNote = when (state.installBlockedReason) {
+                 InstallUtils.BlockedReason.DOWNGRADE -> R.string.list_downgrade_blocked
+                 InstallUtils.BlockedReason.VERSION_UNSUPPORTED -> R.string.list_major_upgrade_recovery_install
 diff --git a/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheck.kt b/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheck.kt
 index 9609642..5cde229 100644
 --- a/app/src/main/java/org/lineageos/updater/updatescheck/UpdatesCheck.kt
@@ -853,7 +1133,7 @@ index 49dce2a..1bcde19 100644
                  application.appStateRepository.setLastCheckedTimestamp(fetchedAt)
              }
 diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
-index df56e15..25e1342 100644
+index df56e15..5dca3d3 100644
 --- a/app/src/main/res/values/strings.xml
 +++ b/app/src/main/res/values/strings.xml
 @@ -16,7 +16,7 @@
@@ -910,7 +1190,7 @@ index df56e15..25e1342 100644
      <string name="header_build_version" translatable="false">LineageOS <xliff:g id="version" example="23.2">%1$s</xliff:g></string>
      <string name="build_date">Build date</string>
      <string name="security_update">Security update</string>
-@@ -126,6 +139,8 @@
+@@ -126,8 +139,12 @@
      <string name="updates_zero_state_title">No updates available</string>
      <string name="updates_zero_state_description">New builds for this device will appear here when available.</string>
  
@@ -918,4 +1198,8 @@ index df56e15..25e1342 100644
 +    <string name="surfacelineage_version_date" translatable="false">SurfaceLineage <xliff:g id="version" example="24.0">%1$s</xliff:g> - <xliff:g id="date" example="December 26, 2026">%2$s</xliff:g></string>
      <string name="list_build_version">LineageOS <xliff:g id="version" example="14.1">%1$s</xliff:g></string>
      <string name="list_build_version_date">LineageOS <xliff:g id="version" example="14.1">%1$s</xliff:g> - <xliff:g id="date" example="July 11, 2017">%2$s</xliff:g></string>
++    <string name="list_changes">What\'s new</string>
++    <string name="build_number">Build number</string>
      <string name="list_update_size">Update size: <xliff:g id="size" example="1.34 GB">%1$s</xliff:g></string>
+     <string name="list_security_update">Security update: <xliff:g id="date" example="Jan 2026">%1$s</xliff:g></string>
+     <string name="list_major_android_upgrade">Major Android upgrade</string>
