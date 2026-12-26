@@ -19,6 +19,7 @@ shift $(( $# > 2 ? 2 : $# )); [ "${1:-}" = "--" ] && shift
 LIBCAMERA_TOOLS="$REPO_ROOT/../work/libcamera/tools/bin"
 [ -x "$LIBCAMERA_TOOLS/meson" ] || { echo "libcamera's build tools are missing: run scripts/libcamera-stage.sh"; exit 1; }
 export PATH="$(cd "$LIBCAMERA_TOOLS" && pwd):$PATH"
+[ -e "$TREE/vendor/surfacelineage/gboard/Android.bp" ] || echo "note: Gboard is not staged (scripts/gboard-stage.sh), so this build only has the standard keyboard"
 "$REPO_ROOT/scripts/lineage-sync-device.sh" "$TREE"
 "$REPO_ROOT/scripts/lineage-apply-patches.sh" "$TREE"
 cd "$TREE"

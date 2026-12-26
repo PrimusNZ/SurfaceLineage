@@ -130,6 +130,11 @@ For later builds, only repeat the steps whose inputs changed, then run `lineage-
 `lineage-image.sh`. After a kernel rebuild, run `lineage-stage-kernel.sh` first. Edit the device tree in
 this repository, not in the LineageOS tree: `lineage-build.sh` copies it over on every build.
 
+Gboard is optional. It is Google's own app, so it isn't in this repository. To make it the default keyboard,
+download the version named in `scripts/gboard-stage.sh` in a browser, and run
+`scripts/gboard-stage.sh <gboard.apk>` before `lineage-build.sh`. Without it, the build has the standard
+keyboard. Don't share images or updates that contain Gboard: it isn't licensed for redistribution.
+
 `scripts/image-compress.sh` makes an optional `.img.xz` copy for sharing.
 
 ### 3. USB stick

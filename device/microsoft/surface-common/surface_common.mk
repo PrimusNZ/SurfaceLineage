@@ -237,6 +237,16 @@ PRODUCT_COPY_FILES += \
     device/microsoft/surface-common/init/surface-ksu-install.rc:$(TARGET_COPY_OUT_PRODUCT)/etc/init/surface-ksu-install.rc \
     device/microsoft/surface-common/init/surface-ksu-install.sh:$(TARGET_COPY_OUT_PRODUCT)/etc/surfacelineage/ksu-install.sh
 
+# ------------------------------------------------------------------ keyboard
+# Gboard, only when it has been staged (scripts/gboard-stage.sh). surface-defaults.sh makes it the
+# default keyboard; the standard keyboard stays installed.
+ifneq ($(wildcard vendor/surfacelineage/gboard/Android.bp),)
+PRODUCT_SOONG_NAMESPACES += vendor/surfacelineage/gboard
+PRODUCT_PACKAGES += SurfaceLineageGboard
+PRODUCT_COPY_FILES += \
+    device/microsoft/surface-common/keyboard/initial-package-stopped-states-gboard.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/sysconfig/initial-package-stopped-states-gboard.xml
+endif
+
 # ------------------------------------------------------------------ installer
 # Install SurfaceLineage app (shown only when running from the USB stick) and its root back end,
 # which copies the live system to an internal drive (installer/).
