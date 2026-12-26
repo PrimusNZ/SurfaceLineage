@@ -10,6 +10,9 @@ allow iptsd iptsd_exec:file rx_file_perms;
 allow iptsd device:dir { r_dir_perms watch };
 r_dir_file(iptsd, sysfs)
 allow iptsd hidraw_device:chr_file rw_file_perms;
+# Notice when the display turns on
+allow iptsd sysfs_backlight:dir r_dir_perms;
+allow iptsd sysfs_backlight:file { r_file_perms watch };
 # /dev/uinput
 allow iptsd uhid_device:chr_file rw_file_perms;
 # Extra settings

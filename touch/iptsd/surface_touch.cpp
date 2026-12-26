@@ -6,9 +6,15 @@
  * and come back under a new name. This service watches /dev, starts one iptsd for each touch node, stops
  * it when the node goes away and starts it again if it exits. On a tablet with another kind of touch
  * screen (Surface Pro 3) it finds nothing and sleeps.
+ *
+ * It also restarts a sensor that has gone quiet: some stop after they have been idle for a long time.
+ * When the display turns on, this service sets the mode that the sensor is already in, and the kernel
+ * driver restarts the sensor if it sent nothing for five minutes.
  */
 
 #include <apps/check-device/check.hpp>
+#include <core/linux/device/hidraw.hpp>
+#include <ipts/device.hpp>
 
 #include <spdlog/spdlog.h>
 
@@ -27,7 +33,9 @@
 #include <cstring>
 #include <exception>
 #include <filesystem>
+#include <fstream>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <system_error>
@@ -38,8 +46,10 @@ using Clock = std::chrono::steady_clock;
 using std::chrono::seconds;
 
 constexpr const char *IPTSD = "/vendor/bin/iptsd";
+constexpr const char *BACKLIGHTS = "/sys/class/backlight";
 constexpr seconds MIN_DELAY {1};
 constexpr seconds MAX_DELAY {30};
+constexpr int BACKLIGHT_RETRY = 10000; // milliseconds
 
 struct Touch {
 	pid_t pid = 0; // 0: not running
@@ -51,6 +61,11 @@ struct Touch {
 
 // The touch nodes, by name ("hidraw0").
 std::map<std::string, Touch> g_touch {};
+
+// The display's bl_power file, and its inotify watch. The display HAL writes it to turn the backlight on
+// (0) and off (4).
+std::string g_backlight {};
+int g_backlight_watch = -1;
 
 void start(const std::string &name, Touch &touch)
 {
@@ -110,6 +125,47 @@ void scan()
 
 		if (is_touch(entry.path()))
 			start(name, g_touch[name]);
+	}
+}
+
+// The graphics driver can load after this service has started, so this is tried until it works.
+void watch_backlight(const int fd)
+{
+	std::error_code err {};
+
+	for (const auto &entry : std::filesystem::directory_iterator(BACKLIGHTS, err)) {
+		const std::string path = entry.path() / "bl_power";
+
+		g_backlight_watch = inotify_add_watch(fd, path.c_str(), IN_CLOSE_WRITE);
+		if (g_backlight_watch < 0)
+			continue;
+
+		g_backlight = path;
+		return;
+	}
+}
+
+bool is_display_on()
+{
+	int power = -1;
+	std::ifstream {g_backlight} >> power;
+	return power == 0;
+}
+
+// Restarts the sensors that have been quiet. The driver decides that; for the others this does nothing.
+void wake_sensors()
+{
+	for (const auto &[name, touch] : g_touch) {
+		if (touch.pid == 0 || touch.gone)
+			continue;
+
+		try {
+			const auto device = std::make_shared<iptsd::core::linux::device::Hidraw>("/dev/" + name);
+			const iptsd::ipts::Device ipts {device};
+			ipts.set_mode(iptsd::ipts::Device::Mode::Multitouch);
+		} catch (const std::exception &e) {
+			spdlog::warn("Could not check /dev/{} after the display turned on: {}", name, e.what());
+		}
 	}
 }
 
@@ -185,8 +241,10 @@ int start_due()
 	return std::max(0, static_cast<int>(wait.count()));
 }
 
-void read_changes(const int fd)
+// Returns true if the display was turned on or off.
+bool read_changes(const int fd)
 {
+	bool display_changed = false;
 	alignas(inotify_event) char buffer[4096];
 
 	for (ssize_t size = read(fd, buffer, sizeof(buffer)); size > 0;
@@ -194,12 +252,20 @@ void read_changes(const int fd)
 		for (const char *p = buffer; p < buffer + size;) {
 			const auto *event = reinterpret_cast<const inotify_event *>(p);
 
-			if (event->len > 0 && (event->mask & IN_DELETE) != 0)
+			if (event->wd == g_backlight_watch) {
+				if ((event->mask & IN_IGNORED) != 0)
+					g_backlight_watch = -1; // the graphics driver was unloaded
+				else
+					display_changed = true;
+			} else if (event->len > 0 && (event->mask & IN_DELETE) != 0) {
 				remove(event->name);
+			}
 
 			p += sizeof(inotify_event) + event->len;
 		}
 	}
+
+	return display_changed;
 }
 
 } // namespace
@@ -224,8 +290,15 @@ int main()
 	while (true) {
 		scan();
 
+		if (g_backlight_watch < 0 && !g_touch.empty())
+			watch_backlight(dev_fd);
+
+		int wait = start_due();
+		if (g_backlight_watch < 0 && !g_touch.empty())
+			wait = wait < 0 ? BACKLIGHT_RETRY : std::min(wait, BACKLIGHT_RETRY);
+
 		pollfd fds[] = {{signal_fd, POLLIN, 0}, {dev_fd, POLLIN, 0}};
-		if (poll(fds, 2, start_due()) < 0 && errno != EINTR) {
+		if (poll(fds, 2, wait) < 0 && errno != EINTR) {
 			spdlog::error("Could not wait for changes: {}", std::strerror(errno));
 			return EXIT_FAILURE;
 		}
@@ -238,7 +311,10 @@ int main()
 		}
 
 		// Removals first: a node can come back under the same name.
-		read_changes(dev_fd);
+		const bool display_changed = read_changes(dev_fd);
 		reap();
+
+		if (display_changed && is_display_on())
+			wake_sensors();
 	}
 }

@@ -8,7 +8,7 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Hardware | Working | Notes |
 |---|:---:|---|
 | Graphics (Intel Skylake, 2736x1824) | ✅ | Working |
-| Touchscreen (Intel IPTS, 1b96:006a) | ✅ | Working |
+| Touchscreen (Intel IPTS, 1b96:006a) | ❌ | Stops after a long idle time - See [Touchscreen](#touchscreen) |
 | Pen | ❔ | Untested |
 | Type Cover | ❔ | Untested |
 | Power button | ✅ | Working |
@@ -25,7 +25,7 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Bluetooth audio, keyboards and mice | ❔ | Untested |
 | Bluetooth internet sharing | ❔ | Untested |
 | Wi-Fi | ✅ | Working |
-| Wi-Fi MAC address in Settings | ❌ | Not shown - See [Wi-Fi MAC address](#wi-fi-mac-address) |
+| Wi-Fi MAC address in Settings | ✅ | Working |
 | Cameras (front and rear) | ✅ | Working |
 | Camera video recording | ❔ | Untested |
 | Infrared camera | ❌ | Not supported - See [Infrared camera](#infrared-camera) |
@@ -39,14 +39,16 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 
 ## Known Issues
 
+### Touchscreen
+
+Touch and multi-touch work, but the touch sensor can reset itself after the tablet has been idle for a long
+time. Touch then stays off until the tablet is restarted. A fix is in the code, but has not been tested on the
+tablet: the driver starts the sensor again when it reports a reset, and a sensor that sent nothing for five
+minutes is restarted when the display turns on. Touch comes back about a second after that.
+
 ### Infrared camera
 
 libcamera, which runs the front and rear cameras, doesn't support the infrared camera next to the front one.
-
-### Wi-Fi MAC address
-
-Settings shows no device MAC address, because Android asks a vendor Wi-Fi service for it that these Wi-Fi cards
-don't have. A fix is in the code, but has not been tested on the tablet.
 
 ### Suspend
 

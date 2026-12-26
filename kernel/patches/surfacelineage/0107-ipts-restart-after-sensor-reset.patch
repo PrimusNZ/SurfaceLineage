@@ -1,0 +1,519 @@
+HID: ipts: restart the sensor when it has stopped by itself
+
+The touch sensor of the Surface Pro 4 can reset itself after it has been idle for a while. The driver
+didn't notice: in poll mode it only watched the doorbell, which never changes again. Touch stayed dead,
+and restarting iptsd made it worse, because the driver took the sensor's "has been reset" answer
+(status 11) for a failed stop, and then never started the sensor again.
+
+- Read the answer to the request for data in poll mode as well. It only comes when the data flow has
+  ended, so if the sensor was reset or disabled, restart it in the background. In event mode, do the same.
+- Stopping a sensor that has been reset or disabled is not an error.
+- Try three times to start the sensor, and again after 30 seconds. Drop old answers before each start.
+- A sensor could also stop without saying so. When user space sets the mode that is already active and
+  there was no data for five minutes, restart the sensor. SurfaceLineage's surface_touch does this when
+  the display turns on.
+
+The change to ipts_mei_search() is from linux-surface's patches for 7.3: two readers could take the same
+answer from the list.
+---
+diff --git a/drivers/hid/ipts/context.h b/drivers/hid/ipts/context.h
+index ba33259..295f748 100644
+--- a/drivers/hid/ipts/context.h
++++ b/drivers/hid/ipts/context.h
+@@ -14,7 +14,9 @@
+ #include <linux/mei_cl_bus.h>
+ #include <linux/mutex.h>
+ #include <linux/sched.h>
++#include <linux/time64.h>
+ #include <linux/types.h>
++#include <linux/workqueue.h>
+ 
+ #include "mei.h"
+ #include "resources.h"
+@@ -47,6 +49,24 @@ struct ipts_context {
+ 	struct ipts_resources resources;
+ 
+ 	struct ipts_thread receiver_loop;
++
++	/*
++	 * Prevents a mode switch and restart_work from restarting the device at the same time.
++	 */
++	struct mutex restart_lock;
++
++	/*
++	 * Restarts the device after the sensor has reset itself. The receiver loop can't do
++	 * that, because restarting stops the receiver loop.
++	 */
++	struct delayed_work restart_work;
++	time64_t last_restart;
++	bool removed;
++
++	/*
++	 * When the sensor last sent data, or was started.
++	 */
++	time64_t last_data;
+ };
+ 
+ #endif /* IPTS_CONTEXT_H */
+diff --git a/drivers/hid/ipts/control.c b/drivers/hid/ipts/control.c
+index 5360842..97ca87b 100644
+--- a/drivers/hid/ipts/control.c
++++ b/drivers/hid/ipts/control.c
+@@ -9,8 +9,12 @@
+ #include <linux/dev_printk.h>
+ #include <linux/errno.h>
+ #include <linux/kernel.h>
++#include <linux/jiffies.h>
+ #include <linux/kthread.h>
++#include <linux/mutex.h>
++#include <linux/timekeeping.h>
+ #include <linux/types.h>
++#include <linux/workqueue.h>
+ 
+ #include "cmd.h"
+ #include "context.h"
+@@ -22,6 +26,16 @@
+ #include "spec-data.h"
+ #include "spec-device.h"
+ 
++/*
++ * How often to try to start the sensor again before giving up.
++ */
++#define IPTS_START_ATTEMPTS 3
++
++/*
++ * The shortest time between two restarts that nobody asked for, in seconds.
++ */
++#define IPTS_RESTART_INTERVAL 30
++
+ static int ipts_control_get_device_info(struct ipts_context *ipts, struct ipts_device_info *info)
+ {
+ 	int ret = 0;
+@@ -200,6 +214,17 @@ int ipts_control_request_flush(struct ipts_context *ipts)
+ 	return ret;
+ }
+ 
++/*
++ * The sensor has reset itself, or has been disabled. It won't send any data until it is initialized
++ * again.
++ */
++static bool ipts_control_sensor_lost(enum ipts_status status)
++{
++	return status == IPTS_STATUS_SENSOR_DISABLED ||
++	       status == IPTS_STATUS_SENSOR_EXPECTED_RESET ||
++	       status == IPTS_STATUS_SENSOR_UNEXPECTED_RESET;
++}
++
+ int ipts_control_wait_flush(struct ipts_context *ipts)
+ {
+ 	int ret = 0;
+@@ -217,6 +242,12 @@ int ipts_control_wait_flush(struct ipts_context *ipts)
+ 	if (rsp.status == IPTS_STATUS_TIMEOUT)
+ 		return -EAGAIN;
+ 
++	/*
++	 * A sensor that has been reset or disabled has no data flow left to stop.
++	 */
++	if (ipts_control_sensor_lost(rsp.status))
++		return 0;
++
+ 	if (rsp.status != IPTS_STATUS_SUCCESS) {
+ 		dev_err(ipts->dev, "QUIESCE_IO: cmd failed: %d\n", rsp.status);
+ 		return -EBADR;
+@@ -260,10 +291,16 @@ int ipts_control_wait_data(struct ipts_context *ipts, bool shutdown)
+ 	}
+ 
+ 	/*
+-	 * During shutdown, it is possible that the sensor has already been disabled.
++	 * During shutdown, it is possible that the sensor has already been disabled or reset.
++	 * At any other time, it has to be initialized again.
+ 	 */
+-	if (rsp.status == IPTS_STATUS_SENSOR_DISABLED)
+-		return 0;
++	if (ipts_control_sensor_lost(rsp.status)) {
++		if (shutdown)
++			return 0;
++
++		dev_warn(ipts->dev, "The sensor stopped (status %d)\n", rsp.status);
++		return -ENOLINK;
++	}
+ 
+ 	if (rsp.status == IPTS_STATUS_TIMEOUT)
+ 		return -EAGAIN;
+@@ -400,6 +437,8 @@ int ipts_control_start(struct ipts_context *ipts)
+ 		return ret;
+ 	}
+ 
++	WRITE_ONCE(ipts->last_data, ktime_get_seconds());
++
+ 	ret = ipts_receiver_start(ipts);
+ 	if (ret) {
+ 		dev_err(ipts->dev, "Failed to start receiver: %d\n", ret);
+@@ -467,20 +506,78 @@ int ipts_control_stop(struct ipts_context *ipts)
+ 
+ int ipts_control_restart(struct ipts_context *ipts)
+ {
++	int i = 0;
+ 	int ret = 0;
+ 
++	if (!ipts)
++		return -EFAULT;
++
++	mutex_lock(&ipts->restart_lock);
++
+ 	ret = _ipts_control_stop(ipts);
+ 	if (ret)
+-		return ret;
++		goto out;
++
++	for (i = 0; i < IPTS_START_ATTEMPTS; i++) {
++		/*
++		 * Wait a second to give the sensor time to fully shut down.
++		 */
++		msleep(1000);
++
++		/*
++		 * Responses to commands from before the restart must not be taken for new ones.
++		 */
++		ipts_mei_clear(&ipts->mei);
++
++		ret = ipts_control_start(ipts);
++		if (!ret)
++			break;
++
++		if (_ipts_control_stop(ipts))
++			break;
++	}
++
++	ipts->last_restart = ktime_get_seconds();
+ 
+ 	/*
+-	 * Wait a second to give the sensor time to fully shut down.
++	 * Without a running sensor nothing else would start it again, so try once more later.
+ 	 */
+-	msleep(1000);
++	if (ret)
++		ipts_control_schedule_restart(ipts);
++
++out:
++	mutex_unlock(&ipts->restart_lock);
++
++	return ret;
++}
+ 
+-	ret = ipts_control_start(ipts);
++void ipts_control_restart_work(struct work_struct *work)
++{
++	int ret = 0;
++	struct ipts_context *ipts =
++		container_of(to_delayed_work(work), struct ipts_context, restart_work);
++
++	if (READ_ONCE(ipts->removed))
++		return;
++
++	ret = ipts_control_restart(ipts);
+ 	if (ret)
+-		return ret;
++		dev_err(ipts->dev, "Failed to restart after a sensor reset: %d\n", ret);
++}
+ 
+-	return 0;
++void ipts_control_schedule_restart(struct ipts_context *ipts)
++{
++	unsigned long delay = 0;
++
++	if (!ipts || READ_ONCE(ipts->removed))
++		return;
++
++	/*
++	 * Don't restart a sensor that keeps failing over and over again.
++	 */
++	if (ipts->last_restart &&
++	    ktime_get_seconds() - ipts->last_restart < IPTS_RESTART_INTERVAL)
++		delay = IPTS_RESTART_INTERVAL * HZ;
++
++	schedule_delayed_work(&ipts->restart_work, delay);
+ }
+diff --git a/drivers/hid/ipts/control.h b/drivers/hid/ipts/control.h
+index 26629c5..10a5cea 100644
+--- a/drivers/hid/ipts/control.h
++++ b/drivers/hid/ipts/control.h
+@@ -123,4 +123,18 @@ int ipts_control_stop(struct ipts_context *ipts);
+  */
+ int ipts_control_restart(struct ipts_context *ipts);
+ 
++/**
++ * ipts_control_restart_work() - Restarts the device from a workqueue.
++ * @work: The restart_work of the IPTS driver context.
++ */
++void ipts_control_restart_work(struct work_struct *work);
++
++/**
++ * ipts_control_schedule_restart() - Restarts the device in the background.
++ * @ipts: The IPTS driver context.
++ *
++ * Can be called from the receiver loop, unlike ipts_control_restart().
++ */
++void ipts_control_schedule_restart(struct ipts_context *ipts);
++
+ #endif /* IPTS_CONTROL_H */
+diff --git a/drivers/hid/ipts/eds1.c b/drivers/hid/ipts/eds1.c
+index 7b9f543..4fc1a05 100644
+--- a/drivers/hid/ipts/eds1.c
++++ b/drivers/hid/ipts/eds1.c
+@@ -9,6 +9,7 @@
+ #include <linux/gfp.h>
+ #include <linux/hid.h>
+ #include <linux/slab.h>
++#include <linux/timekeeping.h>
+ #include <linux/types.h>
+ 
+ #include "context.h"
+@@ -17,6 +18,11 @@
+ #include "eds1.h"
+ #include "spec-device.h"
+ 
++/*
++ * How long a sensor can be quiet before setting its current mode again restarts it.
++ */
++#define IPTS_QUIET_SECONDS (5 * 60)
++
+ int ipts_eds1_get_descriptor(struct ipts_context *ipts, u8 **desc_buffer, size_t *desc_size)
+ {
+ 	size_t size = 0;
+@@ -54,7 +60,13 @@ static int ipts_eds1_switch_mode(struct ipts_context *ipts, enum ipts_mode mode)
+ 	if (!ipts)
+ 		return -EFAULT;
+ 
+-	if (ipts->mode == mode)
++	/*
++	 * Some sensors stop sending data after they have been idle for a long time, without any
++	 * sign of it. User space can set the current mode again, for example when the display
++	 * turns on, to restart a sensor that has been quiet.
++	 */
++	if (ipts->mode == mode &&
++	    ktime_get_seconds() - READ_ONCE(ipts->last_data) < IPTS_QUIET_SECONDS)
+ 		return 0;
+ 
+ 	ipts->mode = mode;
+diff --git a/drivers/hid/ipts/main.c b/drivers/hid/ipts/main.c
+index fb5b5c1..9fc4324 100644
+--- a/drivers/hid/ipts/main.c
++++ b/drivers/hid/ipts/main.c
+@@ -16,6 +16,7 @@
+ #include <linux/slab.h>
+ #include <linux/stddef.h>
+ #include <linux/types.h>
++#include <linux/workqueue.h>
+ 
+ #include "context.h"
+ #include "control.h"
+@@ -76,6 +77,8 @@ static int ipts_probe(struct mei_cl_device *cldev, const struct mei_cl_device_id
+ 
+ 	mutex_init(&ipts->feature_lock);
+ 	init_completion(&ipts->feature_event);
++	mutex_init(&ipts->restart_lock);
++	INIT_DELAYED_WORK(&ipts->restart_work, ipts_control_restart_work);
+ 
+ 	mei_cldev_set_drvdata(cldev, ipts);
+ 
+@@ -100,7 +103,15 @@ static void ipts_remove(struct mei_cl_device *cldev)
+ 
+ 	ipts = mei_cldev_get_drvdata(cldev);
+ 
++	/*
++	 * The receiver loop can still schedule a restart until it has been stopped. That one
++	 * does nothing, because removed is set.
++	 */
++	WRITE_ONCE(ipts->removed, true);
++	cancel_delayed_work_sync(&ipts->restart_work);
++
+ 	ret = ipts_control_stop(ipts);
++	cancel_delayed_work_sync(&ipts->restart_work);
+ 	if (ret)
+ 		dev_err(&cldev->dev, "Failed to stop IPTS: %d\n", ret);
+ 
+diff --git a/drivers/hid/ipts/mei.c b/drivers/hid/ipts/mei.c
+index 1e0395c..4b1ff2c 100644
+--- a/drivers/hid/ipts/mei.c
++++ b/drivers/hid/ipts/mei.c
+@@ -26,13 +26,6 @@ static void locked_list_add(struct list_head *new, struct list_head *head,
+ 	up_write(lock);
+ }
+ 
+-static void locked_list_del(struct list_head *entry, struct rw_semaphore *lock)
+-{
+-	down_write(lock);
+-	list_del(entry);
+-	up_write(lock);
+-}
+-
+ static void ipts_mei_incoming(struct mei_cl_device *cldev)
+ {
+ 	ssize_t ret = 0;
+@@ -85,7 +78,7 @@ static int ipts_mei_search(struct ipts_mei *mei, enum ipts_command_code code,
+ 	if (!rsp)
+ 		return -EFAULT;
+ 
+-	down_read(&mei->message_lock);
++	down_write(&mei->message_lock);
+ 
+ 	/*
+ 	 * Iterate over the list of received messages, and check if there is one
+@@ -96,14 +89,14 @@ static int ipts_mei_search(struct ipts_mei *mei, enum ipts_command_code code,
+ 			break;
+ 	}
+ 
+-	up_read(&mei->message_lock);
+-
+ 	/*
+ 	 * If entry is not the list head, this means that the loop above has been stopped early,
+-	 * and that we found a matching element. We drop the message from the list and return it.
++	 * and that we found a matching element. We drop the message from the list while still
++	 * holding the lock, so that no other waiter can claim the same entry, and return it.
+ 	 */
+ 	if (!list_entry_is_head(entry, &mei->messages, list)) {
+-		locked_list_del(&entry->list, &mei->message_lock);
++		list_del(&entry->list);
++		up_write(&mei->message_lock);
+ 
+ 		*rsp = entry->rsp;
+ 		devm_kfree(&mei->cldev->dev, entry);
+@@ -111,6 +104,8 @@ static int ipts_mei_search(struct ipts_mei *mei, enum ipts_command_code code,
+ 		return 0;
+ 	}
+ 
++	up_write(&mei->message_lock);
++
+ 	return -EAGAIN;
+ }
+ 
+@@ -168,6 +163,24 @@ int ipts_mei_send(struct ipts_mei *mei, void *data, size_t length)
+ 	return 0;
+ }
+ 
++void ipts_mei_clear(struct ipts_mei *mei)
++{
++	struct ipts_mei_message *entry = NULL;
++	struct ipts_mei_message *next = NULL;
++
++	if (!mei)
++		return;
++
++	down_write(&mei->message_lock);
++
++	list_for_each_entry_safe(entry, next, &mei->messages, list) {
++		list_del(&entry->list);
++		devm_kfree(&mei->cldev->dev, entry);
++	}
++
++	up_write(&mei->message_lock);
++}
++
+ int ipts_mei_init(struct ipts_mei *mei, struct mei_cl_device *cldev)
+ {
+ 	if (!mei)
+diff --git a/drivers/hid/ipts/mei.h b/drivers/hid/ipts/mei.h
+index 973bade..e5d4a2e 100644
+--- a/drivers/hid/ipts/mei.h
++++ b/drivers/hid/ipts/mei.h
+@@ -54,6 +54,12 @@ int ipts_mei_recv(struct ipts_mei *mei, enum ipts_command_code code, struct ipts
+  */
+ int ipts_mei_send(struct ipts_mei *mei, void *data, size_t length);
+ 
++/**
++ * ipts_mei_clear() - Drops all responses that have been received but not read.
++ * @mei: The IPTS MEI context.
++ */
++void ipts_mei_clear(struct ipts_mei *mei);
++
+ /**
+  * ipts_mei_init() - Initialize the MEI device context.
+  * @mei: The MEI device context to initialize.
+diff --git a/drivers/hid/ipts/receiver.c b/drivers/hid/ipts/receiver.c
+index 977724c..6c3e211 100644
+--- a/drivers/hid/ipts/receiver.c
++++ b/drivers/hid/ipts/receiver.c
+@@ -52,6 +52,9 @@ static int ipts_receiver_event_loop(struct ipts_thread *thread)
+ 	int ret = 0;
+ 	u32 buffer = 0;
+ 
++	/* The sensor has answered the last request for data, and there won't be another answer. */
++	bool lost = false;
++
+ 	struct ipts_context *ipts = NULL;
+ 	time64_t last = ktime_get_seconds();
+ 
+@@ -73,6 +76,12 @@ static int ipts_receiver_event_loop(struct ipts_thread *thread)
+ 			if (ret == -EAGAIN)
+ 				break;
+ 
++			if (ret == -ENOLINK) {
++				lost = true;
++				ipts_control_schedule_restart(ipts);
++				break;
++			}
++
+ 			if (ret) {
+ 				dev_err(ipts->dev, "Failed to wait for data: %d\n", ret);
+ 				continue;
+@@ -94,6 +103,7 @@ static int ipts_receiver_event_loop(struct ipts_thread *thread)
+ 				dev_err(ipts->dev, "Failed to request data: %d\n", ret);
+ 
+ 			last = ktime_get_seconds();
++			WRITE_ONCE(ipts->last_data, last);
+ 		}
+ 
+ 		ipts_receiver_backoff(last, 5);
+@@ -105,7 +115,7 @@ static int ipts_receiver_event_loop(struct ipts_thread *thread)
+ 		return ret;
+ 	}
+ 
+-	ret = ipts_control_wait_data(ipts, true);
++	ret = lost ? 0 : ipts_control_wait_data(ipts, true);
+ 	if (ret) {
+ 		dev_err(ipts->dev, "Failed to wait for data: %d\n", ret);
+ 
+@@ -136,6 +146,9 @@ static int ipts_receiver_poll_loop(struct ipts_thread *thread)
+ 	u32 doorbell = 0;
+ 	u32 lastdb = 0;
+ 
++	/* The request for data has been answered, and there won't be another answer. */
++	bool answered = false;
++
+ 	struct ipts_context *ipts = NULL;
+ 	time64_t last = ktime_get_seconds();
+ 
+@@ -177,16 +190,31 @@ static int ipts_receiver_poll_loop(struct ipts_thread *thread)
+ 				dev_err(ipts->dev, "Failed to send feedback: %d\n", ret);
+ 
+ 			last = ktime_get_seconds();
++			WRITE_ONCE(ipts->last_data, last);
+ 			lastdb++;
+ 		}
+ 
+ 		if (ipts_thread_should_stop(thread))
+ 			break;
+ 
++		/*
++		 * In poll mode the request for data is only answered once the data flow has ended.
++		 * Nobody asked for that here, so the sensor has to be started again.
++		 */
++		if (!answered) {
++			ret = ipts_control_wait_data(ipts, false);
++			if (ret != -EAGAIN) {
++				answered = true;
++
++				if (ret == -ENOLINK)
++					ipts_control_schedule_restart(ipts);
++			}
++		}
++
+ 		ipts_receiver_backoff(last, 5);
+ 	}
+ 
+-	ret = ipts_control_wait_data(ipts, true);
++	ret = answered ? 0 : ipts_control_wait_data(ipts, true);
+ 	if (ret) {
+ 		dev_err(ipts->dev, "Failed to wait for data: %d\n", ret);
+ 
