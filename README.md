@@ -292,8 +292,10 @@ Bluetooth, and checks the sensors, battery, input devices and dock. It writes it
   test image records the ids and flags needed for it.
 - Intel touch controllers (IPTS and ITHC) also need `iptsd`, which starts by itself where one is found. To
   change its settings on a tablet, put a `.conf` file in `/data/vendor/iptsd` (the options are in iptsd's
-  [sample](https://github.com/linux-surface/iptsd/blob/master/etc/iptsd.conf)) and restart. It logs to
-  logcat as `iptsd`.
+  [sample](https://github.com/linux-surface/iptsd/blob/master/etc/iptsd.conf)) and restart. Two more
+  options in `[Contacts]` smooth slow touches: `PositionSmoothing` (0 is off, up to 0.95) and
+  `PositionSmoothingSpeed` (the speed, in cm per frame, where smoothing ends). It logs to logcat as
+  `iptsd`.
 
 ## Kernel patches
 
