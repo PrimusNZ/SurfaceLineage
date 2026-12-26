@@ -34,10 +34,18 @@ index 1cfa4d1..82da272 100644
          <activity
              android:name=".preferences.PreferencesActivity"
 diff --git a/app/src/main/java/org/lineageos/updater/UpdaterApplication.kt b/app/src/main/java/org/lineageos/updater/UpdaterApplication.kt
-index f8fd572..6cddecf 100644
+index f8fd572..63fe047 100644
 --- a/app/src/main/java/org/lineageos/updater/UpdaterApplication.kt
 +++ b/app/src/main/java/org/lineageos/updater/UpdaterApplication.kt
-@@ -23,7 +23,7 @@ import org.lineageos.updater.util.NetworkMonitor
+@@ -10,6 +10,7 @@ import com.android.settingslib.spa.framework.common.SettingsPageProviderReposito
+ import com.android.settingslib.spa.framework.common.SpaEnvironment
+ import com.android.settingslib.spa.framework.common.SpaEnvironmentFactory
+ import kotlinx.coroutines.MainScope
++import org.lineageos.updater.data.ChangeLogStore
+ import org.lineageos.updater.data.AppStateRepository
+ import org.lineageos.updater.data.UpdatesRepository
+ import org.lineageos.updater.data.UserPreferencesRepository
+@@ -23,7 +24,7 @@ import org.lineageos.updater.util.NetworkMonitor
  class UpdaterApplication : Application() {
      private val coroutineScope = MainScope()
      private val database by lazy { UpdatesDatabase.getInstance(applicationContext) }
@@ -46,14 +54,100 @@ index f8fd572..6cddecf 100644
      private val localDataSource by lazy { UpdatesLocalDataSource(database.updateDao()) }
  
  
-@@ -40,6 +40,7 @@ class UpdaterApplication : Application() {
+@@ -40,6 +41,8 @@ class UpdaterApplication : Application() {
              notificationHelper = notificationHelper,
              networkDataSource = networkDataSource,
              localDataSource = localDataSource,
 +            userPreferencesRepository = userPreferencesRepository,
++            changeLogStore = ChangeLogStore(applicationContext),
          )
      }
  
+diff --git a/app/src/main/java/org/lineageos/updater/UpdatesScaffoldActivity.kt b/app/src/main/java/org/lineageos/updater/UpdatesScaffoldActivity.kt
+index bb6bc87..07ffc6e 100644
+--- a/app/src/main/java/org/lineageos/updater/UpdatesScaffoldActivity.kt
++++ b/app/src/main/java/org/lineageos/updater/UpdatesScaffoldActivity.kt
+@@ -30,10 +30,12 @@ import androidx.compose.runtime.mutableStateOf
+ import androidx.compose.runtime.remember
+ import androidx.compose.runtime.setValue
+ import androidx.compose.ui.Modifier
++import androidx.compose.ui.platform.LocalContext
+ import androidx.compose.ui.platform.LocalDensity
+ import androidx.compose.ui.platform.LocalLayoutDirection
+ import androidx.compose.ui.platform.LocalWindowInfo
+ import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.text.AnnotatedString
+ import androidx.compose.ui.unit.dp
+ import com.android.settingslib.spa.framework.compose.LocalNavController
+ import com.android.settingslib.spa.framework.compose.NavControllerWrapper
+@@ -43,9 +45,11 @@ import com.android.settingslib.spa.widget.preference.PreferenceModel
+ import com.android.settingslib.spa.widget.scaffold.SettingsScaffold
+ import com.android.settingslib.spa.widget.ui.Category
+ import org.lineageos.updater.controller.UpdaterController
++import org.lineageos.updater.data.ChangeLogStore
+ import org.lineageos.updater.data.Update
+ import org.lineageos.updater.data.UpdateStatus
+ import org.lineageos.updater.deviceinfo.DeviceInfoBanner
++import org.lineageos.updater.deviceinfo.DeviceInfoUtils
+ import org.lineageos.updater.preferences.PreferencesActivity
+ import org.lineageos.updater.updates.UpdateList
+ import org.lineageos.updater.updates.action.AlertDialogState
+@@ -189,6 +193,7 @@ private fun WideUpdatesScaffold(
+             )
+     ) {
+         UpdatesInformationPane(
++            showDialog = showDialog,
+             modifier = Modifier
+                 .weight(1f)
+                 .fillMaxHeight()
+@@ -233,7 +238,7 @@ private fun UpdatesScaffold(
+             .padding(paddingValues)
+             .verticalScroll(rememberScrollState())
+     ) {
+-        UpdatesInformationPane()
++        UpdatesInformationPane(showDialog = showDialog)
+         UpdatesActionPane(
+             model = updatesCheckModel,
+             updates = updates,
+@@ -250,9 +255,37 @@ private fun UpdatesScaffold(
+ 
+ @Composable
+ private fun UpdatesInformationPane(
++    showDialog: (AlertDialogState) -> Unit,
+     modifier: Modifier = Modifier,
+ ) {
+-    DeviceInfoBanner(modifier = modifier)
++    val context = LocalContext.current
++    val changeLogTitle = stringResource(R.string.view_change_log)
++
++    Column(modifier = modifier) {
++        DeviceInfoBanner()
++        Category {
++            Preference(object : PreferenceModel {
++                override val title = changeLogTitle
++                override val onClick = {
++                    val changes = ChangeLogStore(context).getRunning()
++                    val text = if (changes.isEmpty()) {
++                        context.getString(R.string.change_log_unknown)
++                    } else {
++                        changes.joinToString("\n") { "• $it" }
++                    }
++                    showDialog(
++                        AlertDialogState(
++                            title = context.getString(
++                                R.string.change_log_title,
++                                DeviceInfoUtils.buildNumber(DeviceInfoUtils.buildDateTimestamp),
++                            ),
++                            text = AnnotatedString(text),
++                        )
++                    )
++                }
++            })
++        }
++    }
+ }
+ 
+ @Composable
 diff --git a/app/src/main/java/org/lineageos/updater/UpdatesViewModel.kt b/app/src/main/java/org/lineageos/updater/UpdatesViewModel.kt
 index 0ef2321..a777d6b 100644
 --- a/app/src/main/java/org/lineageos/updater/UpdatesViewModel.kt
@@ -174,6 +268,46 @@ index 58eb810..87fee3a 100644
                  update.getVersion(), buildDate);
          mNotificationStyle.setBigContentTitle(buildInfo);
          mNotificationBuilder.setContentTitle(buildInfo);
+diff --git a/app/src/main/java/org/lineageos/updater/data/ChangeLogStore.kt b/app/src/main/java/org/lineageos/updater/data/ChangeLogStore.kt
+new file mode 100644
+index 0000000..f7f2193
+--- /dev/null
++++ b/app/src/main/java/org/lineageos/updater/data/ChangeLogStore.kt
+@@ -0,0 +1,34 @@
++/*
++ * SPDX-FileCopyrightText: The SurfaceLineage Project
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++package org.lineageos.updater.data
++
++import android.content.Context
++import org.lineageos.updater.deviceinfo.DeviceInfoUtils
++
++/**
++ * Keeps a copy of the change logs on the tablet, by build time. An update's log is there before it's
++ * installed, so it can be shown once that update is running, also without a network.
++ */
++class ChangeLogStore(context: Context) {
++
++    private val preferences = context.getSharedPreferences("change_logs", Context.MODE_PRIVATE)
++
++    /** What changed in the running build, or an empty list if that isn't known yet. */
++    fun getRunning(): List<String> =
++        preferences.getString(DeviceInfoUtils.buildDateTimestamp.toString(), null)
++            ?.lines()?.filter { it.isNotBlank() }.orEmpty()
++
++    /** Saves the logs of the running build and newer ones from the server's list, and drops older logs. */
++    fun save(updates: List<Update>) {
++        val running = DeviceInfoUtils.buildDateTimestamp
++        preferences.edit().apply {
++            preferences.all.keys.filter { (it.toLongOrNull() ?: 0) < running }.forEach { remove(it) }
++            updates.filter { it.timestamp >= running && !it.changes.isNullOrBlank() }.forEach {
++                putString(it.timestamp.toString(), it.changes)
++            }
++        }.apply()
++    }
++}
 diff --git a/app/src/main/java/org/lineageos/updater/data/Update.kt b/app/src/main/java/org/lineageos/updater/data/Update.kt
 index 194dc02..ac4fbe6 100644
 --- a/app/src/main/java/org/lineageos/updater/data/Update.kt
@@ -229,18 +363,19 @@ index 194dc02..ac4fbe6 100644
      }
  }
 diff --git a/app/src/main/java/org/lineageos/updater/data/UpdatesRepository.kt b/app/src/main/java/org/lineageos/updater/data/UpdatesRepository.kt
-index c9e2350..2734ca7 100644
+index c9e2350..f9eb083 100644
 --- a/app/src/main/java/org/lineageos/updater/data/UpdatesRepository.kt
 +++ b/app/src/main/java/org/lineageos/updater/data/UpdatesRepository.kt
-@@ -25,6 +25,7 @@ class UpdatesRepository(
+@@ -25,6 +25,8 @@ class UpdatesRepository(
      private val notificationHelper: NotificationHelper,
      private val networkDataSource: UpdatesNetworkDataSource,
      private val localDataSource: UpdatesLocalDataSource,
 +    private val userPreferencesRepository: UserPreferencesRepository,
++    private val changeLogStore: ChangeLogStore,
  ) {
      fun observeLocalUpdates(): Flow<List<Update>> = localDataSource.observeUpdates()
  
-@@ -33,20 +34,25 @@ class UpdatesRepository(
+@@ -33,20 +35,25 @@ class UpdatesRepository(
       * notification if new updates are found. Callers observe [observeLocalUpdates] for results —
       * Room only emits when the stored data actually changes.
       *
@@ -269,7 +404,7 @@ index c9e2350..2734ca7 100644
              }.forEach {
                  it.file?.delete()
                  localDataSource.removeUpdate(it.downloadId)
-@@ -54,14 +60,17 @@ class UpdatesRepository(
+@@ -54,14 +61,18 @@ class UpdatesRepository(
          }
  
          val networkUpdates = withContext(Dispatchers.IO) {
@@ -277,6 +412,7 @@ index c9e2350..2734ca7 100644
 +            networkDataSource.fetchUpdates(address)
 +                .filter { it.type.equals(DeviceInfoUtils.releaseType, ignoreCase = true) }
 +                .map { it.toUpdate() }
++                .also { changeLogStore.save(it) }
 +                .filter { filterUpdates(it, allowUnstable) }
          }
  
@@ -291,7 +427,7 @@ index c9e2350..2734ca7 100644
              notificationHelper.showNewUpdatesNotification()
          }
  
-@@ -91,7 +100,7 @@ class UpdatesRepository(
+@@ -91,7 +102,7 @@ class UpdatesRepository(
          return System.currentTimeMillis()
      }
  
@@ -300,7 +436,7 @@ index c9e2350..2734ca7 100644
          val isCurrentBuild = update.timestamp == DeviceInfoUtils.buildDateTimestamp
          val isOlderBuild = update.timestamp < DeviceInfoUtils.buildDateTimestamp
  
-@@ -105,8 +114,8 @@ class UpdatesRepository(
+@@ -105,8 +116,8 @@ class UpdatesRepository(
              return false
          }
  
@@ -1133,7 +1269,7 @@ index 49dce2a..1bcde19 100644
                  application.appStateRepository.setLastCheckedTimestamp(fetchedAt)
              }
 diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
-index df56e15..5dca3d3 100644
+index df56e15..1cd8157 100644
 --- a/app/src/main/res/values/strings.xml
 +++ b/app/src/main/res/values/strings.xml
 @@ -16,7 +16,7 @@
@@ -1190,7 +1326,7 @@ index df56e15..5dca3d3 100644
      <string name="header_build_version" translatable="false">LineageOS <xliff:g id="version" example="23.2">%1$s</xliff:g></string>
      <string name="build_date">Build date</string>
      <string name="security_update">Security update</string>
-@@ -126,8 +139,12 @@
+@@ -126,8 +139,15 @@
      <string name="updates_zero_state_title">No updates available</string>
      <string name="updates_zero_state_description">New builds for this device will appear here when available.</string>
  
@@ -1198,6 +1334,9 @@ index df56e15..5dca3d3 100644
 +    <string name="surfacelineage_version_date" translatable="false">SurfaceLineage <xliff:g id="version" example="24.0">%1$s</xliff:g> - <xliff:g id="date" example="December 26, 2026">%2$s</xliff:g></string>
      <string name="list_build_version">LineageOS <xliff:g id="version" example="14.1">%1$s</xliff:g></string>
      <string name="list_build_version_date">LineageOS <xliff:g id="version" example="14.1">%1$s</xliff:g> - <xliff:g id="date" example="July 11, 2017">%2$s</xliff:g></string>
++    <string name="view_change_log">View Change Log</string>
++    <string name="change_log_title">What\'s new in build <xliff:g id="build" example="20261226-0744">%1$s</xliff:g></string>
++    <string name="change_log_unknown">The change log of this build isn\'t on the tablet yet. Check for updates to get it.</string>
 +    <string name="list_changes">What\'s new</string>
 +    <string name="build_number">Build number</string>
      <string name="list_update_size">Update size: <xliff:g id="size" example="1.34 GB">%1$s</xliff:g></string>
