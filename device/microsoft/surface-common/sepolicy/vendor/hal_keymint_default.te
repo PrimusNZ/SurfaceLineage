@@ -1,0 +1,2 @@
+# The serial number is one of the ids that KeyMint can attest
+get_prop(hal_keymint_default, serialno_prop)

@@ -1,3 +1,0 @@
-# Fast message queues (audio HAL <-> audioserver, Codec2) are memfds; with this kernel they are
-# labelled tmpfs. Allow the services that use them.
-allow { hal_audio_default audioserver mediaswcodec } tmpfs:file { read write map getattr };

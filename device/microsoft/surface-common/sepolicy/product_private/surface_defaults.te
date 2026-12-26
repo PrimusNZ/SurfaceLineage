@@ -1,0 +1,14 @@
+# surface-defaults.sh: first-start defaults, set with the settings, ime and cmd tools
+type surface_defaults, domain, coredomain;
+domain_trans(init, shell_exec, surface_defaults)
+
+allow surface_defaults shell_exec:file rx_file_perms;
+allow surface_defaults toolbox_exec:file rx_file_perms;
+allow surface_defaults system_file:file rx_file_perms;
+
+binder_use(surface_defaults)
+binder_call(surface_defaults, system_server)
+binder_call(system_server, surface_defaults)
+# The tools' output goes through pipes
+allow system_server surface_defaults:fifo_file { getattr read write };
+allow surface_defaults { input_method_service media_session_service settings_service }:service_manager find;

@@ -1,0 +1,2 @@
+# The firmware's variables (/sys/firmware/efi/efivars), used by the boot control HAL and the installer
+type efivarfs, fs_type;

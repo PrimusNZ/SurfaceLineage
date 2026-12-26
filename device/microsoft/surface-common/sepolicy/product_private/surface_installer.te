@@ -1,0 +1,66 @@
+# installer.sh: lists the internal drives and installs SurfaceLineage to one of them
+type surface_installer, domain, coredomain;
+type surface_installer_data_file, file_type, data_file_type, core_data_file_type;
+domain_trans(init, shell_exec, surface_installer)
+
+allow surface_installer shell_exec:file rx_file_perms;
+allow surface_installer toolbox_exec:file rx_file_perms;
+allow surface_installer system_file:file rx_file_perms;
+allow surface_installer sgdisk_exec:file rx_file_perms;
+write_logd(surface_installer)
+allow surface_installer kmsg_device:chr_file w_file_perms;
+
+# Requests from the app and progress for it
+set_prop(surface_installer, surface_installer_prop)
+set_prop(platform_app, surface_installer_prop)
+allow surface_installer system_data_root_file:dir search;
+allow surface_installer surface_installer_data_file:dir { create_dir_perms mounton };
+allow surface_installer surface_installer_data_file:file create_file_perms;
+allow platform_app surface_installer_data_file:dir r_dir_perms;
+allow platform_app surface_installer_data_file:file r_file_perms;
+
+# Show or hide the installer and Updater apps (pm)
+binder_use(surface_installer)
+binder_call(surface_installer, system_server)
+binder_call(system_server, surface_installer)
+allow system_server surface_installer:fifo_file { getattr read write };
+allow surface_installer package_service:service_manager find;
+
+# Find the drives. (The charger check reads the battery's files, which only the health HAL may do.
+# Ask Android for the battery's state there before SELinux is enforcing.)
+allow surface_installer { proc_mounts proc_filesystems }:{ file lnk_file } r_file_perms;
+allow surface_installer sysfs:dir r_dir_perms;
+allow surface_installer sysfs:lnk_file r_file_perms;
+r_dir_file(surface_installer, sysfs_devices_block)
+allow surface_installer block_device:dir r_dir_perms;
+allow surface_installer block_device:lnk_file r_file_perms;
+
+# Partition, format and write the drive, and read the system from the USB stick
+allow surface_installer surface_disk_device:blk_file rw_file_perms;
+allow surface_installer super_block_device:blk_file r_file_perms;
+allowxperm surface_installer { surface_disk_device super_block_device }:blk_file ioctl {
+  BLKGETSIZE BLKGETSIZE64 BLKSSZGET BLKPBSZGET BLKFLSBUF BLKRRPART HDIO_GETGEO
+};
+allow surface_installer self:capability sys_admin;
+
+# The EFI partitions of the USB stick and the drive
+allow surface_installer vfat:filesystem { mount unmount getattr };
+allow surface_installer vfat:dir create_dir_perms;
+allow surface_installer vfat:file create_file_perms;
+
+# The firmware's boot list
+allow surface_installer efivarfs:dir rw_dir_perms;
+allow surface_installer efivarfs:file create_file_perms;
+allowxperm surface_installer efivarfs:file ioctl { FS_IOC_GETFLAGS FS_IOC_SETFLAGS };
+allow surface_installer self:capability linux_immutable;
+
+# Keeping the session: pause /data and /metadata, and copy the RAM drives that hold them
+allow surface_installer ram_device:blk_file r_file_perms;
+allowxperm surface_installer ram_device:blk_file ioctl BLKGETSIZE64;
+allow surface_installer { system_data_root_file metadata_file }:dir { open read getattr ioctl };
+allowxperm surface_installer { system_data_root_file metadata_file }:dir ioctl { FIFREEZE FITHAW };
+# The marker that the time limit was reached (/dev/surfacelineage-watchdog)
+type surface_installer_device, dev_type;
+type_transition surface_installer device:file surface_installer_device "surfacelineage-watchdog";
+allow surface_installer device:dir rw_dir_perms;
+allow surface_installer surface_installer_device:file create_file_perms;

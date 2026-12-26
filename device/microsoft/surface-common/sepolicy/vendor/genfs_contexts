@@ -7,12 +7,32 @@ genfscon sysfs /devices/pci0000:00/0000:00:02.0/vendor           u:object_r:sysf
 genfscon sysfs /devices/pci0000:00/0000:00:02.0/revision         u:object_r:sysfs_gpu:s0
 genfscon sysfs /devices/pci0000:00/0000:00:02.0/config           u:object_r:sysfs_gpu:s0
 genfscon sysfs /devices/pci0000:00/0000:00:02.0/class            u:object_r:sysfs_gpu:s0
+# The GPU's folder with its clock speeds and counters (Mesa's driver for the Surface Pro 3 looks here)
+genfscon sysfs /devices/pci0000:00/0000:00:02.0/drm              u:object_r:sysfs_gpu:s0
 
 # Panel backlight (i915 intel_backlight on the internal eDP panel)
 genfscon sysfs /devices/pci0000:00/0000:00:02.0/drm/card0/card0-eDP-1/intel_backlight u:object_r:sysfs_backlight:s0
+genfscon sysfs /class/backlight u:object_r:sysfs_backlight:s0
 
 # Battery and AC adapter (ACPI): health HAL
 genfscon sysfs /devices/LNXSYSTM:00/LNXSYBUS:00/PNP0A08:00/PNP0C0A:00/power_supply u:object_r:sysfs_batteryinfo:s0
 genfscon sysfs /devices/LNXSYSTM:00/LNXSYBUS:00/PNP0A08:00/device:14/PNP0C0A:00/power_supply u:object_r:sysfs_batteryinfo:s0
 genfscon sysfs /devices/pci0000:00/ACPI0003:00/power_supply      u:object_r:sysfs_batteryinfo:s0
 genfscon sysfs /devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0003:00/power_supply u:object_r:sysfs_batteryinfo:s0
+# (Surface Pro 4)
+genfscon sysfs /devices/LNXSYSTM:00/LNXSYBUS:00/PNP0A08:00/device:1a/PNP0C09:00/PNP0C0A:00/power_supply u:object_r:sysfs_batteryinfo:s0
+genfscon sysfs /devices/pci0000:00/0000:00:1f.0/PNP0C09:00/ACPI0003:00/power_supply u:object_r:sysfs_batteryinfo:s0
+
+# Wake-up statistics inside the power supply's folder
+genfscon sysfs /devices/pci0000:00/ACPI0003:00/power_supply/AC0/wakeup u:object_r:sysfs_wakeup:s0
+
+# The tablet's maker and model in the firmware: init sets the product's name from them
+genfscon sysfs /devices/virtual/dmi/id/sys_vendor                u:object_r:sysfs_dmi_id:s0
+genfscon sysfs /devices/virtual/dmi/id/product_name              u:object_r:sysfs_dmi_id:s0
+
+# Whether apps may use the GPU's performance counters
+genfscon proc /sys/dev/i915/perf_stream_paranoid                 u:object_r:proc_i915_perf:s0
+
+# Internal drives: the SATA controller, and the NVMe drive (Surface Pro 4)
+genfscon sysfs /devices/pci0000:00/0000:00:1f.2/ata              u:object_r:sysfs_devices_block:s0
+genfscon sysfs /devices/pci0000:00/0000:00:1c.0/0000:01:00.0/nvme u:object_r:sysfs_devices_block:s0

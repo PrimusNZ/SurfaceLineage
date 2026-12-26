@@ -1,0 +1,2 @@
+# Requests from the Install SurfaceLineage app to the installer's script, and its answers
+product_internal_prop(surface_installer_prop)

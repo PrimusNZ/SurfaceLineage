@@ -1,5 +1,22 @@
 # Boot control (boot_control/): the saved state in misc, the boot files and entries on the EFI
-# partition, and the firmware's variables. (Not complete: SELinux is permissive; finish it before
-# enforcing.)
+# partition, and the firmware's variables
 allow hal_bootctl_default boot_block_device:blk_file r_file_perms;
 allow hal_bootctl_default self:capability { sys_admin linux_immutable sys_boot };
+get_prop(hal_bootctl_default, boot_status_prop)
+set_prop(hal_bootctl_default, vendor_surface_update_prop)
+
+# Mount the EFI partition, and the partition with an update's boot files, in /dev for each change
+type_transition hal_bootctl_default device:dir surface_boot_mount "surface_esp";
+type_transition hal_bootctl_default device:dir surface_boot_mount "surface_bootfs";
+allow hal_bootctl_default device:dir rw_dir_perms;
+allow hal_bootctl_default surface_boot_mount:dir { create_dir_perms mounton };
+allow hal_bootctl_default vfat:filesystem { mount unmount };
+allow hal_bootctl_default vfat:dir create_dir_perms;
+allow hal_bootctl_default vfat:file create_file_perms;
+
+# The firmware's variables: the entry systemd-boot starts once (LoaderVars.cpp)
+# init.surface.rc mounts them.
+allow hal_bootctl_default efivarfs:filesystem getattr;
+allow hal_bootctl_default efivarfs:dir rw_dir_perms;
+allow hal_bootctl_default efivarfs:file create_file_perms;
+allowxperm hal_bootctl_default efivarfs:file ioctl { FS_IOC_GETFLAGS FS_IOC_SETFLAGS };

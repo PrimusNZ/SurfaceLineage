@@ -1,0 +1,2 @@
+# The Wi-Fi interface's name (wifi.interface): the Marvell driver calls it mlan0, not wlan0
+get_prop(system_server, wifi_hal_prop)

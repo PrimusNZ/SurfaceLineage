@@ -152,3 +152,6 @@ WPA_SUPPLICANT_VERSION := VER_0_8_X
 BOARD_USES_GENERIC_AUDIO := false
 BOARD_MALLOC_ALIGNMENT := 16
 BOARD_VENDOR_SEPOLICY_DIRS += device/microsoft/surface-common/sepolicy/vendor
+# Rules for SurfaceLineage's own scripts in /product, and the types they share with the vendor's rules
+PRODUCT_PUBLIC_SEPOLICY_DIRS += device/microsoft/surface-common/sepolicy/product_public
+PRODUCT_PRIVATE_SEPOLICY_DIRS += device/microsoft/surface-common/sepolicy/product_private

@@ -1,0 +1,6 @@
+# The product's name comes from the firmware (android/patches/system/core)
+allow init sysfs_dmi_id:file r_file_perms;
+# Limit how much is discarded at once on the user data drive (system/core/rootdir/init.rc)
+allow init sysfs_devices_block:file w_file_perms;
+# Label the drives' device nodes that init made before the policy was loaded
+allow init { boot_block_device super_block_device surface_disk_device }:blk_file relabelto;

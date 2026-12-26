@@ -1,0 +1,18 @@
+# surface-grow-data.sh: grow /data to its whole partition
+type surface_grow_data, domain, coredomain;
+domain_trans(init, shell_exec, surface_grow_data)
+
+allow surface_grow_data shell_exec:file rx_file_perms;
+allow surface_grow_data toolbox_exec:file rx_file_perms;
+allow surface_grow_data system_file:file rx_file_perms;
+allow surface_grow_data proc_mounts:{ file lnk_file } r_file_perms;
+
+# resize2fs works on the mounted file system
+allow surface_grow_data fsck_exec:file rx_file_perms;
+allow surface_grow_data block_device:dir search;
+allow surface_grow_data dm_device:blk_file rw_file_perms;
+allow surface_grow_data { proc_filesystems proc_swaps }:file r_file_perms;
+allow surface_grow_data system_data_root_file:dir { open read ioctl };
+allowxperm surface_grow_data system_data_root_file:dir ioctl 0x6610; # EXT4_IOC_RESIZE_FS
+allow surface_grow_data self:capability sys_resource;
+allow surface_grow_data kmsg_device:chr_file w_file_perms;

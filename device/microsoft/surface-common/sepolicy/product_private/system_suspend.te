@@ -1,0 +1,3 @@
+# Names and times of the ACPI wake-up sources, for the battery statistics only. Their folders are
+# numbered differently on every model, so they have no label.
+dontaudit system_suspend sysfs:file r_file_perms;

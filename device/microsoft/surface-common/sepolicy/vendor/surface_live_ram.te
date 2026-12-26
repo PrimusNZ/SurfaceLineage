@@ -1,0 +1,17 @@
+# surface-live-ram.sh: makes the RAM drives for /metadata and /data when running from the USB stick
+type surface_live_ram, domain;
+domain_trans(init, vendor_shell_exec, surface_live_ram)
+
+allow surface_live_ram vendor_shell_exec:file rx_file_perms;
+allow surface_live_ram vendor_toolbox_exec:file rx_file_perms;
+allow surface_live_ram vendor_file:file rx_file_perms;
+allow surface_live_ram proc_meminfo:file r_file_perms;
+allow surface_live_ram kmsg_device:chr_file w_file_perms;
+# New zram drives, their settings, and the names they're found by (links in /dev/block)
+r_dir_file(surface_live_ram, sysfs)
+allow surface_live_ram sysfs:file w_file_perms;
+allow surface_live_ram { sysfs_zram sysfs_devices_block }:dir r_dir_perms;
+allow surface_live_ram { sysfs_zram sysfs_devices_block }:file rw_file_perms;
+allow surface_live_ram ram_device:blk_file getattr;
+allow surface_live_ram block_device:dir rw_dir_perms;
+allow surface_live_ram block_device:lnk_file create_file_perms;

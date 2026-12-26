@@ -1,0 +1,3 @@
+# Mesa asks whether the GPU's performance counters are available. Without an answer it leaves out
+# that one OpenGL extension, which only profilers use.
+dontaudit { appdomain -shell bootanim surfaceflinger system_server } proc_i915_perf:file r_file_perms;

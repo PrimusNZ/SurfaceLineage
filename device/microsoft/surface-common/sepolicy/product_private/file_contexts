@@ -1,0 +1,8 @@
+# Drives and their partitions. The running system's own partitions keep the labels of their
+# /dev/block/by-name links, which are more specific.
+/dev/block/sd[a-z]+[0-9]*                          u:object_r:surface_disk_device:s0
+/dev/block/nvme[0-9]+n[0-9]+(p[0-9]+)?             u:object_r:surface_disk_device:s0
+/dev/block/mmcblk[0-9]+(p[0-9]+)?                  u:object_r:surface_disk_device:s0
+
+# The installer's lists, log and mount points
+/data/surfacelineage-installer(/.*)?               u:object_r:surface_installer_data_file:s0

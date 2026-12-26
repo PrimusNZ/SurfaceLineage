@@ -1,0 +1,4 @@
+# Running from the USB stick: /metadata and /data are RAM drives (surface-live-ram.sh), so the
+# services that check, format and mount them need the same access as to the installed partitions.
+allow { init vold e2fs fsck } ram_device:blk_file rw_file_perms;
+allowxperm e2fs ram_device:blk_file ioctl { BLKSECDISCARD BLKDISCARD BLKPBSZGET BLKDISCARDZEROES BLKROGET };

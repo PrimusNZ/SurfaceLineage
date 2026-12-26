@@ -1,0 +1,5 @@
+# Give memfds (shared memory) their own class instead of labelling them as tmpfs files, as the
+# platform's rules expect
+starting_at_board_api(202604, `
+  policycap memfd_class;
+')

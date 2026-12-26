@@ -1,0 +1,2 @@
+# Whole drives and partitions without a label of their own, for the installer
+type surface_disk_device, dev_type;
