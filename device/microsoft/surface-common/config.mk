@@ -6,3 +6,7 @@
 # own address, even if it is cleared or an update brings a different default.
 # At most 91 characters. Leave blank for no default.
 SURFACELINEAGE_UPDATE_ADDRESS :=
+
+# Your own settings, kept out of the repository: put them in config.local.mk next to this file (it is
+# listed in .gitignore), e.g. SURFACELINEAGE_UPDATE_ADDRESS := http://192.168.1.10:8080
+-include device/microsoft/surface-common/config.local.mk

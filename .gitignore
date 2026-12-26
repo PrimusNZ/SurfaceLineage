@@ -6,3 +6,5 @@ bazel-*
 *.iso
 *.rej
 *.orig
+# Local build settings (e.g. your default update address), see device/microsoft/surface-common/config.mk
+device/microsoft/surface-common/config.local.mk
