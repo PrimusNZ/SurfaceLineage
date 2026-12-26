@@ -5,10 +5,11 @@ New updates are labelled unstable: only tablets that opted in to unstable update
 Label an update stable once it has been tested, and every tablet is offered it.
 The newest 5 stable and 5 unstable updates are kept. Older ones leave the list and their zips are deleted.
 
-Each update has a change log for each channel, which the Updater app shows:
+Each update has a change log for its channel, which the Updater app shows:
   unstable   what changed since the previous update, tested or not: "Test camera support"
   stable     what changed since the last stable update, only what is confirmed to work:
-             "Fix front camera crashing on video", not "Test a fix for the front camera"
+             "Fix front camera crashing on video", not "Test a fix for the front camera".
+             It replaces the update's unstable change log, which is removed.
 
 The lists the tablets read:
   updates-signed.json   updates signed with your key, for builds with your key
@@ -105,6 +106,9 @@ def newest(updates):
 def save(folder, updates):
     """Writes the lists with the updates to keep, deletes the zips of all others, and returns the updates."""
     updates = newest(updates)
+    for update in updates:
+        if update["channel"] == "stable":
+            update.get("changes", {}).pop("unstable", None)
     for name in (SIGNED_LIST, TEST_KEY_LIST):
         path = os.path.join(folder, name)
         chosen = [u for u in updates if name in lists(u)]

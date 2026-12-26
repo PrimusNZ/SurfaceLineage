@@ -278,7 +278,8 @@ on the tablet. **Channel** in the panel says whether that version is stable or u
 
 - **Unstable:** what changed since the previous update, stable or unstable, tested or not.
 - **Stable:** what changed since the last stable update, and only what is confirmed to work.
-  `scripts/ota_channel.py stable` without `-c` lists the unstable changes to choose from.
+  `scripts/ota_channel.py stable` without `-c` lists the unstable changes to choose from. This change log
+  replaces the update's unstable one, which is removed.
 
 The folder keeps the newest 5 stable and 5 unstable updates. When a new update or a changed label makes
 more than that, the oldest leave the list and their zips are deleted.
