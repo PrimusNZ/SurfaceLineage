@@ -37,6 +37,8 @@ tablets. The goal is a stable, up-to-date Android with full hardware support, us
 
 Support for other Surface models is planned.
 
+- **Architecture:** x86_64 (64-bit Intel and AMD) only. Surface models with ARM processors are not
+  supported. There is no ARM translation, so apps with native code need an x86_64 version.
 - **Kernel:** the AOSP `android17-6.18` common kernel (GKI) with the linux-surface patches and a set
   of Surface vendor modules.
 - **Graphics:** Mesa, using `crocus` for OpenGL ES and `hasvk` for Vulkan on the Surface Pro 3. The
