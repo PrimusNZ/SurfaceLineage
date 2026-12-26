@@ -1,0 +1,6 @@
+# libcamera allocates and maps its picture buffers through the graphics allocator
+hal_client_domain(hal_camera_default, hal_graphics_allocator)
+allow hal_camera_default hal_graphics_mapper_service:service_manager find;
+# and finds the cameras through sysfs
+r_dir_file(hal_camera_default, sysfs)
+allow hal_camera_default device:dir r_dir_perms;

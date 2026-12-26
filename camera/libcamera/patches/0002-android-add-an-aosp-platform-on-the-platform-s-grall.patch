@@ -1,0 +1,548 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Mateus Seiboth <mateusseiboth@gmail.com>
+Date: Wed, 9 Dec 2026 15:24:10 -0400
+Subject: [PATCH 4/6] android: add an aosp platform on the platform's gralloc
+
+The generic platform allocates internal buffers through a gralloc 0
+module (hw_get_module(GRALLOC_HARDWARE_MODULE_ID)), which current
+Android no longer ships: the HAL asserts as soon as a stream needs an
+internal buffer. It also guesses the plane layout of each buffer (one
+dmabuf, planes packed without padding, one descriptor), while gralloc
+pads lines and planes, and minigbm gives one descriptor per plane.
+
+Add an aosp platform, for building inside an Android tree (GloDroid's
+aospext): buffers are allocated with libui's GraphicBufferAllocator,
+the plane layouts come from GraphicBufferMapper::getPlaneLayouts(), and
+the platform's own libhardware, libcutils and libcamera_metadata
+headers and library are used instead of the copies in include/android.
+---
+ include/android/meson.build                   |  16 +-
+ meson_options.txt                             |   2 +-
+ src/android/meson.build                       |  18 +-
+ src/android/mm/aosp_camera_buffer.cpp         | 183 ++++++++++++++++++
+ .../mm/aosp_frame_buffer_allocator.cpp        | 118 +++++++++++
+ src/android/mm/aosp_plane_layout.cpp          |  72 +++++++
+ src/android/mm/aosp_plane_layout.h            |  33 ++++
+ src/android/mm/meson.build                    |   9 +
+ 8 files changed, 438 insertions(+), 13 deletions(-)
+ create mode 100644 src/android/mm/aosp_camera_buffer.cpp
+ create mode 100644 src/android/mm/aosp_frame_buffer_allocator.cpp
+ create mode 100644 src/android/mm/aosp_plane_layout.cpp
+ create mode 100644 src/android/mm/aosp_plane_layout.h
+
+diff --git a/include/android/meson.build b/include/android/meson.build
+index da2504f..03fb6e7 100644
+--- a/include/android/meson.build
++++ b/include/android/meson.build
+@@ -1,7 +1,13 @@
+ # SPDX-License-Identifier: CC0-1.0
+ 
+-android_includes = ([
+-    include_directories('hardware/libhardware/include/'),
+-    include_directories('metadata/'),
+-    include_directories('system/core/include'),
+-])
++# The aosp platform builds inside the Android tree, against the platform's own
++# libhardware, libcutils, liblog and libcamera_metadata headers.
++if get_option('android_platform') == 'aosp'
++    android_includes = []
++else
++    android_includes = ([
++        include_directories('hardware/libhardware/include/'),
++        include_directories('metadata/'),
++        include_directories('system/core/include'),
++    ])
++endif
+diff --git a/meson_options.txt b/meson_options.txt
+index e829ebe..3293cda 100644
+--- a/meson_options.txt
++++ b/meson_options.txt
+@@ -7,7 +7,7 @@ option('android',
+ 
+ option('android_platform',
+         type : 'combo',
+-        choices : ['cros', 'generic'],
++        choices : ['aosp', 'cros', 'generic'],
+         value : 'generic',
+         description : 'Select the Android platform to compile for')
+ 
+diff --git a/src/android/meson.build b/src/android/meson.build
+index 163d845..3b98224 100644
+--- a/src/android/meson.build
++++ b/src/android/meson.build
+@@ -41,14 +41,18 @@ subdir('cros')
+ subdir('jpeg')
+ subdir('mm')
+ 
+-android_camera_metadata_sources = files([
+-    'metadata/camera_metadata.c',
+-])
++# The aosp platform links the platform's libcamera_metadata instead.
++android_camera_metadata = []
++if get_option('android_platform') != 'aosp'
++    android_camera_metadata_sources = files([
++        'metadata/camera_metadata.c',
++    ])
+ 
+-android_camera_metadata = static_library('camera_metadata',
+-                                         android_camera_metadata_sources,
+-                                         c_args : '-Wno-shadow',
+-                                         include_directories : android_includes)
++    android_camera_metadata = static_library('camera_metadata',
++                                             android_camera_metadata_sources,
++                                             c_args : '-Wno-shadow',
++                                             include_directories : android_includes)
++endif
+ 
+ libcamera_hal = shared_library('libcamera-hal',
+                                android_hal_sources,
+diff --git a/src/android/mm/aosp_camera_buffer.cpp b/src/android/mm/aosp_camera_buffer.cpp
+new file mode 100644
+index 0000000..37d7063
+--- /dev/null
++++ b/src/android/mm/aosp_camera_buffer.cpp
+@@ -0,0 +1,183 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/*
++ * Copyright (C) 2021, Google Inc.
++ * Copyright (C) 2026, Mateus Seiboth
++ *
++ * Android frame buffer backend on the platform's gralloc mapper
++ *
++ * Based on the generic backend; the plane layouts come from the mapper
++ * instead of being guessed.
++ */
++
++#include "../camera_buffer.h"
++
++#include <sys/mman.h>
++#include <unistd.h>
++
++#include <libcamera/base/log.h>
++
++#include <libcamera/formats.h>
++
++#include "libcamera/internal/formats.h"
++#include "libcamera/internal/mapped_framebuffer.h"
++
++#include "aosp_plane_layout.h"
++
++using namespace libcamera;
++
++LOG_DECLARE_CATEGORY(HAL)
++
++class CameraBuffer::Private : public Extensible::Private,
++			      public MappedBuffer
++{
++	LIBCAMERA_DECLARE_PUBLIC(CameraBuffer)
++
++public:
++	Private(CameraBuffer *cameraBuffer, buffer_handle_t camera3Buffer,
++		PixelFormat pixelFormat, const Size &size, int flags);
++	~Private();
++
++	unsigned int numPlanes() const;
++
++	std::span<uint8_t> plane(unsigned int plane);
++
++	unsigned int stride(unsigned int plane) const;
++	unsigned int offset(unsigned int plane) const;
++	unsigned int size(unsigned int plane) const;
++
++	size_t jpegBufferSize(size_t maxJpegBufferSize) const;
++
++private:
++	void map();
++
++	int fd_;
++	int flags_;
++	off_t bufferLength_;
++	bool mapped_;
++	std::vector<AospPlaneLayout> planeInfo_;
++};
++
++CameraBuffer::Private::Private([[maybe_unused]] CameraBuffer *cameraBuffer,
++			       buffer_handle_t camera3Buffer,
++			       PixelFormat pixelFormat,
++			       const Size &size, int flags)
++	: fd_(-1), flags_(flags), bufferLength_(-1), mapped_(false)
++{
++	error_ = 0;
++
++	const auto &info = PixelFormatInfo::info(pixelFormat);
++	if (!info.isValid()) {
++		error_ = -EINVAL;
++		LOG(HAL, Error) << "Invalid pixel format: " << pixelFormat;
++		return;
++	}
++
++	/*
++	 * Gralloc puts all the planes of a buffer in one dmabuf; the handle may
++	 * carry one descriptor of it per plane.
++	 */
++	if (camera3Buffer->numFds < 1 || camera3Buffer->data[0] < 0) {
++		error_ = -EINVAL;
++		LOG(HAL, Error) << "No valid file descriptor";
++		return;
++	}
++	fd_ = camera3Buffer->data[0];
++
++	bufferLength_ = lseek(fd_, 0, SEEK_END);
++	if (bufferLength_ < 0) {
++		error_ = -errno;
++		LOG(HAL, Error) << "Failed to get buffer length";
++		return;
++	}
++
++	/* A JPEG buffer is a blob of bytes, whatever the image size. */
++	if (pixelFormat == formats::MJPEG)
++		planeInfo_ = { { 0, 0, static_cast<unsigned int>(bufferLength_) } };
++	else
++		planeInfo_ = aospPlaneLayouts(camera3Buffer, pixelFormat, size, 0);
++
++	for (const AospPlaneLayout &plane : planeInfo_) {
++		if (bufferLength_ < plane.offset + plane.size) {
++			error_ = -EINVAL;
++			LOG(HAL, Error) << "Plane is out of buffer:"
++					<< " plane offset=" << plane.offset
++					<< ", plane size=" << plane.size
++					<< ", buffer length=" << bufferLength_;
++			return;
++		}
++	}
++}
++
++CameraBuffer::Private::~Private()
++{
++}
++
++unsigned int CameraBuffer::Private::numPlanes() const
++{
++	return planeInfo_.size();
++}
++
++std::span<uint8_t> CameraBuffer::Private::plane(unsigned int plane)
++{
++	if (!mapped_)
++		map();
++	if (!mapped_)
++		return {};
++
++	return planes_[plane];
++}
++
++unsigned int CameraBuffer::Private::stride(unsigned int plane) const
++{
++	if (plane >= planeInfo_.size())
++		return 0;
++
++	return planeInfo_[plane].stride;
++}
++
++unsigned int CameraBuffer::Private::offset(unsigned int plane) const
++{
++	if (plane >= planeInfo_.size())
++		return 0;
++
++	return planeInfo_[plane].offset;
++}
++
++unsigned int CameraBuffer::Private::size(unsigned int plane) const
++{
++	if (plane >= planeInfo_.size())
++		return 0;
++
++	return planeInfo_[plane].size;
++}
++
++size_t CameraBuffer::Private::jpegBufferSize(size_t maxJpegBufferSize) const
++{
++	ASSERT(bufferLength_ >= 0);
++
++	return std::min<unsigned int>(bufferLength_, maxJpegBufferSize);
++}
++
++void CameraBuffer::Private::map()
++{
++	ASSERT(fd_ != -1);
++	ASSERT(bufferLength_ >= 0);
++
++	void *address = mmap(nullptr, bufferLength_, flags_, MAP_SHARED, fd_, 0);
++	if (address == MAP_FAILED) {
++		error_ = -errno;
++		LOG(HAL, Error) << "Failed to mmap plane";
++		return;
++	}
++	maps_.emplace_back(static_cast<uint8_t *>(address), bufferLength_);
++
++	planes_.reserve(planeInfo_.size());
++	for (const auto &info : planeInfo_) {
++		planes_.emplace_back(
++			static_cast<uint8_t *>(address) + info.offset, info.size);
++	}
++
++	mapped_ = true;
++}
++
++PUBLIC_CAMERA_BUFFER_IMPLEMENTATION
+diff --git a/src/android/mm/aosp_frame_buffer_allocator.cpp b/src/android/mm/aosp_frame_buffer_allocator.cpp
+new file mode 100644
+index 0000000..99530d4
+--- /dev/null
++++ b/src/android/mm/aosp_frame_buffer_allocator.cpp
+@@ -0,0 +1,118 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/*
++ * Copyright (C) 2021, Google Inc.
++ * Copyright (C) 2026, Mateus Seiboth
++ *
++ * Allocate FrameBuffer from the platform's gralloc allocator
++ *
++ * Based on the generic allocator, which needs a gralloc 0 module that current
++ * Android no longer has.
++ */
++
++#include <memory>
++#include <span>
++#include <vector>
++
++#include <ui/GraphicBufferAllocator.h>
++
++#include <libcamera/base/log.h>
++#include <libcamera/base/shared_fd.h>
++#include <libcamera/base/utils.h>
++
++#include "libcamera/internal/formats.h"
++#include "libcamera/internal/framebuffer.h"
++
++#include "../camera_device.h"
++#include "../frame_buffer_allocator.h"
++#include "../hal_framebuffer.h"
++#include "aosp_plane_layout.h"
++
++using namespace libcamera;
++
++LOG_DECLARE_CATEGORY(HAL)
++
++namespace {
++class AospFrameBufferData : public FrameBuffer::Private
++{
++	LIBCAMERA_DECLARE_PUBLIC(FrameBuffer)
++
++public:
++	AospFrameBufferData(buffer_handle_t handle,
++			    std::span<const FrameBuffer::Plane> planes)
++		: FrameBuffer::Private(planes), handle_(handle)
++	{
++		ASSERT(handle_);
++	}
++
++	~AospFrameBufferData() override
++	{
++		android::GraphicBufferAllocator::get().free(handle_);
++	}
++
++private:
++	const buffer_handle_t handle_;
++};
++} /* namespace */
++
++class PlatformFrameBufferAllocator::Private : public Extensible::Private
++{
++	LIBCAMERA_DECLARE_PUBLIC(PlatformFrameBufferAllocator)
++
++public:
++	Private(CameraDevice *const cameraDevice)
++		: cameraDevice_(cameraDevice)
++	{
++	}
++
++	~Private() override = default;
++
++	std::unique_ptr<HALFrameBuffer>
++	allocate(int halPixelFormat, const libcamera::Size &size, uint32_t usage);
++
++private:
++	const CameraDevice *const cameraDevice_;
++};
++
++std::unique_ptr<HALFrameBuffer>
++PlatformFrameBufferAllocator::Private::allocate(int halPixelFormat,
++						const libcamera::Size &size,
++						uint32_t usage)
++{
++	buffer_handle_t handle = nullptr;
++	uint32_t stride = 0;
++
++	android::status_t ret = android::GraphicBufferAllocator::get().allocate(
++		size.width, size.height, halPixelFormat, 1, usage, &handle,
++		&stride, "libcamera");
++	if (ret != android::OK || !handle) {
++		LOG(HAL, Error) << "Failed buffer allocation: " << ret;
++		return nullptr;
++	}
++
++	const PixelFormat pixelFormat =
++		cameraDevice_->capabilities()->toPixelFormat(halPixelFormat);
++	const PixelFormatInfo &info = PixelFormatInfo::info(pixelFormat);
++	if (!info.isValid() || handle->numFds < 1) {
++		LOG(HAL, Error) << "Unusable buffer for " << pixelFormat;
++		android::GraphicBufferAllocator::get().free(handle);
++		return nullptr;
++	}
++
++	/* The allocator reports the stride of the first plane in pixels. */
++	const unsigned int strideBytes = info.stride(stride, 0, 1);
++	const std::vector<AospPlaneLayout> layouts =
++		aospPlaneLayouts(handle, pixelFormat, size, strideBytes);
++
++	SharedFD fd{ handle->data[0] };
++	std::vector<FrameBuffer::Plane> planes(layouts.size());
++	for (auto [i, plane] : utils::enumerate(planes)) {
++		plane.fd = fd;
++		plane.offset = layouts[i].offset;
++		plane.length = layouts[i].size;
++	}
++
++	return std::make_unique<HALFrameBuffer>(
++		std::make_unique<AospFrameBufferData>(handle, planes), handle);
++}
++
++PUBLIC_FRAME_BUFFER_ALLOCATOR_IMPLEMENTATION
+diff --git a/src/android/mm/aosp_plane_layout.cpp b/src/android/mm/aosp_plane_layout.cpp
+new file mode 100644
+index 0000000..68ae976
+--- /dev/null
++++ b/src/android/mm/aosp_plane_layout.cpp
+@@ -0,0 +1,72 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/*
++ * Copyright (C) 2026, Mateus Seiboth
++ *
++ * Plane layouts of gralloc buffers, from the platform's mapper
++ */
++
++#include "aosp_plane_layout.h"
++
++#include <ui/GraphicBufferMapper.h>
++
++#include <libcamera/base/log.h>
++
++#include "libcamera/internal/formats.h"
++
++using namespace libcamera;
++
++LOG_DECLARE_CATEGORY(HAL)
++
++namespace {
++
++std::vector<AospPlaneLayout> packedLayouts(const PixelFormat &pixelFormat,
++					   const Size &size, unsigned int stride)
++{
++	const PixelFormatInfo &info = PixelFormatInfo::info(pixelFormat);
++	std::vector<AospPlaneLayout> layouts(info.numPlanes());
++	unsigned int offset = 0;
++
++	for (unsigned int i = 0; i < layouts.size(); i++) {
++		const unsigned int planeStride = stride
++						 ? stride * info.planes[i].bytesPerGroup /
++							   info.planes[0].bytesPerGroup
++						 : info.stride(size.width, i, 1);
++		const unsigned int planeSize = info.planeSize(size.height, i, planeStride);
++
++		layouts[i] = { planeStride, offset, planeSize };
++		offset += planeSize;
++	}
++
++	return layouts;
++}
++
++} /* namespace */
++
++std::vector<AospPlaneLayout> aospPlaneLayouts(buffer_handle_t handle,
++					      const PixelFormat &pixelFormat,
++					      const Size &size, unsigned int stride)
++{
++	const PixelFormatInfo &info = PixelFormatInfo::info(pixelFormat);
++	std::vector<android::ui::PlaneLayout> mapperLayouts;
++
++	android::status_t ret =
++		android::GraphicBufferMapper::get().getPlaneLayouts(handle, &mapperLayouts);
++	if (ret != android::OK || mapperLayouts.size() != info.numPlanes()) {
++		LOG(HAL, Debug)
++			<< "No plane layout from the mapper for " << pixelFormat
++			<< " (" << ret << ", " << mapperLayouts.size()
++			<< " planes), assuming packed planes";
++		return packedLayouts(pixelFormat, size, stride);
++	}
++
++	std::vector<AospPlaneLayout> layouts;
++	layouts.reserve(mapperLayouts.size());
++	for (const android::ui::PlaneLayout &layout : mapperLayouts)
++		layouts.push_back({
++			static_cast<unsigned int>(layout.strideInBytes),
++			static_cast<unsigned int>(layout.offsetInBytes),
++			static_cast<unsigned int>(layout.totalSizeInBytes),
++		});
++
++	return layouts;
++}
+diff --git a/src/android/mm/aosp_plane_layout.h b/src/android/mm/aosp_plane_layout.h
+new file mode 100644
+index 0000000..b8248d9
+--- /dev/null
++++ b/src/android/mm/aosp_plane_layout.h
+@@ -0,0 +1,33 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/*
++ * Copyright (C) 2026, Mateus Seiboth
++ *
++ * Plane layouts of gralloc buffers, from the platform's mapper
++ */
++
++#pragma once
++
++#include <vector>
++
++#include <hardware/camera3.h>
++
++#include <libcamera/geometry.h>
++#include <libcamera/pixel_format.h>
++
++struct AospPlaneLayout {
++	unsigned int stride;
++	unsigned int offset;
++	unsigned int size;
++};
++
++/*
++ * The layout of each plane of \a handle, as libcamera numbers the planes of
++ * \a pixelFormat. Gralloc pads lines and planes as the GPU and the display want
++ * them, so the layout comes from the mapper. When the mapper cannot tell, the
++ * planes are assumed packed one after the other, \a stride bytes per line of
++ * the first plane (0 for the format's own minimum).
++ */
++std::vector<AospPlaneLayout> aospPlaneLayouts(buffer_handle_t handle,
++					      const libcamera::PixelFormat &pixelFormat,
++					      const libcamera::Size &size,
++					      unsigned int stride);
+diff --git a/src/android/mm/meson.build b/src/android/mm/meson.build
+index e3e0484..07a5ec0 100644
+--- a/src/android/mm/meson.build
++++ b/src/android/mm/meson.build
+@@ -12,6 +12,15 @@ if platform == 'generic'
+     else
+         android_hal_sources += files(['libhardware_stub.c'])
+     endif
++elif platform == 'aosp'
++    android_hal_sources += files(['aosp_camera_buffer.cpp',
++                                  'aosp_frame_buffer_allocator.cpp',
++                                  'aosp_plane_layout.cpp'])
++    android_deps += [
++        dependency('libcamera_metadata'),
++        dependency('libhardware'),
++        dependency('libui'),
++    ]
+ elif platform == 'cros'
+     android_hal_sources += files(['cros_camera_buffer.cpp',
+                                   'cros_frame_buffer_allocator.cpp'])

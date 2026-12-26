@@ -55,5 +55,9 @@ CONFIG_USB_NET_AX88179_178A=m
 CONFIG_USB_NET_CDCETHER=m
 # Installer: EFI variables (efivarfs) are built into the GKI (CONFIG_EFIVAR_FS=y),
 # so the boot entry and one-shot boot entries need nothing here.
-# Later Surface models: IPU3 cameras need the PCI media menu
+# Later Surface models: cameras behind an Intel IPU3. They need the PCI media menu, the IPU3's image
+# processor (in the staging menu) and the Skylake GPIO controller, which switches the cameras on.
 CONFIG_MEDIA_PCI_SUPPORT=y
+CONFIG_STAGING_MEDIA=y
+CONFIG_VIDEO_IPU3_IMGU=m
+CONFIG_PINCTRL_SUNRISEPOINT=m

@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: CC0-1.0
+# libcamera's settings (/vendor/etc/libcamera/configuration.yaml), described in its
+# Documentation/runtime_configuration.rst
+%YAML 1.1
+---
+version: 1
+configuration:
+  # The camera hardware support that is built
+  pipelines_match_list:
+    - ipu3

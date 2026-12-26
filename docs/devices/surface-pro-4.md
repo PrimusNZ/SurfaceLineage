@@ -25,8 +25,10 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Bluetooth audio, keyboards and mice | ❔ | Untested |
 | Bluetooth internet sharing | ❔ | Untested |
 | Wi-Fi | ✅ | Working |
+| Wi-Fi MAC address in Settings | ❌ | Not shown - See [Wi-Fi MAC address](#wi-fi-mac-address) |
 | Cameras (front, rear and infrared) | ❌ | Android finds no cameras - See [Cameras](#cameras) |
 | Battery | ✅ | Working |
+| Battery capacity in Settings | ❌ | Not shown - See [Battery information](#battery-information) |
 | Device name and maker | ✅ | Working |
 | Automatic time zone | ✅ | Working |
 | Suspend | ❌ | Suspend is turned off - See [Suspend](#suspend) |
@@ -37,9 +39,20 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 
 ### Cameras
 
-The cameras are connected to Intel's IPU3 image processor instead of USB. The kernel is missing the drivers
-that power them and process their pictures (`PINCTRL_SUNRISEPOINT` and `VIDEO_IPU3_IMGU`), and Android needs
-camera software for them (libcamera).
+The cameras are connected to Intel's IPU3 image processor instead of USB, so they need their own kernel
+drivers, firmware and camera software (libcamera). These are in the code, but have not been tested on the
+tablet. The infrared camera isn't supported by libcamera.
+
+### Battery information
+
+The battery reports its capacity in watt-hours, while Android only reads milliamp-hours, so Settings shows no
+design or maximum capacity. A fix that converts the values is in the code, but has not been tested on the
+tablet. The battery doesn't report its temperature.
+
+### Wi-Fi MAC address
+
+Settings shows no device MAC address, because Android asks a vendor Wi-Fi service for it that these Wi-Fi cards
+don't have. A fix is in the code, but has not been tested on the tablet.
 
 ### Suspend
 

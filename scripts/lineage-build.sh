@@ -14,6 +14,11 @@ shift $(( $# > 2 ? 2 : $# )); [ "${1:-}" = "--" ] && shift
 [ -e "$TREE/vendor/surfacelineage/mesa/Android.bp" ] || { echo "Mesa not staged: run scripts/mesa-build.sh"; exit 1; }
 [ -e "$TREE/vendor/surfacelineage/kernelsu/KernelSU.apk" ] || { echo "KernelSU manager not staged: run scripts/kernelsu-stage.sh"; exit 1; }
 [ -e "$TREE/vendor/surfacelineage/iptsd/Android.bp" ] || { echo "iptsd not staged: run scripts/iptsd-stage.sh"; exit 1; }
+[ -e "$TREE/vendor/surfacelineage/libcamera/src/meson.build" ] || { echo "libcamera not staged: run scripts/libcamera-stage.sh"; exit 1; }
+# The Python tools that build libcamera (meson, ninja), installed by libcamera-stage.sh
+LIBCAMERA_TOOLS="$REPO_ROOT/../work/libcamera/tools/bin"
+[ -x "$LIBCAMERA_TOOLS/meson" ] || { echo "libcamera's build tools are missing: run scripts/libcamera-stage.sh"; exit 1; }
+export PATH="$(cd "$LIBCAMERA_TOOLS" && pwd):$PATH"
 "$REPO_ROOT/scripts/lineage-sync-device.sh" "$TREE"
 "$REPO_ROOT/scripts/lineage-apply-patches.sh" "$TREE"
 cd "$TREE"

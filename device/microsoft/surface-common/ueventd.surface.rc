@@ -9,6 +9,9 @@ modalias_handling enabled
 /dev/hidraw*              0660   system     system
 # UVC cameras (LifeCam Front/Rear): the external camera provider runs as cameraserver (group camera)
 /dev/video*               0660   system     camera
+# Built-in cameras (Intel IPU3): libcamera sets up the sensors and the image processor through these
+/dev/media*               0660   system     camera
+/dev/v4l-subdev*          0660   system     camera
 
 # IIO sensors (HID sensor hub): the sensor HAL reads and enables them through sysfs
 /sys/bus/iio/devices/iio:device* buffer/enable            0664 system system

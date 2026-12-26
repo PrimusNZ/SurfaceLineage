@@ -181,6 +181,23 @@ PRODUCT_PACKAGES += android.hardware.camera.provider-V1-external-service
 PRODUCT_COPY_FILES += \
     device/microsoft/surface-common/camera/external_camera_config.xml:$(TARGET_COPY_OUT_VENDOR)/etc/external_camera_config.xml
 
+# ------------------------------------------------------------------ cameras (built in, Intel IPU3)
+# libcamera (scripts/libcamera-stage.sh, built with the settings in BoardConfigCommon.mk) behind LineageOS's
+# camera service. It finds no cameras on models with USB cameras.
+PRODUCT_PACKAGES += \
+    android.hardware.camera.provider-service.lineage \
+    camera.libcamera \
+    libcamera \
+    libcamera-base \
+    libcamera-cam \
+    ipa_ipu3.so \
+    ipa_ipu3.so.sign \
+    ipu3_ipa_proxy
+PRODUCT_VENDOR_PROPERTIES += ro.hardware.camera=libcamera
+PRODUCT_COPY_FILES += \
+    device/microsoft/surface-common/camera/libcamera.yaml:$(TARGET_COPY_OUT_VENDOR)/etc/libcamera/configuration.yaml \
+    vendor/surfacelineage/libcamera/src/src/ipa/ipu3/data/uncalibrated.yaml:$(TARGET_COPY_OUT_VENDOR)/etc/libcamera/ipa/ipu3/uncalibrated.yaml
+
 # ------------------------------------------------------------------ debugging (userdebug)
 ifneq ($(TARGET_BUILD_VARIANT),user)
 PRODUCT_PRODUCT_PROPERTIES += persist.logd.logpersistd=logcatd persist.logd.logpersistd.size=16

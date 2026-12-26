@@ -44,3 +44,7 @@
 /vendor/bin/surface_touch                        u:object_r:iptsd_exec:s0
 /vendor/bin/iptsd                                u:object_r:iptsd_exec:s0
 /data/vendor/iptsd(/.*)?                         u:object_r:iptsd_data_file:s0
+# Built-in cameras (libcamera): LineageOS's camera service, and the media devices it sets up
+/vendor/bin/hw/android\.hardware\.camera\.provider-service\.lineage   u:object_r:hal_camera_default_exec:s0
+/dev/media[0-9]+                                 u:object_r:video_device:s0
+/dev/v4l-subdev[0-9]+                            u:object_r:video_device:s0

@@ -72,6 +72,7 @@ Planned work is in [docs/deferred-tasks.md](docs/deferred-tasks.md).
 | `kernel/patches/linux-surface/` | The linux-surface `patches/6.18` series, unchanged |
 | `kernel/patches/surfacelineage/` | SurfaceLineage's own kernel patches |
 | `kernel/devices/surfacelineage/` | Vendor module build: module list and kernel options |
+| `camera/libcamera/` | Patches for libcamera, which runs the built-in cameras of the Surface Pro 4 |
 | `touch/iptsd/` | Android build files for iptsd, and the service that starts it |
 | `scripts/` | Sync, build, image, USB and test scripts |
 
@@ -83,6 +84,7 @@ Planned work is in [docs/deferred-tasks.md](docs/deferred-tasks.md).
   and Docker (for Mesa).
 - `cpio`, `zstd`, `kmod`, `binutils`, `fdisk` and `dosfstools` for the images, and `wireless-regdb` for
   the Wi-Fi regulatory database.
+- `openssl`, `rsync` and `python3-venv` for libcamera.
 - QEMU with KVM, and OVMF, for the virtual machine tests.
 - About 100 GB of free disk space for the kernel, plus space for the LineageOS source and build output.
 - A full Android build peaks at about 43 GB of memory.
@@ -109,7 +111,7 @@ scripts/kernel-test-usb.sh   # build the kernel test image
 
 Run `kernel-test-usb.sh` at least once, even if you don't use its image: it also downloads the Marvell
 firmware, systemd-boot and mtools that the Android steps need. `lineage-stage-kernel.sh` downloads the
-Skylake display firmware from [linux-firmware](https://gitlab.com/kernel-firmware/linux-firmware).
+Skylake display and camera firmware from [linux-firmware](https://gitlab.com/kernel-firmware/linux-firmware).
 
 ### 2. Android
 
@@ -119,6 +121,7 @@ scripts/lineage-stage-kernel.sh   # copy the newest kernel, modules, firmware an
 scripts/mesa-build.sh             # build Mesa and copy it in
 scripts/kernelsu-stage.sh         # download the KernelSU manager app and copy it in
 scripts/iptsd-stage.sh            # download iptsd (multi-touch on the Surface Pro 4 and newer) and copy it in
+scripts/libcamera-stage.sh        # download libcamera (built-in cameras on the Surface Pro 4) and copy it in
 scripts/lineage-build.sh          # apply android/patches and build Android (userdebug)
 scripts/lineage-image.sh          # create the disk image in ../out/android/ and print its path
 ```
@@ -290,6 +293,8 @@ stops if anything else is rejected. It then applies SurfaceLineage's own patches
 | `0102-i915-gki-denied-symbols.patch` | Stops the Intel graphics driver using kernel functions that GKI modules may not call |
 | `0103-gki-i915-core-deps.patch` | Builds the core kernel features the Intel graphics driver needs into the kernel |
 | `0104-gki-x86-dmabuf-system-heap.patch` | Adds the memory heap Android's software video codecs need for playback and screen recording |
+| `0105-ov8865-program-mode-on-stream-start.patch` | Fixes the Surface Pro 4's rear camera stopping after one picture when an app changes the picture size |
+| `0106-ov5693-program-mode-on-stream-start.patch` | The same for the front camera |
 
 After adding or changing kernel modules or options, run `scripts/kernel-update-kmi.sh`. It updates the
 module list and symbol list and regenerates the patches from `0101` on. Then run
@@ -302,6 +307,9 @@ module list and symbol list and regenerates the patches from `0101` on. Then run
   Thank you to the linux-surface contributors.
 - Multi-touch and pen on Intel touch controllers come from linux-surface's
   [iptsd](https://github.com/linux-surface/iptsd), GPL-2.0-or-later.
+- Built-in cameras (Intel IPU3) use [libcamera](https://libcamera.org), LGPL-2.1-or-later, with Android
+  patches from [LineageOS for PCs](https://github.com/mateusseiboth/android_device_pc_x86_64), and
+  [aospext](https://github.com/mateusseiboth/android_glodroid_aospext), Apache-2.0.
 - The kernel is the [Android Common Kernel](https://android.googlesource.com/kernel/common), GPL-2.0.
 - Android is built from [LineageOS](https://github.com/LineageOS), graphics drivers from
   [Mesa](https://mesa3d.org), and root from [KernelSU](https://github.com/tiann/KernelSU), each under its

@@ -1,0 +1,95 @@
+From f085e9350d0a8c994f432ba37971654b36973fd0 Mon Sep 17 00:00:00 2001
+From: SurfaceLineage Build <build@surfacelineage.invalid>
+Date: Sat, 26 Dec 2026 05:02:33 +0000
+Subject: [PATCH] SurfaceLineage:
+ 0105-ov8865-program-mode-on-stream-start.patch
+
+The rear camera kept its previous picture size while its focus motor held it powered, so changing size gave
+one frame and then nothing. Program the size when the stream starts.
+
+Backport of two upstream commits by Jurison Murati, from linux-surface's 7.2 cameras patch set:
+3fe797a12bfa (Drop the runtime PM usage count on stream failure) and
+4e1446ac169a (Program the sensor on stream start).
+---
+ drivers/media/i2c/ov8865.c      |   44 +-
+ 1 file changed
+
+diff --git a/drivers/media/i2c/ov8865.c b/drivers/media/i2c/ov8865.c
+index a8586df..c6d53c3 100644
+--- a/drivers/media/i2c/ov8865.c
++++ b/drivers/media/i2c/ov8865.c
+@@ -2609,7 +2609,7 @@ static int ov8865_s_stream(struct v4l2_subdev *subdev, int enable)
+ {
+ 	struct ov8865_sensor *sensor = ov8865_subdev_sensor(subdev);
+ 	struct ov8865_state *state = &sensor->state;
+-	int ret;
++	int ret = 0;
+ 
+ 	if (enable) {
+ 		ret = pm_runtime_resume_and_get(sensor->dev);
+@@ -2618,18 +2618,32 @@ static int ov8865_s_stream(struct v4l2_subdev *subdev, int enable)
+ 	}
+ 
+ 	mutex_lock(&sensor->mutex);
+-	ret = ov8865_sw_standby(sensor, !enable);
+-	mutex_unlock(&sensor->mutex);
+ 
+-	if (ret)
+-		return ret;
++	/*
++	 * The sensor may have been kept powered by something else (e.g. the
++	 * VCM's runtime PM device link on IPU3 platforms), in which case
++	 * runtime resume did not run and the hardware may still be
++	 * configured for a previous mode. Always program the negotiated
++	 * configuration on stream start.
++	 */
++	if (enable) {
++		ret = ov8865_sensor_init(sensor);
++		if (!ret)
++			ret = __v4l2_ctrl_handler_setup(&sensor->ctrls.handler);
++	}
+ 
+-	state->streaming = !!enable;
++	if (!ret)
++		ret = ov8865_sw_standby(sensor, !enable);
++
++	mutex_unlock(&sensor->mutex);
+ 
+-	if (!enable)
++	if (ret || !enable)
+ 		pm_runtime_put(sensor->dev);
+ 
+-	return 0;
++	if (!ret)
++		state->streaming = enable;
++
++	return ret;
+ }
+ 
+ static const struct v4l2_subdev_video_ops ov8865_subdev_video_ops = {
+@@ -2916,15 +2930,15 @@ static int ov8865_resume(struct device *dev)
+ 	if (ret)
+ 		goto complete;
+ 
+-	ret = ov8865_sensor_init(sensor);
+-	if (ret)
+-		goto error_power;
++	if (state->streaming) {
++		ret = ov8865_sensor_init(sensor);
++		if (ret)
++			goto error_power;
+ 
+-	ret = __v4l2_ctrl_handler_setup(&sensor->ctrls.handler);
+-	if (ret)
+-		goto error_power;
++		ret = __v4l2_ctrl_handler_setup(&sensor->ctrls.handler);
++		if (ret)
++			goto error_power;
+ 
+-	if (state->streaming) {
+ 		ret = ov8865_sw_standby(sensor, false);
+ 		if (ret)
+ 			goto error_power;
+-- 
+2.43.0
+

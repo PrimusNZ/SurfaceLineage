@@ -1,0 +1,37 @@
+From 476706d8d10fda9747d4f51ed9a65c932971a3fc Mon Sep 17 00:00:00 2001
+From: SurfaceLineage Build <build@surfacelineage.invalid>
+Date: Sat, 26 Dec 2026 05:02:34 +0000
+Subject: [PATCH] SurfaceLineage:
+ 0106-ov5693-program-mode-on-stream-start.patch
+
+The front camera stays powered for a second after it stops. If an app asked for another picture size in that
+time, the sensor kept sending the old one. Program the size when the stream starts, as the ov8865 driver does.
+---
+ drivers/media/i2c/ov5693.c | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/drivers/media/i2c/ov5693.c b/drivers/media/i2c/ov5693.c
+index d294477..8e6f35f 100644
+--- a/drivers/media/i2c/ov5693.c
++++ b/drivers/media/i2c/ov5693.c
+@@ -976,6 +976,17 @@ static int ov5693_s_stream(struct v4l2_subdev *sd, int enable)
+ 			return ret;
+ 
+ 		mutex_lock(&ov5693->lock);
++		/*
++		 * The mode is otherwise only written on runtime resume, which is
++		 * skipped when the sensor is still powered from the last stream
++		 * (autosuspend delay).
++		 */
++		ret = ov5693_mode_configure(ov5693);
++		if (ret) {
++			mutex_unlock(&ov5693->lock);
++			goto err_power_down;
++		}
++
+ 		ret = __v4l2_ctrl_handler_setup(&ov5693->ctrls.handler);
+ 		if (ret) {
+ 			mutex_unlock(&ov5693->lock);
+-- 
+2.43.0
+

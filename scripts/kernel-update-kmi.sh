@@ -50,6 +50,7 @@ fi
 # Regenerate every SurfaceLineage patch from 0101 on from the branch
 for c in $(git log --reverse --format=%H "$(git log --format='%H %s' | awk '$3=="0101-surfacelineage-kmi-symbol-list.patch"{print $1; exit}')~1..HEAD"); do
   name="$(git log -1 --format=%s "$c" | sed 's/^SurfaceLineage: //')"
+  case "$name" in *.patch) ;; *) continue ;; esac   # not a patch file, e.g. the KernelSU commit
   git format-patch -1 --stdout "$c" > "$REPO_ROOT/kernel/patches/surfacelineage/$name"
 done
 echo "KMI updated; next: scripts/kernel-build.sh all && scripts/kernel-test-qemu.sh"

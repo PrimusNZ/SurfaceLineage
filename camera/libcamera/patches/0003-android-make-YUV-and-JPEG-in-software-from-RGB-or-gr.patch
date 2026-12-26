@@ -1,0 +1,981 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Mateus Seiboth <mateusseiboth@gmail.com>
+Date: Wed, 9 Dec 2026 15:30:47 -0400
+Subject: [PATCH 5/6] android: make YUV and JPEG in software from RGB or
+ greyscale cameras
+
+The software ISP of the simple pipeline handler outputs RGB only, and a
+greyscale sensor (the VD55G0 infrared camera of the Surface Pro 9) only
+R8 or R10. The HAL maps YCbCr_420_888 and IMPLEMENTATION_DEFINED to NV12
+or NV21 and gives up on the camera without them ("Failed to map
+mandatory Android format"), so such cameras never reach Android. The
+software ISP also gives a single processed stream, while a camera app
+asks for at least a preview and a JPEG stream.
+
+When the camera has no YUV, report NV12 to Android and pick the first of
+ABGR8888, XBGR8888, ARGB8888, XRGB8888, R8 and R10 that the camera gives.
+configureStreams() then makes all the Android streams from one libcamera
+stream of that format, at the size of the largest of them: the first is
+produced from it (Internal) and the others are mapped on it. Its buffers
+come from libcamera's FrameBufferAllocator, in libcamera's layout.
+
+A new FrameConverter crops the centre of the source to the aspect ratio
+of each Android stream, scales it and converts it to NV12 with the
+full-range BT.601 matrix of YUV_420_888 (libyuv). The YUV post-processor
+writes it into the Android buffer with the strides gralloc reports, and
+the JPEG post-processor encodes it (without thumbnail for now).
+
+The destination buffer of a post-processed stream now takes the format
+and size of the Android stream instead of those of the libcamera
+stream, and the NV12 scaler writes with the destination's strides.
+
+Reported in issue #130 of android_device_pc_x86_64.
+---
+ src/android/camera_capabilities.cpp      |  50 ++++++-
+ src/android/camera_capabilities.h        |   6 +
+ src/android/camera_device.cpp            |  95 ++++++++++---
+ src/android/camera_device.h              |   1 +
+ src/android/camera_stream.cpp            |  43 +++++-
+ src/android/camera_stream.h              |   4 +
+ src/android/jpeg/post_processor_jpeg.cpp |  57 +++++++-
+ src/android/jpeg/post_processor_jpeg.h   |  11 ++
+ src/android/meson.build                  |   1 +
+ src/android/yuv/frame_converter.cpp      | 171 +++++++++++++++++++++++
+ src/android/yuv/frame_converter.h        |  58 ++++++++
+ src/android/yuv/post_processor_yuv.cpp   |  62 +++++++-
+ src/android/yuv/post_processor_yuv.h     |   9 ++
+ 13 files changed, 541 insertions(+), 27 deletions(-)
+ create mode 100644 src/android/yuv/frame_converter.cpp
+ create mode 100644 src/android/yuv/frame_converter.h
+
+diff --git a/src/android/camera_capabilities.cpp b/src/android/camera_capabilities.cpp
+index b79025d..628e215 100644
+--- a/src/android/camera_capabilities.cpp
++++ b/src/android/camera_capabilities.cpp
+@@ -127,6 +127,25 @@ const std::map<int, const Camera3Format> camera3FormatsMap = {
+ 	},
+ };
+ 
++/*
++ * Formats a camera without YUV output may give instead, in order of preference:
++ * the HAL converts them to YUV (see FrameConverter).
++ */
++const std::vector<PixelFormat> yuvSourceFormats = {
++	formats::ABGR8888,
++	formats::XBGR8888,
++	formats::ARGB8888,
++	formats::XRGB8888,
++	formats::R8,
++	formats::R10,
++};
++
++bool isYuvAndroidFormat(int androidFormat)
++{
++	return androidFormat == HAL_PIXEL_FORMAT_YCbCr_420_888 ||
++	       androidFormat == HAL_PIXEL_FORMAT_IMPLEMENTATION_DEFINED;
++}
++
+ const std::map<camera_metadata_enum_android_info_supported_hardware_level, std::string>
+ hwLevelStrings = {
+ 	{ ANDROID_INFO_SUPPORTED_HARDWARE_LEVEL_LIMITED,  "LIMITED" },
+@@ -607,6 +626,29 @@ int CameraCapabilities::initializeStreamConfigurations()
+ 			}
+ 		}
+ 
++		/*
++		 * Without YUV from the camera, make YUV from what it has:
++		 * report NV12 to Android and probe the source format.
++		 */
++		PixelFormat sourceFormat;
++		if (!mappedFormat.isValid() && isYuvAndroidFormat(androidFormat)) {
++			for (const PixelFormat &pixelFormat : yuvSourceFormats) {
++				cfg.pixelFormat = pixelFormat;
++
++				CameraConfiguration::Status status = cameraConfig->validate();
++				if (status != CameraConfiguration::Invalid &&
++				    cfg.pixelFormat == pixelFormat) {
++					sourceFormat = pixelFormat;
++					mappedFormat = formats::NV12;
++					yuvSourceFormat_ = sourceFormat;
++					LOG(HAL, Info)
++						<< "No YUV from the camera, converting "
++						<< sourceFormat << " to " << camera3Format.name;
++					break;
++				}
++			}
++		}
++
+ 		if (!mappedFormat.isValid()) {
+ 			/* If the format is not mandatory, skip it. */
+ 			if (!camera3Format.mandatory)
+@@ -628,15 +670,17 @@ int CameraCapabilities::initializeStreamConfigurations()
+ 				<< camera3Format.name << " to "
+ 				<< mappedFormat;
+ 
++		const PixelFormat probedFormat = sourceFormat.isValid() ? sourceFormat
++								      : mappedFormat;
+ 		std::vector<Size> resolutions;
+-		const PixelFormatInfo &info = PixelFormatInfo::info(mappedFormat);
++		const PixelFormatInfo &info = PixelFormatInfo::info(probedFormat);
+ 		switch (info.colourEncoding) {
+ 		case PixelFormatInfo::ColourEncodingRAW:
+ 			if (info.bitsPerPixel != 16)
+ 				continue;
+ 
+ 			rawStreamAvailable_ = true;
+-			resolutions = initializeRawResolutions(mappedFormat);
++			resolutions = initializeRawResolutions(probedFormat);
+ 			break;
+ 
+ 		case PixelFormatInfo::ColourEncodingYUV:
+@@ -645,7 +689,7 @@ int CameraCapabilities::initializeStreamConfigurations()
+ 			 * We support enumerating RGB streams here to allow
+ 			 * mapping IMPLEMENTATION_DEFINED format to RGB.
+ 			 */
+-			resolutions = initializeYUVResolutions(mappedFormat,
++			resolutions = initializeYUVResolutions(probedFormat,
+ 							       cameraResolutions);
+ 			break;
+ 		}
+diff --git a/src/android/camera_capabilities.h b/src/android/camera_capabilities.h
+index 8578990..2136e61 100644
+--- a/src/android/camera_capabilities.h
++++ b/src/android/camera_capabilities.h
+@@ -33,6 +33,11 @@ public:
+ 	CameraMetadata *staticMetadata() const { return staticMetadata_.get(); }
+ 	libcamera::PixelFormat toPixelFormat(int format) const;
+ 	libcamera::Orientation imageOrientation() const { return imageOrientation_; }
++	/*
++	 * The libcamera format every stream is made from, when the camera
++	 * produces no YUV; invalid when it does.
++	 */
++	libcamera::PixelFormat yuvSourceFormat() const { return yuvSourceFormat_; }
+ 	unsigned int maxJpegBufferSize() const { return maxJpegBufferSize_; }
+ 
+ 	std::unique_ptr<CameraMetadata> requestTemplateManual() const;
+@@ -74,6 +79,7 @@ private:
+ 	int facing_;
+ 	int orientation_;
+ 	libcamera::Orientation imageOrientation_ = libcamera::Orientation::Rotate0;
++	libcamera::PixelFormat yuvSourceFormat_;
+ 	bool rawStreamAvailable_;
+ 	int64_t maxFrameDuration_;
+ 	camera_metadata_enum_android_info_supported_hardware_level hwLevel_;
+diff --git a/src/android/camera_device.cpp b/src/android/camera_device.cpp
+index 2f3ee9c..8a42eb1 100644
+--- a/src/android/camera_device.cpp
++++ b/src/android/camera_device.cpp
+@@ -57,6 +57,41 @@ struct Camera3StreamConfig {
+ 	StreamConfiguration config;
+ };
+ 
++/*
++ * One libcamera stream for all the streams of a camera without YUV output, at
++ * the size of the largest of them: the first stream is made from it
++ * (Internal), the others are mapped on it. Each is cropped to its aspect ratio,
++ * scaled and converted in software.
++ */
++Camera3StreamConfig convertedStreamConfig(const std::vector<camera3_stream_t *> &streams,
++					  const PixelFormat &sourceFormat)
++{
++	Camera3StreamConfig streamConfig;
++	streamConfig.config.pixelFormat = sourceFormat;
++
++	uint64_t largestArea = 0;
++	for (const camera3_stream_t *stream : streams) {
++		const uint64_t area = static_cast<uint64_t>(stream->width) * stream->height;
++		if (area <= largestArea)
++			continue;
++
++		largestArea = area;
++		streamConfig.config.size = Size(stream->width, stream->height);
++	}
++
++	for (camera3_stream_t *stream : streams) {
++		const CameraStream::Type type = streamConfig.streams.empty()
++							? CameraStream::Type::Internal
++							: CameraStream::Type::Mapped;
++		streamConfig.streams.push_back({ stream, type });
++	}
++
++	LOG(HAL, Info) << "Making " << streams.size() << " streams from "
++		       << streamConfig.config.toString();
++
++	return streamConfig;
++}
++
+ /*
+  * Reorder the configurations so that libcamera::Camera can accept them as much
+  * as possible. The sort rule is as follows.
+@@ -608,6 +643,13 @@ int CameraDevice::configureStreams(camera3_stream_configuration_t *stream_list)
+ 	std::vector<Camera3StreamConfig> streamConfigs;
+ 	streamConfigs.reserve(stream_list->num_streams);
+ 
++	/*
++	 * A camera without YUV output (the software ISP gives RGB) makes all
++	 * the streams from a single libcamera stream, in software.
++	 */
++	const PixelFormat sourceFormat = capabilities_.yuvSourceFormat();
++	std::vector<camera3_stream_t *> convertedStreams;
++
+ 	/* First handle all non-MJPEG streams. */
+ 	camera3_stream_t *jpegStream = nullptr;
+ 	for (unsigned int i = 0; i < stream_list->num_streams; ++i) {
+@@ -643,6 +685,17 @@ int CameraDevice::configureStreams(camera3_stream_configuration_t *stream_list)
+ 		}
+ #endif
+ 
++		if (sourceFormat.isValid()) {
++			/*
++			 * Written by software, and NV12 for gralloc: the camera
++			 * usage makes IMPLEMENTATION_DEFINED a YUV buffer.
++			 */
++			stream->usage |= GRALLOC_USAGE_HW_CAMERA_WRITE |
++					 GRALLOC_USAGE_SW_WRITE_OFTEN;
++			convertedStreams.push_back(stream);
++			continue;
++		}
++
+ 		/* Defer handling of MJPEG streams until all others are known. */
+ 		if (stream->format == HAL_PIXEL_FORMAT_BLOB) {
+ 			if (jpegStream) {
+@@ -754,6 +807,9 @@ int CameraDevice::configureStreams(camera3_stream_configuration_t *stream_list)
+ 		streamConfigs[index].streams.push_back({ jpegStream, type });
+ 	}
+ 
++	if (!convertedStreams.empty())
++		streamConfigs.push_back(convertedStreamConfig(convertedStreams, sourceFormat));
++
+ 	sortCamera3StreamConfigs(streamConfigs, jpegStream);
+ 	for (const auto &streamConfig : streamConfigs) {
+ 		config->addConfiguration(streamConfig.config);
+@@ -771,9 +827,11 @@ int CameraDevice::configureStreams(camera3_stream_configuration_t *stream_list)
+ 			 * optional set of Mapped streams derived from the
+ 			 * Direct stream. Cache the Direct stream pointer, to
+ 			 * be used when constructing the subsequent mapped
+-			 * streams.
++			 * streams. Converted streams map on an Internal one.
+ 			 */
+-			if (stream.type == CameraStream::Type::Direct)
++			if (stream.type == CameraStream::Type::Direct ||
++			    (stream.type == CameraStream::Type::Internal &&
++			     sourceFormat.isValid()))
+ 				sourceStream = &streams_.back();
+ 		}
+ 	}
+@@ -1226,6 +1284,7 @@ void CameraDevice::requestComplete(Request *request)
+ 				<< request->status();
+ 
+ 		abortRequest(descriptor);
++		returnInternalBuffers(descriptor);
+ 		completeDescriptor(descriptor);
+ 
+ 		return;
+@@ -1293,22 +1352,31 @@ void CameraDevice::requestComplete(Request *request)
+ 		if (ret) {
+ 			setBufferStatus(*buffer, Camera3RequestDescriptor::Status::Error);
+ 			descriptor->pendingStreamsToProcess_.erase(stream);
+-
+-			/*
+-			 * If the framebuffer is internal to CameraStream return
+-			 * it back now that we're done processing it.
+-			 */
+-			if (buffer->internalBuffer)
+-				stream->putBuffer(buffer->internalBuffer);
+ 		}
+ 	}
+ 
+ 	if (descriptor->pendingStreamsToProcess_.empty()) {
+ 		locker.unlock();
++		returnInternalBuffers(descriptor);
+ 		completeDescriptor(descriptor);
+ 	}
+ }
+ 
++/*
++ * Return the framebuffers internal to the CameraStreams of a request once no
++ * stream reads them any more: the converted streams all read one source buffer.
++ */
++void CameraDevice::returnInternalBuffers(Camera3RequestDescriptor *descriptor)
++{
++	for (Camera3RequestDescriptor::StreamBuffer &buffer : descriptor->buffers_) {
++		if (!buffer.internalBuffer)
++			continue;
++
++		buffer.stream->putBuffer(buffer.internalBuffer);
++		buffer.internalBuffer = nullptr;
++	}
++}
++
+ /**
+  * \brief Complete the Camera3RequestDescriptor
+  * \param[in] descriptor The Camera3RequestDescriptor that has completed
+@@ -1418,13 +1486,6 @@ void CameraDevice::streamProcessingComplete(Camera3RequestDescriptor::StreamBuff
+ {
+ 	setBufferStatus(*streamBuffer, status);
+ 
+-	/*
+-	 * If the framebuffer is internal to CameraStream return it back now
+-	 * that we're done processing it.
+-	 */
+-	if (streamBuffer->internalBuffer)
+-		streamBuffer->stream->putBuffer(streamBuffer->internalBuffer);
+-
+ 	Camera3RequestDescriptor *request = streamBuffer->request;
+ 
+ 	{
+@@ -1435,6 +1496,8 @@ void CameraDevice::streamProcessingComplete(Camera3RequestDescriptor::StreamBuff
+ 			return;
+ 	}
+ 
++	returnInternalBuffers(request);
++
+ 	completeDescriptor(streamBuffer->request);
+ }
+ 
+diff --git a/src/android/camera_device.h b/src/android/camera_device.h
+index 57bbcc4..a22d102 100644
+--- a/src/android/camera_device.h
++++ b/src/android/camera_device.h
+@@ -91,6 +91,7 @@ private:
+ 			  libcamera::PixelFormat pixelFormat,
+ 			  const libcamera::Size &size);
+ 	void abortRequest(Camera3RequestDescriptor *descriptor) const;
++	void returnInternalBuffers(Camera3RequestDescriptor *descriptor);
+ 	bool isValidRequest(camera3_capture_request_t *request) const;
+ 	void notifyShutter(uint32_t frameNumber, uint64_t timestamp);
+ 	void notifyError(uint32_t frameNumber, camera3_stream_t *stream,
+diff --git a/src/android/camera_stream.cpp b/src/android/camera_stream.cpp
+index 7da01dc..7748131 100644
+--- a/src/android/camera_stream.cpp
++++ b/src/android/camera_stream.cpp
+@@ -16,6 +16,7 @@
+ #include <libcamera/formats.h>
+ 
+ #include "jpeg/post_processor_jpeg.h"
++#include "yuv/frame_converter.h"
+ #include "yuv/post_processor_yuv.h"
+ 
+ #include "camera_buffer.h"
+@@ -70,6 +71,7 @@ CameraStream::~CameraStream()
+ 	 */
+ 	allocatedBuffers_.clear();
+ 	allocator_.reset();
++	cameraAllocator_.reset();
+ }
+ 
+ const StreamConfiguration &CameraStream::configuration() const
+@@ -182,9 +184,12 @@ int CameraStream::process(Camera3RequestDescriptor::StreamBuffer *streamBuffer)
+ 		streamBuffer->fence.reset();
+ 	}
+ 
+-	const StreamConfiguration &output = configuration();
++	/* The destination is the Android buffer, in the Android format and size. */
++	const PixelFormat outFormat =
++		cameraDevice_->capabilities()->toPixelFormat(camera3Stream_->format);
++	const Size outSize(camera3Stream_->width, camera3Stream_->height);
+ 	streamBuffer->dstBuffer = std::make_unique<CameraBuffer>(
+-		*streamBuffer->camera3Buffer, output.pixelFormat, output.size,
++		*streamBuffer->camera3Buffer, outFormat, outSize,
+ 		PROT_READ | PROT_WRITE);
+ 	if (!streamBuffer->dstBuffer->isValid()) {
+ 		LOG(HAL, Error) << "Failed to create destination buffer";
+@@ -211,6 +216,9 @@ FrameBuffer *CameraStream::getBuffer()
+ 
+ 	MutexLocker locker(*mutex_);
+ 
++	if (FrameConverter::isSupported(configuration().pixelFormat))
++		return getSourceBuffer();
++
+ 	if (buffers_.empty()) {
+ 		/*
+ 		 * Use HAL_PIXEL_FORMAT_YCBCR_420_888 unconditionally.
+@@ -234,6 +242,37 @@ FrameBuffer *CameraStream::getBuffer()
+ 	return buffer;
+ }
+ 
++/*
++ * The libcamera stream of converted streams carries RGB or greyscale, which the
++ * converters read in libcamera's own layout: let libcamera allocate it.
++ */
++FrameBuffer *CameraStream::getSourceBuffer()
++{
++	if (!cameraAllocator_) {
++		cameraAllocator_ =
++			std::make_unique<FrameBufferAllocator>(cameraDevice_->camera());
++		int ret = cameraAllocator_->allocate(stream());
++		if (ret < 0) {
++			LOG(HAL, Error) << "Failed to allocate source buffers: " << ret;
++			cameraAllocator_.reset();
++			return nullptr;
++		}
++
++		for (const auto &buffer : cameraAllocator_->buffers(stream()))
++			buffers_.push_back(buffer.get());
++	}
++
++	if (buffers_.empty()) {
++		LOG(HAL, Error) << "No free source buffer";
++		return nullptr;
++	}
++
++	FrameBuffer *buffer = buffers_.back();
++	buffers_.pop_back();
++
++	return buffer;
++}
++
+ void CameraStream::putBuffer(FrameBuffer *buffer)
+ {
+ 	if (!allocator_)
+diff --git a/src/android/camera_stream.h b/src/android/camera_stream.h
+index 395552d..731d55e 100644
+--- a/src/android/camera_stream.h
++++ b/src/android/camera_stream.h
+@@ -18,6 +18,7 @@
+ 
+ #include <libcamera/camera.h>
+ #include <libcamera/framebuffer.h>
++#include <libcamera/framebuffer_allocator.h>
+ #include <libcamera/geometry.h>
+ #include <libcamera/pixel_format.h>
+ 
+@@ -165,6 +166,7 @@ private:
+ 	};
+ 
+ 	int waitFence(int fence);
++	libcamera::FrameBuffer *getSourceBuffer();
+ 
+ 	CameraDevice *const cameraDevice_;
+ 	const libcamera::CameraConfiguration *config_;
+@@ -174,6 +176,8 @@ private:
+ 	const unsigned int index_;
+ 
+ 	std::unique_ptr<PlatformFrameBufferAllocator> allocator_;
++	/* Sources of converted streams, allocated by libcamera. */
++	std::unique_ptr<libcamera::FrameBufferAllocator> cameraAllocator_;
+ 	std::vector<std::unique_ptr<libcamera::FrameBuffer>> allocatedBuffers_;
+ 	std::vector<libcamera::FrameBuffer *> buffers_ LIBCAMERA_TSA_GUARDED_BY(mutex_);
+ 	/*
+diff --git a/src/android/jpeg/post_processor_jpeg.cpp b/src/android/jpeg/post_processor_jpeg.cpp
+index 222fcdb..c917921 100644
+--- a/src/android/jpeg/post_processor_jpeg.cpp
++++ b/src/android/jpeg/post_processor_jpeg.cpp
+@@ -23,6 +23,9 @@
+ 
+ #include <libcamera/formats.h>
+ 
++#include "libcamera/internal/formats.h"
++#include "libcamera/internal/mapped_framebuffer.h"
++
+ using namespace libcamera;
+ using namespace std::chrono_literals;
+ 
+@@ -36,7 +39,7 @@ PostProcessorJpeg::PostProcessorJpeg(CameraDevice *const device)
+ int PostProcessorJpeg::configure(const StreamConfiguration &inCfg,
+ 				 const StreamConfiguration &outCfg)
+ {
+-	if (inCfg.size != outCfg.size) {
++	if (inCfg.size != outCfg.size && !FrameConverter::isSupported(inCfg.pixelFormat)) {
+ 		LOG(JPEG, Error) << "Mismatch of input and output stream sizes";
+ 		return -EINVAL;
+ 	}
+@@ -48,6 +51,21 @@ int PostProcessorJpeg::configure(const StreamConfiguration &inCfg,
+ 
+ 	streamSize_ = outCfg.size;
+ 
++	if (FrameConverter::isSupported(inCfg.pixelFormat)) {
++		converter_ = std::make_unique<FrameConverter>();
++		int ret = converter_->configure(inCfg, outCfg.size);
++		if (ret)
++			return ret;
++
++		const PixelFormatInfo &nv12 = PixelFormatInfo::info(formats::NV12);
++		converted_.resize(nv12.frameSize(outCfg.size, 1));
++
++		StreamConfiguration convertedCfg;
++		convertedCfg.pixelFormat = formats::NV12;
++		convertedCfg.size = outCfg.size;
++		return convertedEncoder_.configure(convertedCfg);
++	}
++
+ 	thumbnailer_.configure(inCfg.size, inCfg.pixelFormat);
+ 
+ #if defined(OS_CHROMEOS)
+@@ -106,9 +124,38 @@ void PostProcessorJpeg::generateThumbnail(const FrameBuffer &source,
+ 	}
+ }
+ 
++int PostProcessorJpeg::encodeConverted(Camera3RequestDescriptor::StreamBuffer *streamBuffer,
++				       std::span<const uint8_t> exifData,
++				       unsigned int quality)
++{
++	const MappedFrameBuffer source(streamBuffer->srcBuffer,
++				       MappedFrameBuffer::MapFlag::Read);
++	if (!source.isValid())
++		return -EINVAL;
++
++	const PixelFormatInfo &nv12 = PixelFormatInfo::info(formats::NV12);
++	const unsigned int strideY = nv12.stride(streamSize_.width, 0, 1);
++	const unsigned int strideUV = nv12.stride(streamSize_.width, 1, 1);
++	const size_t sizeY = nv12.planeSize(streamSize_, 0, 1);
++	uint8_t *y = converted_.data();
++	uint8_t *uv = converted_.data() + sizeY;
++
++	int ret = converter_->convert(source, y, strideY, uv, strideUV);
++	if (ret)
++		return ret;
++
++	const std::vector<std::span<uint8_t>> planes{
++		{ y, sizeY },
++		{ uv, converted_.size() - sizeY },
++	};
++
++	return convertedEncoder_.encode(planes, streamBuffer->dstBuffer->plane(0),
++					exifData, quality);
++}
++
+ void PostProcessorJpeg::process(Camera3RequestDescriptor::StreamBuffer *streamBuffer)
+ {
+-	ASSERT(encoder_);
++	ASSERT(encoder_ || converter_);
+ 
+ 	const FrameBuffer &source = *streamBuffer->srcBuffer;
+ 	CameraBuffer *destination = streamBuffer->dstBuffer.get();
+@@ -170,7 +217,7 @@ void PostProcessorJpeg::process(Camera3RequestDescriptor::StreamBuffer *streamBu
+ 		uint8_t quality = ret ? *entry.data.u8 : 95;
+ 		resultMetadata->addEntry(ANDROID_JPEG_THUMBNAIL_QUALITY, quality);
+ 
+-		if (thumbnailSize != Size(0, 0)) {
++		if (thumbnailSize != Size(0, 0) && !converter_) {
+ 			std::vector<unsigned char> thumbnail;
+ 			generateThumbnail(source, thumbnailSize, quality, &thumbnail);
+ 			if (!thumbnail.empty())
+@@ -202,7 +249,9 @@ void PostProcessorJpeg::process(Camera3RequestDescriptor::StreamBuffer *streamBu
+ 	const uint8_t quality = ret ? *entry.data.u8 : 95;
+ 	resultMetadata->addEntry(ANDROID_JPEG_QUALITY, quality);
+ 
+-	int jpeg_size = encoder_->encode(streamBuffer, exif.data(), quality);
++	int jpeg_size = converter_
++				? encodeConverted(streamBuffer, exif.data(), quality)
++				: encoder_->encode(streamBuffer, exif.data(), quality);
+ 	if (jpeg_size < 0) {
+ 		LOG(JPEG, Error) << "Failed to encode stream image";
+ 		processComplete.emit(streamBuffer, PostProcessor::Status::Error);
+diff --git a/src/android/jpeg/post_processor_jpeg.h b/src/android/jpeg/post_processor_jpeg.h
+index 6fe2145..b9d3c14 100644
+--- a/src/android/jpeg/post_processor_jpeg.h
++++ b/src/android/jpeg/post_processor_jpeg.h
+@@ -7,7 +7,11 @@
+ 
+ #pragma once
+ 
++#include <memory>
++#include <vector>
++
+ #include "../post_processor.h"
++#include "../yuv/frame_converter.h"
+ #include "encoder_libjpeg.h"
+ #include "thumbnailer.h"
+ 
+@@ -25,6 +29,8 @@ public:
+ 	void process(Camera3RequestDescriptor::StreamBuffer *streamBuffer) override;
+ 
+ private:
++	int encodeConverted(Camera3RequestDescriptor::StreamBuffer *streamBuffer,
++			    std::span<const uint8_t> exifData, unsigned int quality);
+ 	void generateThumbnail(const libcamera::FrameBuffer &source,
+ 			       const libcamera::Size &targetSize,
+ 			       unsigned int quality,
+@@ -35,4 +41,9 @@ private:
+ 	libcamera::Size streamSize_;
+ 	EncoderLibJpeg thumbnailEncoder_;
+ 	Thumbnailer thumbnailer_;
++
++	/* Sources without YUV are converted to NV12 first, without thumbnail. */
++	std::unique_ptr<FrameConverter> converter_;
++	EncoderLibJpeg convertedEncoder_;
++	std::vector<uint8_t> converted_;
+ };
+diff --git a/src/android/meson.build b/src/android/meson.build
+index 3b98224..de1892f 100644
+--- a/src/android/meson.build
++++ b/src/android/meson.build
+@@ -32,6 +32,7 @@ android_hal_sources = files([
+     'camera_request.cpp',
+     'camera_stream.cpp',
+     'hal_framebuffer.cpp',
++    'yuv/frame_converter.cpp',
+     'yuv/post_processor_yuv.cpp'
+ ])
+ 
+diff --git a/src/android/yuv/frame_converter.cpp b/src/android/yuv/frame_converter.cpp
+new file mode 100644
+index 0000000..0d31ff9
+--- /dev/null
++++ b/src/android/yuv/frame_converter.cpp
+@@ -0,0 +1,171 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/*
++ * Copyright (C) 2026, Mateus Seiboth
++ *
++ * Convert RGB and greyscale frames to the YUV Android asks for
++ */
++
++#include "frame_converter.h"
++
++#include <libyuv/convert_from_argb.h>
++#include <libyuv/planar_functions.h>
++#include <libyuv/scale.h>
++#include <libyuv/scale_argb.h>
++
++#include <libcamera/base/log.h>
++
++#include <libcamera/formats.h>
++
++using namespace libcamera;
++
++LOG_DECLARE_CATEGORY(YUV)
++
++namespace {
++
++/* libyuv names the byte order in memory backwards: its ABGR is R, G, B, A. */
++bool isRgbOrder(const PixelFormat &format)
++{
++	return format == formats::ABGR8888 || format == formats::XBGR8888;
++}
++
++bool isRgb(const PixelFormat &format)
++{
++	return isRgbOrder(format) ||
++	       format == formats::ARGB8888 || format == formats::XRGB8888;
++}
++
++/* The largest centred rectangle of \a in with the aspect ratio of \a out. */
++Rectangle centreCrop(const Size &in, const Size &out)
++{
++	Size crop = in;
++
++	if (static_cast<uint64_t>(in.width) * out.height >
++	    static_cast<uint64_t>(out.width) * in.height)
++		crop.width = static_cast<uint64_t>(in.height) * out.width / out.height;
++	else
++		crop.height = static_cast<uint64_t>(in.width) * out.height / out.width;
++
++	crop.width &= ~1u;
++	crop.height &= ~1u;
++
++	return Rectangle(((in.width - crop.width) / 2) & ~1u,
++			 ((in.height - crop.height) / 2) & ~1u, crop);
++}
++
++} /* namespace */
++
++bool FrameConverter::isSupported(const PixelFormat &format)
++{
++	return isRgb(format) || format == formats::R8 || format == formats::R10;
++}
++
++int FrameConverter::configure(const StreamConfiguration &inCfg, const Size &outSize)
++{
++	if (!isSupported(inCfg.pixelFormat)) {
++		LOG(YUV, Error) << "Cannot convert " << inCfg.pixelFormat;
++		return -EINVAL;
++	}
++
++	if (outSize.width > inCfg.size.width || outSize.height > inCfg.size.height ||
++	    outSize.width % 2 || outSize.height % 2) {
++		LOG(YUV, Error) << "Cannot make " << outSize << " from "
++				<< inCfg.size;
++		return -EINVAL;
++	}
++
++	format_ = inCfg.pixelFormat;
++	inStride_ = inCfg.stride;
++	outSize_ = outSize;
++	crop_ = centreCrop(inCfg.size, outSize);
++
++	scaling_ = crop_.size() != outSize_;
++	scaled_.resize(scaling_ && isRgb(format_) ? outSize_.width * outSize_.height * 4 : 0);
++	grey_.resize(format_ == formats::R10 ? crop_.width * crop_.height : 0);
++	u_.resize(isRgb(format_) ? outSize_.width / 2 * outSize_.height / 2 : 0);
++	v_.resize(u_.size());
++
++	LOG(YUV, Debug) << "Converting " << format_ << " " << crop_
++			<< " of " << inCfg.size << " to NV12 " << outSize_;
++
++	return 0;
++}
++
++int FrameConverter::convert(const MappedFrameBuffer &source,
++			    uint8_t *dstY, unsigned int dstStrideY,
++			    uint8_t *dstUV, unsigned int dstStrideUV)
++{
++	const unsigned int bytesPerPixel = isRgb(format_) ? 4 : format_ == formats::R10 ? 2 : 1;
++	const uint8_t *src = source.planes()[0].data() + crop_.y * inStride_ +
++			     crop_.x * bytesPerPixel;
++
++	if (isRgb(format_))
++		return convertRgb(src, dstY, dstStrideY, dstUV, dstStrideUV);
++
++	if (format_ == formats::R8)
++		return convertGrey(src, inStride_, dstY, dstStrideY, dstUV, dstStrideUV);
++
++	/* R10: 10 bits in 16, down to 8 bits first. */
++	libyuv::Convert16To8Plane(reinterpret_cast<const uint16_t *>(src),
++				  inStride_ / 2, grey_.data(), crop_.width,
++				  16384, crop_.width, crop_.height);
++	return convertGrey(grey_.data(), crop_.width, dstY, dstStrideY,
++			   dstUV, dstStrideUV);
++}
++
++int FrameConverter::convertRgb(const uint8_t *src, uint8_t *dstY,
++			       unsigned int dstStrideY, uint8_t *dstUV,
++			       unsigned int dstStrideUV)
++{
++	const int width = outSize_.width;
++	const int height = outSize_.height;
++	unsigned int stride = inStride_;
++
++	/* Scaling works per byte, so the channel order does not matter. */
++	if (scaling_) {
++		int ret = libyuv::ARGBScale(src, stride, crop_.width, crop_.height,
++					    scaled_.data(), width * 4, width, height,
++					    libyuv::kFilterBilinear);
++		if (ret)
++			return -EINVAL;
++
++		src = scaled_.data();
++		stride = width * 4;
++	}
++
++	const int halfWidth = width / 2;
++	int ret = isRgbOrder(format_)
++			  ? libyuv::ABGRToJ420(src, stride, dstY, dstStrideY,
++					       u_.data(), halfWidth, v_.data(), halfWidth,
++					       width, height)
++			  : libyuv::ARGBToJ420(src, stride, dstY, dstStrideY,
++					       u_.data(), halfWidth, v_.data(), halfWidth,
++					       width, height);
++	if (ret)
++		return -EINVAL;
++
++	libyuv::MergeUVPlane(u_.data(), halfWidth, v_.data(), halfWidth,
++			     dstUV, dstStrideUV, halfWidth, height / 2);
++
++	return 0;
++}
++
++int FrameConverter::convertGrey(const uint8_t *src, unsigned int srcStride,
++				uint8_t *dstY, unsigned int dstStrideY,
++				uint8_t *dstUV, unsigned int dstStrideUV)
++{
++	if (!scaling_) {
++		libyuv::CopyPlane(src, srcStride, dstY, dstStrideY,
++				  outSize_.width, outSize_.height);
++	} else {
++		int ret = libyuv::ScalePlane(src, srcStride, crop_.width, crop_.height,
++					     dstY, dstStrideY, outSize_.width,
++					     outSize_.height, libyuv::kFilterBilinear);
++		if (ret)
++			return -EINVAL;
++	}
++
++	/* No colour: both chroma samples at the middle. */
++	libyuv::SetPlane(dstUV, dstStrideUV, outSize_.width, outSize_.height / 2, 128);
++
++	return 0;
++}
+diff --git a/src/android/yuv/frame_converter.h b/src/android/yuv/frame_converter.h
+new file mode 100644
+index 0000000..a6e04d1
+--- /dev/null
++++ b/src/android/yuv/frame_converter.h
+@@ -0,0 +1,58 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++/*
++ * Copyright (C) 2026, Mateus Seiboth
++ *
++ * Convert RGB and greyscale frames to the YUV Android asks for
++ */
++
++#pragma once
++
++#include <stdint.h>
++#include <vector>
++
++#include <libcamera/geometry.h>
++#include <libcamera/pixel_format.h>
++#include <libcamera/stream.h>
++
++#include "libcamera/internal/mapped_framebuffer.h"
++
++/*
++ * Some cameras produce no YUV at all: the software ISP of the simple pipeline
++ * handler gives RGB, and a greyscale sensor (an infrared camera) gives R8 or
++ * R10. The HAL then makes every Android stream from one such libcamera stream:
++ * crop the centre to the aspect ratio of the Android stream, scale, and convert
++ * to NV12 with the full-range BT.601 (JFIF) matrix that Android's YUV_420_888
++ * uses.
++ */
++class FrameConverter
++{
++public:
++	static bool isSupported(const libcamera::PixelFormat &format);
++
++	int configure(const libcamera::StreamConfiguration &inCfg,
++		      const libcamera::Size &outSize);
++
++	int convert(const libcamera::MappedFrameBuffer &source,
++		    uint8_t *dstY, unsigned int dstStrideY,
++		    uint8_t *dstUV, unsigned int dstStrideUV);
++
++	const libcamera::Size &outputSize() const { return outSize_; }
++
++private:
++	int convertRgb(const uint8_t *src, uint8_t *dstY, unsigned int dstStrideY,
++		       uint8_t *dstUV, unsigned int dstStrideUV);
++	int convertGrey(const uint8_t *src, unsigned int srcStride,
++			uint8_t *dstY, unsigned int dstStrideY,
++			uint8_t *dstUV, unsigned int dstStrideUV);
++
++	libcamera::PixelFormat format_;
++	unsigned int inStride_ = 0;
++	libcamera::Rectangle crop_;
++	libcamera::Size outSize_;
++	bool scaling_ = false;
++
++	std::vector<uint8_t> scaled_;
++	std::vector<uint8_t> grey_;
++	std::vector<uint8_t> u_;
++	std::vector<uint8_t> v_;
++};
+diff --git a/src/android/yuv/post_processor_yuv.cpp b/src/android/yuv/post_processor_yuv.cpp
+index c998807..35b2e36 100644
+--- a/src/android/yuv/post_processor_yuv.cpp
++++ b/src/android/yuv/post_processor_yuv.cpp
+@@ -25,6 +25,9 @@ LOG_DEFINE_CATEGORY(YUV)
+ int PostProcessorYuv::configure(const StreamConfiguration &inCfg,
+ 				const StreamConfiguration &outCfg)
+ {
++	if (FrameConverter::isSupported(inCfg.pixelFormat))
++		return configureConversion(inCfg, outCfg);
++
+ 	if (inCfg.pixelFormat != outCfg.pixelFormat) {
+ 		LOG(YUV, Error) << "Pixel format conversion is not supported"
+ 				<< " (from " << inCfg.pixelFormat
+@@ -49,8 +52,57 @@ int PostProcessorYuv::configure(const StreamConfiguration &inCfg,
+ 	return 0;
+ }
+ 
++int PostProcessorYuv::configureConversion(const StreamConfiguration &inCfg,
++					  const StreamConfiguration &outCfg)
++{
++	if (outCfg.pixelFormat != formats::NV12) {
++		LOG(YUV, Error) << "Unsupported output format " << outCfg.pixelFormat;
++		return -EINVAL;
++	}
++
++	converter_ = std::make_unique<FrameConverter>();
++	return converter_->configure(inCfg, outCfg.size);
++}
++
++void PostProcessorYuv::processConversion(Camera3RequestDescriptor::StreamBuffer *streamBuffer)
++{
++	CameraBuffer *destination = streamBuffer->dstBuffer.get();
++
++	if (destination->numPlanes() != 2) {
++		LOG(YUV, Error) << "Invalid number of destination planes: "
++				<< destination->numPlanes();
++		processComplete.emit(streamBuffer, PostProcessor::Status::Error);
++		return;
++	}
++
++	const MappedFrameBuffer source(streamBuffer->srcBuffer,
++				       MappedFrameBuffer::MapFlag::Read);
++	if (!source.isValid() || destination->plane(0).empty() ||
++	    destination->plane(1).empty()) {
++		LOG(YUV, Error) << "Failed to map the buffers";
++		processComplete.emit(streamBuffer, PostProcessor::Status::Error);
++		return;
++	}
++
++	int ret = converter_->convert(source,
++				      destination->plane(0).data(), destination->stride(0),
++				      destination->plane(1).data(), destination->stride(1));
++	if (ret) {
++		LOG(YUV, Error) << "Failed to convert the frame: " << ret;
++		processComplete.emit(streamBuffer, PostProcessor::Status::Error);
++		return;
++	}
++
++	processComplete.emit(streamBuffer, PostProcessor::Status::Success);
++}
++
+ void PostProcessorYuv::process(Camera3RequestDescriptor::StreamBuffer *streamBuffer)
+ {
++	if (converter_) {
++		processConversion(streamBuffer);
++		return;
++	}
++
+ 	const FrameBuffer &source = *streamBuffer->srcBuffer;
+ 	CameraBuffer *destination = streamBuffer->dstBuffer.get();
+ 
+@@ -66,15 +118,21 @@ void PostProcessorYuv::process(Camera3RequestDescriptor::StreamBuffer *streamBuf
+ 		return;
+ 	}
+ 
++	/* Gralloc may pad the lines of the destination. */
++	const unsigned int destinationStrideY =
++		destination->stride(0) ? destination->stride(0) : destinationStride_[0];
++	const unsigned int destinationStrideUV =
++		destination->stride(1) ? destination->stride(1) : destinationStride_[1];
++
+ 	int ret = libyuv::NV12Scale(sourceMapped.planes()[0].data(),
+ 				    sourceStride_[0],
+ 				    sourceMapped.planes()[1].data(),
+ 				    sourceStride_[1],
+ 				    sourceSize_.width, sourceSize_.height,
+ 				    destination->plane(0).data(),
+-				    destinationStride_[0],
++				    destinationStrideY,
+ 				    destination->plane(1).data(),
+-				    destinationStride_[1],
++				    destinationStrideUV,
+ 				    destinationSize_.width,
+ 				    destinationSize_.height,
+ 				    libyuv::FilterMode::kFilterBilinear);
+diff --git a/src/android/yuv/post_processor_yuv.h b/src/android/yuv/post_processor_yuv.h
+index ed7bb1f..4158b23 100644
+--- a/src/android/yuv/post_processor_yuv.h
++++ b/src/android/yuv/post_processor_yuv.h
+@@ -7,7 +7,10 @@
+ 
+ #pragma once
+ 
++#include <memory>
++
+ #include "../post_processor.h"
++#include "frame_converter.h"
+ 
+ #include <libcamera/geometry.h>
+ 
+@@ -21,6 +24,10 @@ public:
+ 	void process(Camera3RequestDescriptor::StreamBuffer *streamBuffer) override;
+ 
+ private:
++	int configureConversion(const libcamera::StreamConfiguration &inCfg,
++				const libcamera::StreamConfiguration &outCfg);
++	void processConversion(Camera3RequestDescriptor::StreamBuffer *streamBuffer);
++
+ 	bool isValidBuffers(const libcamera::FrameBuffer &source,
+ 			    const CameraBuffer &destination) const;
+ 	void calculateLengths(const libcamera::StreamConfiguration &inCfg,
+@@ -32,4 +39,6 @@ private:
+ 	unsigned int destinationLength_[2] = {};
+ 	unsigned int sourceStride_[2] = {};
+ 	unsigned int destinationStride_[2] = {};
++
++	std::unique_ptr<FrameConverter> converter_;
+ };

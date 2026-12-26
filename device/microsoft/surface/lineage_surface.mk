@@ -18,6 +18,11 @@ PRODUCT_COPY_FILES += \
 PRODUCT_COPY_FILES += \
     $(SURFACE_KERNEL_DIR)/firmware/i915/skl_dmc_ver1_27.bin:$(TARGET_COPY_OUT_VENDOR)/firmware/i915/skl_dmc_ver1_27.bin
 
+# Image processor firmware for the built-in cameras (Intel IPU3: Surface Pro 4 and similar)
+IPU3_FIRMWARE := intel/ipu/irci_irci_ecr-master_20161208_0213_20170112_1500.bin
+PRODUCT_COPY_FILES += \
+    $(SURFACE_KERNEL_DIR)/firmware/$(IPU3_FIRMWARE):$(TARGET_COPY_OUT_VENDOR)/firmware/$(IPU3_FIRMWARE)
+
 # 2160x1440 on 12": 216 ppi. 240 dpi (xhdpi) gives a 1440x960 dp layout.
 PRODUCT_VENDOR_PROPERTIES += ro.sf.lcd_density=240
 

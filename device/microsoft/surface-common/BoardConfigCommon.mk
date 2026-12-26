@@ -95,6 +95,49 @@ TARGET_USES_HWC2 := true
 USE_OPENGL_RENDERER := true
 TARGET_VULKAN_SUPPORT := true
 
+# ------------------------------------------------------------------ cameras (libcamera)
+# Built-in cameras behind an Intel IPU3 (Surface Pro 4 and similar): libcamera, staged by
+# scripts/libcamera-stage.sh and built by aospext. USB cameras don't use it.
+SURFACE_LIBCAMERA_DIR := vendor/surfacelineage/libcamera
+BOARD_BUILD_AOSPEXT_LIBCAMERA := true
+BOARD_LIBCAMERA_SRC_DIR := $(SURFACE_LIBCAMERA_DIR)/src
+BOARD_LIBCAMERA_PATCHES_DIRS := $(SURFACE_LIBCAMERA_DIR)/patches
+BOARD_LIBCAMERA_PIPELINES := ipu3
+BOARD_LIBCAMERA_IPAS := ipu3
+BOARD_LIBCAMERA_SHARED_LIBRARIES := libc libc++ libdl liblog libcutils libutils libhardware libui \
+    libcamera_metadata libexif libjpeg libyuv libevent libcrypto
+BOARD_LIBCAMERA_STATIC_LIBRARIES := libyaml
+BOARD_LIBCAMERA_PKGCONFIGS := dl libexif libjpeg libyuv libevent_pthreads libcrypto yaml-0.1 libhardware \
+    libui libcamera_metadata
+BOARD_LIBCAMERA_EXTRA_MESON_ARGS := \
+    -Dandroid=enabled \
+    -Dandroid_platform=aosp \
+    -Dudev=disabled \
+    -Dtracing=disabled \
+    -Dv4l2=disabled \
+    -Dgstreamer=disabled \
+    -Dqcam=disabled \
+    -Dpycamera=disabled \
+    -Ddocumentation=disabled \
+    -Dsoftisp-gpu=disabled \
+    -Dlibdw=disabled \
+    -Dlibunwind=disabled \
+    -Dcam-output-kms=disabled \
+    -Dcam-output-sdl2=disabled \
+    -Dapps-output-dng=disabled \
+    -Drpi-awb-nn=disabled
+# The .so.0.8 links are the names the libraries look each other up by. The IPU3 image tuning module goes in
+# unstripped (libetc): stripping would break its signature, and libcamera would run it in a separate process.
+BOARD_LIBCAMERA_TARGETS := \
+    lib:libcamera.so::libcamera:.so.0.8 \
+    lib:libcamera-base.so::libcamera-base:.so.0.8 \
+    bin:cam::libcamera-cam:
+BOARD_LIBCAMERA_EXTRA_TARGETS := \
+    lib:libcamera-hal.so:hw:camera.libcamera: \
+    libetc:libcamera/ipa/ipa_ipu3.so:libcamera/ipa:ipa_ipu3.so: \
+    libetc:libcamera/ipa/ipa_ipu3.so.sign:libcamera/ipa:ipa_ipu3.so.sign: \
+    bin:libcamera/ipu3_ipa_proxy:libcamera:ipu3_ipa_proxy:
+
 # ------------------------------------------------------------------ Wi-Fi (mac80211/cfg80211, nl80211)
 BOARD_WPA_SUPPLICANT_DRIVER := NL80211
 BOARD_HOSTAPD_DRIVER := NL80211
