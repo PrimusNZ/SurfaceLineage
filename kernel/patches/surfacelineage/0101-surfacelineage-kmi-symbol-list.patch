@@ -1,17 +1,17 @@
-From ee00ac340d1a6a27b5f44b36449768ab5df4b57d Mon Sep 17 00:00:00 2001
+From 413ccd96709fd418635ced43c1b0d843e01c57e1 Mon Sep 17 00:00:00 2001
 From: SurfaceLineage Build <build@surfacelineage.invalid>
-Date: Sat, 19 Dec 2026 14:15:21 +1300
+Date: Wed, 23 Dec 2026 12:34:37 +1300
 Subject: [PATCH] SurfaceLineage: 0101-surfacelineage-kmi-symbol-list.patch
 
-Change-Id: I0d122663cf90a80f8502f9c0666ce506a7dbc005
+Change-Id: I127c715838d4641f7f62013ecd29771f0a6ae0a3
 ---
- BUILD.bazel                     |    1 +
- gki/x86_64/symbols/surfacelineage | 2092 +++++++++++++++++++++++++++++++
- 2 files changed, 2093 insertions(+)
+ BUILD.bazel                       |    1 +
+ gki/x86_64/symbols/surfacelineage | 2110 +++++++++++++++++++++++++++++
+ 2 files changed, 2111 insertions(+)
  create mode 100644 gki/x86_64/symbols/surfacelineage
 
 diff --git a/BUILD.bazel b/BUILD.bazel
-index a22354023..36290b513 100644
+index a22354023..59ae59ef0 100644
 --- a/BUILD.bazel
 +++ b/BUILD.bazel
 @@ -321,6 +321,7 @@ filegroup(
@@ -24,10 +24,10 @@ index a22354023..36290b513 100644
      visibility = ["//visibility:public"],
 diff --git a/gki/x86_64/symbols/surfacelineage b/gki/x86_64/symbols/surfacelineage
 new file mode 100644
-index 000000000..f94f2551d
+index 000000000..903b318bc
 --- /dev/null
 +++ b/gki/x86_64/symbols/surfacelineage
-@@ -0,0 +1,2092 @@
+@@ -0,0 +1,2110 @@
 +[abi_symbol_list]
 +# commonly used symbols
 +  acpi_bus_generate_netlink_event
@@ -180,6 +180,7 @@ index 000000000..f94f2551d
 +  devm_regulator_get
 +  devm_request_threaded_irq
 +  __devm_v4l2_sensor_clk_get
++  _dev_notice
 +  devres_add
 +  __devres_alloc_node
 +  devres_free
@@ -400,6 +401,10 @@ index 000000000..f94f2551d
 +  led_classdev_unregister
 +  __list_add_valid_or_report
 +  __list_del_entry_valid_or_report
++  media_create_pad_link
++  media_device_cleanup
++  __media_device_register
++  media_device_unregister
 +  media_entity_pads_init
 +  mem_alloc_profiling_key
 +  memcmp
@@ -682,16 +687,49 @@ index 000000000..f94f2551d
 +  v4l2_ctrl_new_std
 +  v4l2_ctrl_new_std_menu_items
 +  __v4l2_ctrl_s_ctrl
++  v4l2_device_register
++  __v4l2_device_register_subdev
++  __v4l2_device_register_subdev_nodes
++  v4l2_device_unregister
++  v4l2_device_unregister_subdev
++  v4l2_event_subdev_unsubscribe
++  v4l2_fh_open
 +  __v4l2_find_nearest_size_conditional
 +  v4l2_fwnode_device_parse
 +  v4l2_fwnode_endpoint_alloc_parse
 +  v4l2_fwnode_endpoint_free
 +  v4l2_i2c_subdev_init
++  v4l2_subdev_call_wrappers
++  v4l2_subdev_init
++  v4l2_subdev_link_validate
++  v4l2_subdev_link_validate_default
 +  __v4l2_subdev_state_get_crop
 +  __v4l2_subdev_state_get_format
 +  validate_usercopy_range
++  vb2_buffer_done
++  vb2_dma_sg_memops
++  vb2_fop_mmap
++  vb2_fop_poll
++  vb2_fop_release
++  vb2_ioctl_create_bufs
++  vb2_ioctl_dqbuf
++  vb2_ioctl_expbuf
++  vb2_ioctl_prepare_buf
++  vb2_ioctl_qbuf
++  vb2_ioctl_querybuf
++  vb2_ioctl_reqbufs
++  vb2_ioctl_streamoff
++  vb2_ioctl_streamon
++  vb2_plane_cookie
++  vb2_queue_init
 +  vfree
++  video_devdata
++  video_device_pipeline_start
++  video_device_pipeline_stop
++  video_device_release_empty
 +  video_firmware_drivers_only
++  video_ioctl2
++  __video_register_device
 +  vmap
 +  vmemmap_base
 +  vscnprintf
@@ -1034,7 +1072,6 @@ index 000000000..f94f2551d
 +  devm_gpiod_get_index
 +  devm_pinctrl_put
 +  __devm_request_region
-+  _dev_notice
 +  dma_buf_attach
 +  dma_buf_detach
 +  dma_buf_map_attachment
@@ -1706,11 +1743,7 @@ index 000000000..f94f2551d
 +
 +# required by ipu3-cio2.ko
 +  fwnode_graph_get_endpoint_by_id
-+  media_create_pad_link
-+  media_device_cleanup
 +  media_device_init
-+  __media_device_register
-+  media_device_unregister
 +  media_entity_remote_pad_unique
 +  media_pad_remote_pad_first
 +  __sg_page_iter_dma_next
@@ -1721,46 +1754,31 @@ index 000000000..f94f2551d
 +  v4l2_async_nf_register
 +  v4l2_async_nf_unregister
 +  v4l2_create_fwnode_links_to_pad
-+  v4l2_device_register
-+  __v4l2_device_register_subdev
-+  __v4l2_device_register_subdev_nodes
-+  v4l2_device_unregister
-+  v4l2_device_unregister_subdev
 +  v4l2_event_queue
-+  v4l2_event_subdev_unsubscribe
 +  v4l2_event_subscribe
-+  v4l2_fh_open
 +  v4l2_fwnode_endpoint_parse
 +  v4l2_get_link_freq
-+  v4l2_subdev_call_wrappers
 +  v4l2_subdev_get_fmt
-+  v4l2_subdev_init
 +  __v4l2_subdev_init_finalize
-+  v4l2_subdev_link_validate
-+  v4l2_subdev_link_validate_default
-+  vb2_buffer_done
-+  vb2_dma_sg_memops
-+  vb2_fop_mmap
-+  vb2_fop_poll
-+  vb2_fop_release
-+  vb2_ioctl_create_bufs
-+  vb2_ioctl_dqbuf
-+  vb2_ioctl_expbuf
-+  vb2_ioctl_prepare_buf
-+  vb2_ioctl_qbuf
-+  vb2_ioctl_querybuf
-+  vb2_ioctl_reqbufs
-+  vb2_ioctl_streamoff
-+  vb2_ioctl_streamon
-+  vb2_plane_cookie
-+  vb2_queue_init
 +  vb2_video_unregister_device
-+  video_devdata
-+  video_device_pipeline_start
-+  video_device_pipeline_stop
-+  video_device_release_empty
-+  video_ioctl2
-+  __video_register_device
++
++# required by ipu3-imgu.ko
++  alloc_iova
++  find_iova
++  __free_iova
++  init_iova_domain
++  iova_cache_get
++  iova_cache_put
++  media_device_pci_init
++  put_iova_domain
++  set_memory_uc
++  set_memory_wb
++  __v4l2_ctrl_grab
++  v4l2_ctrl_new_custom
++  v4l2_ctrl_subdev_subscribe_event
++  __v4l2_subdev_state_get_compose
++  vb2_plane_vaddr
++  video_unregister_device
 +
 +# required by ithc.ko
 +  __dma_sync_sg_for_cpu
