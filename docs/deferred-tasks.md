@@ -16,7 +16,9 @@ turns off). Fix suspend and resume in the kernel driver, then remove the wake lo
 ## SELinux enforcing
 SELinux is permissive. Once the hardware works, fix the remaining denials and switch to enforcing.
 The installer's root script (installer/installer.sh, started by init) then needs its own SELinux
-domain and file labels, which means moving it to the system_ext partition with its own policy.
+domain and file labels, which means moving it to the system_ext partition with its own policy. The boot
+control service (boot_control/) needs rules to mount and change the EFI partition and the firmware's
+variables, or updates stop working.
 
 ## HDMI/DisplayPort audio and dock
 Test sound over HDMI/DisplayPort, and the dock's Ethernet and display outputs.
@@ -33,10 +35,6 @@ and display firmware are already included, but have not been tested on a Surface
 ## Screen recording
 Screen recordings have choppy video and garbled sound. Recording at 1080x720 and a fix for the lost
 microphone sound are in the code but untested. Test them, and fix what remains.
-
-## Over-the-air updates
-Updates are in the code but untested on a tablet. Test an update from start to finish, then a broken one:
-the tablet must go back to the old copy, with user data as it was before.
 
 ## Device Wi-Fi MAC address
 Settings shows "Device Wi-Fi MAC address: Unavailable", because Android only gets the factory

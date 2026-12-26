@@ -43,8 +43,9 @@ Support for other Surface models is planned.
 - **Root:** [KernelSU](https://github.com/tiann/KernelSU) is built into the kernel. Its manager app
   is installed on first boot.
 - **Image:** a raw `.img` that runs Android directly from a USB stick, with an installer for the
-  internal drive. There are no over-the-air updates yet; a newer version is installed from a newer
-  stick.
+  internal drive.
+- **Updates:** installed tablets update over the network from a server you host, and go back to the old
+  version if the new one doesn't start.
 
 ## Supported Devices
 
