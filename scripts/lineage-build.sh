@@ -20,6 +20,9 @@ set +u
 source build/envsetup.sh >/dev/null
 lunch "$PRODUCT-$RELEASE-$VARIANT"
 set -u
+# A number for each build: after an update, Android only redoes its app and permission setup if the
+# number has changed
+export BUILD_NUMBER="${BUILD_NUMBER:-$(date -u +%Y%m%d.%H%M%S)}"
 start=$(date +%s)
 [ $# -gt 0 ] || set -- droid target-files-package otatools
 m "$@"
