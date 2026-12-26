@@ -54,7 +54,7 @@ Each device's page lists its hardware, what works and any known issues.
 | Device | Status |
 |---|---|
 | [Surface Pro 3](docs/devices/surface-pro-3.md) | Partial support: runs from USB, but not everything works yet |
-| [Surface Pro 4](docs/devices/surface-pro-4.md) | In development: most hardware works, but not the cameras |
+| [Surface Pro 4](docs/devices/surface-pro-4.md) | In development: most hardware works |
 
 Planned work is in [docs/deferred-tasks.md](docs/deferred-tasks.md).
 

@@ -26,9 +26,11 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Bluetooth internet sharing | ❔ | Untested |
 | Wi-Fi | ✅ | Working |
 | Wi-Fi MAC address in Settings | ❌ | Not shown - See [Wi-Fi MAC address](#wi-fi-mac-address) |
-| Cameras (front, rear and infrared) | ❌ | Android finds no cameras - See [Cameras](#cameras) |
+| Cameras (front and rear) | ✅ | Working |
+| Camera video recording | ❔ | Untested |
+| Infrared camera | ❌ | Not supported - See [Infrared camera](#infrared-camera) |
 | Battery | ✅ | Working |
-| Battery capacity in Settings | ❌ | Not shown - See [Battery information](#battery-information) |
+| Battery capacity in Settings | ✅ | Working |
 | Device name and maker | ✅ | Working |
 | Automatic time zone | ✅ | Working |
 | Suspend | ❌ | Suspend is turned off - See [Suspend](#suspend) |
@@ -37,17 +39,9 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 
 ## Known Issues
 
-### Cameras
+### Infrared camera
 
-The cameras are connected to Intel's IPU3 image processor instead of USB, so they need their own kernel
-drivers, firmware and camera software (libcamera). These are in the code, but have not been tested on the
-tablet. The infrared camera isn't supported by libcamera.
-
-### Battery information
-
-The battery reports its capacity in watt-hours, while Android only reads milliamp-hours, so Settings shows no
-design or maximum capacity. A fix that converts the values is in the code, but has not been tested on the
-tablet. The battery doesn't report its temperature.
+libcamera, which runs the front and rear cameras, doesn't support the infrared camera next to the front one.
 
 ### Wi-Fi MAC address
 
