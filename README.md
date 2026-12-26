@@ -61,6 +61,7 @@ Planned work is in [docs/deferred-tasks.md](docs/deferred-tasks.md).
 
 | Path | What |
 |---|---|
+| `boot/animation/` | Boot animation drawing, and the script that renders it into the device tree |
 | `android/patches/` | Patches to LineageOS source projects, in folders named after the project path |
 | `config/target-usb.conf` | The only USB stick the scripts may write to |
 | `device/microsoft/` | Android device tree. `surface-common/` holds the configuration, services, overlays and SELinux policy shared by all Surface models |

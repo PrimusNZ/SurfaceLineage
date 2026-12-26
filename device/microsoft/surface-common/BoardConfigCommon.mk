@@ -10,6 +10,9 @@ TARGET_BOARD_PLATFORM := surface
 TARGET_BOOTLOADER_BOARD_NAME := surface
 TARGET_NO_BOOTLOADER := true
 
+# Boot animation, instead of LineageOS's own (made by boot/animation/render.js in the repo)
+TARGET_BOOTANIMATION := device/microsoft/surface-common/bootanimation/bootanimation.zip
+
 # ------------------------------------------------------------------ kernel and modules
 ifeq ($(wildcard $(SURFACE_KERNEL_DIR)/kernel),)
 $(error SurfaceLineage kernel not staged in '$(SURFACE_KERNEL_DIR)': run scripts/aosp-stage-kernel.sh)
