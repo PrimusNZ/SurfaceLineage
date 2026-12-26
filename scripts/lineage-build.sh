@@ -23,17 +23,20 @@ export PATH="$(cd "$LIBCAMERA_TOOLS" && pwd):$PATH"
 # Your signing keys (scripts/make-keys.sh), at the place where LineageOS looks for private keys
 KEYS="${KEYS_DIR:-$REPO_ROOT/keys}"
 PRIVATE="vendor/lineage-priv/keys"
-if [ -e "$KEYS/releasekey.pk8" ]; then
-  # Files that haven't changed keep their dates, so the next build doesn't sign everything again
-  (umask 077; mkdir -p "$TREE/$PRIVATE"; cp -p "$KEYS"/*.pk8 "$KEYS"/*.x509.pem "$TREE/$PRIVATE/")
-  CERTIFICATE="$PRIVATE/releasekey"
-  LINE="PRODUCT_DEFAULT_DEV_CERTIFICATE := $CERTIFICATE"
-  [ "$(cat "$TREE/$PRIVATE/keys.mk" 2>/dev/null)" = "$LINE" ] || echo "$LINE" > "$TREE/$PRIVATE/keys.mk"
-else
-  echo "warning: no signing keys in $KEYS (scripts/make-keys.sh), so this build is signed with Android's public test keys"
-  rm -rf "${TREE:?}/vendor/lineage-priv/keys"
-  CERTIFICATE="build/make/target/product/security/testkey"
-fi
+[ -e "$KEYS/releasekey.pk8" ] || { echo "no signing keys in $KEYS: make your own with scripts/make-keys.sh"; exit 1; }
+# Android's test keys are public: anyone can sign apps and updates with them
+public_key() { openssl x509 -in "$1" -noout -pubkey; }
+for certificate in "$KEYS"/*.x509.pem; do
+  for test_key in "$TREE"/build/make/target/product/security/*.x509.pem; do
+    [ "$(public_key "$certificate")" != "$(public_key "$test_key")" ] \
+      || { echo "$certificate is one of Android's public test keys: make your own with scripts/make-keys.sh"; exit 1; }
+  done
+done
+# Files that haven't changed keep their dates, so the next build doesn't sign everything again
+(umask 077; mkdir -p "$TREE/$PRIVATE"; cp -p "$KEYS"/*.pk8 "$KEYS"/*.x509.pem "$TREE/$PRIVATE/")
+CERTIFICATE="$PRIVATE/releasekey"
+LINE="PRODUCT_DEFAULT_DEV_CERTIFICATE := $CERTIFICATE"
+[ "$(cat "$TREE/$PRIVATE/keys.mk" 2>/dev/null)" = "$LINE" ] || echo "$LINE" > "$TREE/$PRIVATE/keys.mk"
 "$REPO_ROOT/scripts/lineage-sync-device.sh" "$TREE"
 "$REPO_ROOT/scripts/lineage-apply-patches.sh" "$TREE"
 cd "$TREE"

@@ -154,14 +154,14 @@ signs Android and its apps with them, and `lineage-ota.sh` signs updates.
 - **Keep them private.** The `.pk8` files have no password. Anyone who has them can make updates that your
   tablets accept.
 - **Back up the folder** on another drive or computer. Deleting the repository folder, or running
-  `git clean -x`, deletes the keys and everything in `out` too. A tablet only installs updates signed with the key
-  its current system has. If you lose the keys, or make new ones, installed tablets have to be reinstalled
-  from USB, which erases them.
+  `git clean -x`, deletes the keys and everything in `out` too. A tablet only installs updates signed with
+  the key its current system has. If you lose the keys, or make new ones, installed tablets have to be
+  reinstalled from USB, which erases them.
 
 For the same reason, a tablet with someone else's build can't take updates from yours: install yours from USB.
 
-Without keys, the build uses Android's public test keys, which anyone can sign with. Don't use such a build
-for more than a test.
+SurfaceLineage doesn't build without your own keys, or with Android's test keys: those are public, so anyone
+can sign with them.
 
 ### 3. Android
 
@@ -248,12 +248,12 @@ scripts/lineage-ota.sh -c "Test camera support"     # make the update in out/ota
 scripts/ota_channel.py stable -c "Fix the camera"   # once it's tested, offer it to every tablet
 ```
 
-`out/ota` then holds the update zip and `updates-signed.json`, the list the tablet reads. Share that folder, not
-the whole repository, with a web
-server that supports range requests, such as nginx, Apache or Caddy (Python's `http.server` doesn't).
-The Updater app is only in the build if you set the folder's web address before building. To do that, create
-`config.local.mk` in `device/microsoft/surface-common/` with the line below. Git ignores the file, so the
-address stays on your computer. Keep it for later builds too: an update made without it removes the app.
+`out/ota` then holds the update zip and `updates-signed.json`, the list the tablet reads. Share that folder,
+not the whole repository, with a web server that supports range requests, such as nginx, Apache or Caddy
+(Python's `http.server` doesn't). The Updater app is only in the build if you set the folder's web address
+before building. To do that, create `config.local.mk` in `device/microsoft/surface-common/` with the line
+below. Git ignores the file, so the address stays on your computer. Keep it for later builds too: an update
+made without it removes the app.
 
 ```make
 SURFACELINEAGE_UPDATE_ADDRESS := https://example.com/updates

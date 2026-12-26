@@ -87,6 +87,11 @@ AB_OTA_UPDATER := true
 AB_OTA_PARTITIONS := $(BOARD_SURFACE_DYNAMIC_PARTITIONS_PARTITION_LIST)
 TARGET_NO_RECOVERY := true
 
+# Never sign a build with Android's test keys: they are public. scripts/lineage-build.sh sets your keys.
+ifeq ($(filter-out build/make/target/product/security/%,$(PRODUCT_DEFAULT_DEV_CERTIFICATE)),)
+$(error SurfaceLineage needs your own signing keys: run scripts/make-keys.sh, then scripts/lineage-build.sh)
+endif
+
 # Bring-up: no AVB (systemd-boot cannot verify it); added with signed images later.
 BOARD_AVB_ENABLE := false
 

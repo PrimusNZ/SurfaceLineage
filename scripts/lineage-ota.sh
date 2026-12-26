@@ -40,7 +40,6 @@ for t in zip unzip openssl; do command -v $t >/dev/null || { echo "$t not found"
 rm -rf "$WORK"; mkdir -p "$WORK/RADIO" "$WORK/META" "$OUT"
 trap 'rm -rf "$WORK"' EXIT
 
-# Add the boot files as the bootfs partition: its image is made after the Android build
 # The build must accept your key and no other, or the next update couldn't be installed
 TEST_KEY=build/make/target/product/security/testkey
 KEY="$(unzip -p "$TARGET_FILES" META/misc_info.txt | sed -n 's/^default_system_dev_certificate=//p')"
@@ -48,11 +47,10 @@ KEY="$(unzip -p "$TARGET_FILES" META/misc_info.txt | sed -n 's/^default_system_d
 unzip -p "$TARGET_FILES" SYSTEM/etc/security/otacerts.zip > "$WORK/otacerts.zip"
 [ "$(unzip -Z1 "$WORK/otacerts.zip" | wc -l)" = 1 ] && unzip -p "$WORK/otacerts.zip" | cmp -s - "$TREE/$KEY.x509.pem" \
   || { echo "the build doesn't accept exactly one key, $KEY"; exit 1; }
-if [ -n "$MIGRATION" ]; then
-  [ "$KEY" != "$TEST_KEY" ] || { echo "a migration update needs a build with your own keys: scripts/make-keys.sh"; exit 1; }
-  KEY="$TEST_KEY"
-fi
+[ "$KEY" != "$TEST_KEY" ] || { echo "the build has Android's public test keys: make your own with scripts/make-keys.sh, and build again"; exit 1; }
+[ -z "$MIGRATION" ] || KEY="$TEST_KEY"
 
+# Add the boot files as the bootfs partition: its image is made after the Android build
 echo "== boot files"
 "$REPO_ROOT/scripts/lineage-bootfs.sh" "$WORK/RADIO/bootfs.img"
 cp --reflink=auto "$TARGET_FILES" "$WORK/target_files.zip"
@@ -84,10 +82,10 @@ echo "== update list"
 for f in SYSTEM/build.prop SYSTEM_EXT/etc/build.prop PRODUCT/etc/build.prop; do
   unzip -p "$TARGET_FILES" "$f" 2>/dev/null || true
 done > "$WORK/build.prop"
-python3 -IB - "$WORK/update.zip" "$WORK/build.prop" "$OUT" "$REPO_ROOT/scripts" "$MIGRATION" "$KEY" "${CHANGES[@]}" <<'PY'
+python3 -IB - "$WORK/update.zip" "$WORK/build.prop" "$OUT" "$REPO_ROOT/scripts" "$MIGRATION" "${CHANGES[@]}" <<'PY'
 import hashlib, os, shutil, sys, time, zipfile
 
-package, build_prop, out, scripts, migration, key, *lines = sys.argv[1:]
+package, build_prop, out, scripts, migration, *lines = sys.argv[1:]
 sys.path.insert(0, scripts)
 import ota_channel
 
@@ -123,8 +121,6 @@ update = {
 }
 if migration:
     update["migration"] = True
-elif key.endswith("security/testkey"):
-    update["key"] = "test"
 # The package first, under a temporary name until it's complete: a tablet may check at any time
 path = os.path.join(out, name)
 shutil.copyfile(package, path + ".part")
