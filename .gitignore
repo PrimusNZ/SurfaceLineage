@@ -6,8 +6,9 @@ bazel-*
 *.iso
 *.rej
 *.orig
-# Private signing keys (they belong in ../keys, see scripts/make-keys.sh)
-keys/
+# Private signing keys (scripts/make-keys.sh): only the empty folder is in the repository
+/keys/*
+!/keys/.placeholder
 *.pk8
 *.pem
 # Local build settings (e.g. your default update address), see device/microsoft/surface-common/config.mk

@@ -97,7 +97,6 @@ Sources and build output are kept next to this repository, not inside it:
 | `../lineage` | LineageOS source and build output | `LINEAGE_DIR` |
 | `../out` | Finished kernels and images | |
 | `../work` | Temporary files and downloads | |
-| `../keys` | Your private signing keys | `KEYS_DIR` |
 
 ## Building
 
@@ -123,12 +122,14 @@ anyone who has the image can read it.
 scripts/make-keys.sh <your-name>      # for example your GitHub name; needs openssl
 ```
 
-This writes the keys to `../keys`, outside the repository. `lineage-build.sh` signs Android and its apps with
+This writes the keys to the `keys` folder. Git ignores everything you put there, so they are never pushed to
+GitHub. To keep them somewhere else, set `KEYS_DIR` to that folder for all scripts. `lineage-build.sh` signs Android and its apps with
 them, and `lineage-ota.sh` signs updates.
 
 - **Keep them private.** The `.pk8` files have no password. Anyone who has them can make updates that your
-  tablets accept. Never put them on GitHub, or in `../out` if you share that folder.
-- **Back up the folder** on another drive or computer. A tablet only installs updates signed with the key
+  tablets accept.
+- **Back up the folder** on another drive or computer. Deleting the repository folder, or running
+  `git clean -x`, deletes the keys too. A tablet only installs updates signed with the key
   its current system has. If you lose the keys, or make new ones, installed tablets have to be reinstalled
   from USB, which erases them.
 

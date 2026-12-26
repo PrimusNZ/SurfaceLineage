@@ -21,7 +21,7 @@ LIBCAMERA_TOOLS="$REPO_ROOT/../work/libcamera/tools/bin"
 export PATH="$(cd "$LIBCAMERA_TOOLS" && pwd):$PATH"
 [ -e "$TREE/vendor/surfacelineage/gboard/Android.bp" ] || echo "note: Gboard is not staged (scripts/gboard-stage.sh), so this build only has the standard keyboard"
 # Your signing keys (scripts/make-keys.sh), at the place where LineageOS looks for private keys
-KEYS="${KEYS_DIR:-$REPO_ROOT/../keys}"
+KEYS="${KEYS_DIR:-$REPO_ROOT/keys}"
 PRIVATE="vendor/lineage-priv/keys"
 if [ -e "$KEYS/releasekey.pk8" ]; then
   # Files that haven't changed keep their dates, so the next build doesn't sign everything again
