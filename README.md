@@ -83,7 +83,7 @@ Planned work is in [docs/deferred-tasks.md](docs/deferred-tasks.md).
 | `android/patches/` | Patches to LineageOS source projects, in folders named after the project path |
 | `config/target-usb.conf` | The only USB stick the scripts may write to |
 | `device/microsoft/` | Android device tree. `surface-common/` holds the configuration, services, overlays and SELinux policy shared by all Surface models |
-| `docs/` | A hardware page for each device, and planned work |
+| `docs/` | A hardware page for each device, planned work, and the images used in this README |
 | `graphics/mesa/` | Build container and configuration for Mesa |
 | `kernel/manifest.txt` | Pinned kernel, linux-surface and KernelSU versions |
 | `kernel/patches/linux-surface/` | The linux-surface `patches/6.18` series, unchanged |
@@ -91,7 +91,8 @@ Planned work is in [docs/deferred-tasks.md](docs/deferred-tasks.md).
 | `kernel/devices/surfacelineage/` | Vendor module build: module list and kernel options |
 | `camera/libcamera/` | Patches for libcamera, which runs the built-in cameras of the Surface Pro 4 |
 | `touch/iptsd/` | Android build files for iptsd, and the service that starts it |
-| `scripts/` | Sync, build, image, USB and test scripts |
+| `scripts/` | Sync, build, image, signing key, update, USB and test scripts |
+| `keys/` | Your private signing keys, made by `scripts/make-keys.sh`. Empty in the repository, and Git ignores what you put there. Set `KEYS_DIR` to keep them elsewhere |
 
 ## Requirements
 
@@ -106,14 +107,18 @@ Planned work is in [docs/deferred-tasks.md](docs/deferred-tasks.md).
 - About 100 GB of free disk space for the kernel, plus space for the LineageOS source and build output.
 - A full Android build peaks at about 43 GB of memory.
 
-Sources and build output are kept next to this repository, not inside it:
+Sources and build output are kept next to this repository, not inside it. The scripts create these folders:
 
 | Folder | Contents | Override |
 |---|---|---|
 | `../kernel-src` | Kernel source | `KERNEL_SRC` |
 | `../lineage` | LineageOS source and build output | `LINEAGE_DIR` |
-| `../out` | Finished kernels and images | |
-| `../work` | Temporary files and downloads | |
+| `../out` | Updates for installed tablets: the update zips and the lists tablets read (`updates-signed.json`, `updates.json`) | Folder name after the `lineage-ota.sh` options, `--dir` for `ota_channel.py` |
+| `../out/kernel-<date>` | Finished kernels and their modules | `KERNEL_OUT` |
+| `../out/android` | The Android disk image, and the results of its virtual machine test | |
+| `../out/test-usb` | The kernel test image | `TEST_USB_OUT` |
+| `../out/logs` | Boot logs copied off a USB stick | |
+| `../work` | Temporary files and downloads, with a folder for each step: `firmware`, `iptsd`, `libcamera`, `lineage-image`, `lineage-ota`, `mesa`, `qemu-test` and `test-usb`. Keep `test-usb` and `libcamera`: later builds use the tools in them | |
 
 ## Building
 
