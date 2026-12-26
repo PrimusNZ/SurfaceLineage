@@ -14,7 +14,7 @@ The camera service logs to logcat. To test the cameras without Android's camera 
 
 ```sh
 stop vendor.camera.provider
-cam --list
-cam --camera 1 --capture=10
+libcamera-cam --list
+libcamera-cam --camera 1 --capture=10
 start vendor.camera.provider
 ```

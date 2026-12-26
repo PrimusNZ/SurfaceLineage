@@ -1,0 +1,17 @@
+diff --git a/wpa_supplicant/aidl/sta_iface.cpp b/wpa_supplicant/aidl/sta_iface.cpp
+index 3627bbe..6f91e3b 100644
+--- a/wpa_supplicant/aidl/sta_iface.cpp
++++ b/wpa_supplicant/aidl/sta_iface.cpp
+@@ -1362,6 +1362,12 @@ StaIface::getMacAddressInternal()
+ 	std::string reply_str = driver_cmd_reply_buf;
+ 	if (ret < 0 || reply_str.empty() ||
+ 		reply_str.find("=") == std::string::npos) {
++		// SurfaceLineage: some drivers (e.g. mwifiex) don't have this private command.
++		// Use the interface's own address, which wpa_supplicant already knows.
++		if (!is_zero_ether_addr(wpa_s->own_addr)) {
++			return {std::vector<uint8_t>(wpa_s->own_addr, wpa_s->own_addr + ETH_ALEN),
++				ndk::ScopedAStatus::ok()};
++		}
+ 		return {std::vector<uint8_t>(),
+ 			createStatus(SupplicantStatusCode::FAILURE_UNKNOWN)};
+ 	}
