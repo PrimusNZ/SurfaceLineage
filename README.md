@@ -214,8 +214,9 @@ Updates are signed with Android's public test key, so the tablet can't tell who 
 address you trust, and use `https://` for anything outside your own network.
 
 The internal drive has room for two copies of the system. An update goes to the unused copy while you
-keep using the tablet, and restarting tries it. If it crashes, or doesn't start fully within 15 minutes,
-the next restart goes back to the old copy and undoes what the update changed in your data.
+keep using the tablet, and restarting tries it. If it crashes, or doesn't start fully within 5 minutes, the
+tablet goes back to the old copy, undoes what the update changed in your data, and shows a notification
+that the update failed.
 
 ## Time and time zone
 

@@ -108,6 +108,45 @@ index 0ef2321..a777d6b 100644
      }
  
      fun fetchUpdates() {
+diff --git a/app/src/main/java/org/lineageos/updater/controller/ABUpdateInstaller.java b/app/src/main/java/org/lineageos/updater/controller/ABUpdateInstaller.java
+index b012b2d..5ca80cf 100644
+--- a/app/src/main/java/org/lineageos/updater/controller/ABUpdateInstaller.java
++++ b/app/src/main/java/org/lineageos/updater/controller/ABUpdateInstaller.java
+@@ -18,6 +18,7 @@ import org.lineageos.updater.UpdaterApplication;
+ import org.lineageos.updater.data.Update;
+ import org.lineageos.updater.data.UpdateStatus;
+ import org.lineageos.updater.data.UserPreferencesRepository;
++import org.lineageos.updater.deviceinfo.DeviceInfoUtils;
+ import org.lineageos.updater.download.SingleRangeHttpFetcher;
+ import org.lineageos.updater.misc.Constants;
+ import org.lineageos.updater.misc.Utils;
+@@ -324,10 +325,22 @@ class ABUpdateInstaller {
+ 
+     private void installationDone(boolean needsReboot) {
+         String id = needsReboot ? mDownloadId : null;
+-        PreferenceManager.getDefaultSharedPreferences(mContext).edit()
+-                .putString(Constants.PREF_NEEDS_REBOOT_ID, id)
+-                .remove(PREF_INSTALLING_AB_ID)
+-                .apply();
++        SharedPreferences.Editor editor =
++                PreferenceManager.getDefaultSharedPreferences(mContext).edit()
++                        .putString(Constants.PREF_NEEDS_REBOOT_ID, id)
++                        .remove(PREF_INSTALLING_AB_ID);
++        Update update = id != null ? mUpdaterController.getUpdate(id) : null;
++        if (update != null) {
++            // If the restart comes back to this build, UpdaterReceiver tells the user that the
++            // update failed
++            long buildTimestamp = DeviceInfoUtils.getBuildDateTimestamp();
++            editor.putLong(Constants.PREF_INSTALL_OLD_TIMESTAMP, buildTimestamp)
++                    .putLong(Constants.PREF_INSTALL_NEW_TIMESTAMP, update.getTimestamp())
++                    .putBoolean(Constants.PREF_INSTALL_AGAIN,
++                            update.getTimestamp() == buildTimestamp)
++                    .putBoolean(Constants.PREF_INSTALL_NOTIFIED, false);
++        }
++        editor.apply();
+     }
+ 
+     public void cancel() {
 diff --git a/app/src/main/java/org/lineageos/updater/data/Update.kt b/app/src/main/java/org/lineageos/updater/data/Update.kt
 index 194dc02..739aaf0 100644
 --- a/app/src/main/java/org/lineageos/updater/data/Update.kt
@@ -414,6 +453,29 @@ index 7fd2dd2..abd18c7 100644
      }
  }
  
+diff --git a/app/src/main/java/org/lineageos/updater/notifications/NotificationHelper.kt b/app/src/main/java/org/lineageos/updater/notifications/NotificationHelper.kt
+index 47489ac..b768cc0 100644
+--- a/app/src/main/java/org/lineageos/updater/notifications/NotificationHelper.kt
++++ b/app/src/main/java/org/lineageos/updater/notifications/NotificationHelper.kt
+@@ -80,6 +80,7 @@ class NotificationHelper(context: Context) {
+         val buildInfo = appContext.getString(
+             R.string.list_build_version_date, DeviceInfoUtils.buildVersion, buildDate,
+         )
++        val message = appContext.getString(R.string.update_failed_went_back, buildInfo)
+         val intent = PendingIntent.getActivity(
+             appContext, 0,
+             Intent(appContext, UpdatesActivity::class.java).apply {
+@@ -95,8 +96,8 @@ class NotificationHelper(context: Context) {
+                 .setContentIntent(intent)
+                 .setSmallIcon(R.drawable.ic_notification)
+                 .setContentTitle(appContext.getString(R.string.update_failed_notification))
+-                .setStyle(Notification.BigTextStyle().bigText(buildInfo))
+-                .setContentText(buildInfo)
++                .setStyle(Notification.BigTextStyle().bigText(message))
++                .setContentText(message)
+                 .build()
+         notificationManager.notify(ID_INSTALL_ERROR, notification)
+     }
 diff --git a/app/src/main/java/org/lineageos/updater/preferences/PreferencesScreen.kt b/app/src/main/java/org/lineageos/updater/preferences/PreferencesScreen.kt
 index 4f3a2a4..44209a3 100644
 --- a/app/src/main/java/org/lineageos/updater/preferences/PreferencesScreen.kt
@@ -634,7 +696,7 @@ index 49dce2a..1bcde19 100644
                  application.appStateRepository.setLastCheckedTimestamp(fetchedAt)
              }
 diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
-index df56e15..0b9d6b3 100644
+index df56e15..4e7e7ae 100644
 --- a/app/src/main/res/values/strings.xml
 +++ b/app/src/main/res/values/strings.xml
 @@ -24,7 +24,6 @@
@@ -645,7 +707,15 @@ index df56e15..0b9d6b3 100644
  
      <string name="verification_failed_notification">Verification failed</string>
      <string name="verifying_download_notification">Verifying update</string>
-@@ -74,6 +73,19 @@
+@@ -36,6 +35,7 @@
+     <string name="download_switch_confirm_title">Pause active download?</string>
+     <string name="download_switch_confirm_message">Another update is currently downloading. Starting this one will pause the other.</string>
+     <string name="update_failed_notification">Update failed</string>
++    <string name="update_failed_went_back"><xliff:g id="build" example="LineageOS 24.0 - Dec 26, 2026">%1$s</xliff:g> didn\'t start, so the tablet went back to the version it had. Your apps and files are as they were before.</string>
+     <string name="installation_suspended_notification">Installation suspended</string>
+ 
+     <string name="new_updates_found_title">New updates</string>
+@@ -74,6 +74,19 @@
      <string name="header_last_updates_check_time">Last checked: <xliff:g id="time" example="01:23">%1$s</xliff:g></string>
      <string name="header_last_updates_check">Last checked: <xliff:g id="date" example="Jan 12">%1$s</xliff:g> (<xliff:g id="time" example="01:23">%2$s</xliff:g>)</string>
  

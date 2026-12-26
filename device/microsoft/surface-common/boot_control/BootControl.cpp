@@ -37,8 +37,8 @@ constexpr uint32_t kMagic = 0x42414c53;  // "SLAB"
 constexpr uint8_t kVersion = 1;
 constexpr char kEsp[] = "/dev/surface_esp";        // where the EFI partition is mounted for a change
 constexpr char kBootfs[] = "/dev/surface_bootfs";  // and an update's boot files
-// An update's first start also optimises apps, so allow plenty of time before calling it hung
-constexpr auto kTrialTimeout = 15min;
+// An update's first start normally takes about a minute
+constexpr auto kTrialTimeout = 5min;
 
 bool ValidSlot(int32_t slot) { return slot >= 0 && slot < kSlots; }
 
