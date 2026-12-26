@@ -64,7 +64,7 @@ index f8fd572..63fe047 100644
      }
  
 diff --git a/app/src/main/java/org/lineageos/updater/UpdatesScaffoldActivity.kt b/app/src/main/java/org/lineageos/updater/UpdatesScaffoldActivity.kt
-index bb6bc87..07ffc6e 100644
+index bb6bc87..4bcaf92 100644
 --- a/app/src/main/java/org/lineageos/updater/UpdatesScaffoldActivity.kt
 +++ b/app/src/main/java/org/lineageos/updater/UpdatesScaffoldActivity.kt
 @@ -30,10 +30,12 @@ import androidx.compose.runtime.mutableStateOf
@@ -126,7 +126,7 @@ index bb6bc87..07ffc6e 100644
 +            Preference(object : PreferenceModel {
 +                override val title = changeLogTitle
 +                override val onClick = {
-+                    val changes = ChangeLogStore(context).getRunning()
++                    val changes = ChangeLogStore(context).getRunningChanges()
 +                    val text = if (changes.isEmpty()) {
 +                        context.getString(R.string.change_log_unknown)
 +                    } else {
@@ -270,10 +270,10 @@ index 58eb810..87fee3a 100644
          mNotificationBuilder.setContentTitle(buildInfo);
 diff --git a/app/src/main/java/org/lineageos/updater/data/ChangeLogStore.kt b/app/src/main/java/org/lineageos/updater/data/ChangeLogStore.kt
 new file mode 100644
-index 0000000..f7f2193
+index 0000000..e608827
 --- /dev/null
 +++ b/app/src/main/java/org/lineageos/updater/data/ChangeLogStore.kt
-@@ -0,0 +1,34 @@
+@@ -0,0 +1,58 @@
 +/*
 + * SPDX-FileCopyrightText: The SurfaceLineage Project
 + * SPDX-License-Identifier: Apache-2.0
@@ -282,30 +282,54 @@ index 0000000..f7f2193
 +package org.lineageos.updater.data
 +
 +import android.content.Context
++import android.content.SharedPreferences
++import kotlinx.coroutines.channels.awaitClose
++import kotlinx.coroutines.flow.Flow
++import kotlinx.coroutines.flow.callbackFlow
 +import org.lineageos.updater.deviceinfo.DeviceInfoUtils
 +
 +/**
-+ * Keeps a copy of the change logs on the tablet, by build time. An update's log is there before it's
-+ * installed, so it can be shown once that update is running, also without a network.
++ * Keeps a copy of the channels and change logs of builds on the tablet, by build time. An update's copy
++ * is there before it's installed, so it can be shown once that update is running, also without a network.
 + */
 +class ChangeLogStore(context: Context) {
 +
 +    private val preferences = context.getSharedPreferences("change_logs", Context.MODE_PRIVATE)
++    private val running = DeviceInfoUtils.buildDateTimestamp
 +
 +    /** What changed in the running build, or an empty list if that isn't known yet. */
-+    fun getRunning(): List<String> =
-+        preferences.getString(DeviceInfoUtils.buildDateTimestamp.toString(), null)
-+            ?.lines()?.filter { it.isNotBlank() }.orEmpty()
++    fun getRunningChanges(): List<String> =
++        preferences.getString("$running", null)?.lines()?.filter { it.isNotBlank() }.orEmpty()
 +
-+    /** Saves the logs of the running build and newer ones from the server's list, and drops older logs. */
++    /** Whether the running build is labelled stable. Until its label is known, it counts as unstable. */
++    fun isRunningStable(): Boolean =
++        preferences.getString("$running$CHANNEL", null) == Update.TYPE_STABLE
++
++    /** [isRunningStable], again each time the copy changes. */
++    fun observeRunningStable(): Flow<Boolean> = callbackFlow {
++        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
++            trySend(isRunningStable())
++        }
++        preferences.registerOnSharedPreferenceChangeListener(listener)
++        trySend(isRunningStable())
++        awaitClose { preferences.unregisterOnSharedPreferenceChangeListener(listener) }
++    }
++
++    /** Copies the running build and newer ones from the server's list, and drops older builds. */
 +    fun save(updates: List<Update>) {
-+        val running = DeviceInfoUtils.buildDateTimestamp
 +        preferences.edit().apply {
-+            preferences.all.keys.filter { (it.toLongOrNull() ?: 0) < running }.forEach { remove(it) }
-+            updates.filter { it.timestamp >= running && !it.changes.isNullOrBlank() }.forEach {
-+                putString(it.timestamp.toString(), it.changes)
++            preferences.all.keys.filter {
++                (it.removeSuffix(CHANNEL).toLongOrNull() ?: 0) < running
++            }.forEach { remove(it) }
++            updates.filter { it.timestamp >= running }.forEach {
++                putString("${it.timestamp}", it.changes)
++                putString("${it.timestamp}$CHANNEL", it.type)
 +            }
 +        }.apply()
++    }
++
++    private companion object {
++        const val CHANNEL = ".channel"
 +    }
 +}
 diff --git a/app/src/main/java/org/lineageos/updater/data/Update.kt b/app/src/main/java/org/lineageos/updater/data/Update.kt
@@ -673,10 +697,10 @@ index 2f1407f..7aa668d 100644
      }
  }
 diff --git a/app/src/main/java/org/lineageos/updater/deviceinfo/DeviceInfoBanner.kt b/app/src/main/java/org/lineageos/updater/deviceinfo/DeviceInfoBanner.kt
-index 7fd2dd2..82a0d97 100644
+index 7fd2dd2..6c445f4 100644
 --- a/app/src/main/java/org/lineageos/updater/deviceinfo/DeviceInfoBanner.kt
 +++ b/app/src/main/java/org/lineageos/updater/deviceinfo/DeviceInfoBanner.kt
-@@ -6,14 +6,9 @@
+@@ -6,29 +6,25 @@
  package org.lineageos.updater.deviceinfo
  
  import android.content.res.Configuration
@@ -689,9 +713,13 @@ index 7fd2dd2..82a0d97 100644
  import androidx.compose.foundation.layout.padding
 -import androidx.compose.foundation.shape.CornerSize
  import androidx.compose.runtime.Composable
++import androidx.compose.runtime.collectAsState
++import androidx.compose.runtime.getValue
  import androidx.compose.runtime.remember
  import androidx.compose.ui.Modifier
-@@ -22,13 +17,9 @@ import androidx.compose.ui.platform.LocalContext
+ import androidx.compose.ui.platform.LocalConfiguration
+ import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.res.stringResource
  import androidx.compose.ui.tooling.preview.Preview
  import com.android.settingslib.spa.debug.UiModePreviews
  import com.android.settingslib.spa.framework.theme.SettingsDimension
@@ -700,12 +728,14 @@ index 7fd2dd2..82a0d97 100644
  import com.android.settingslib.spa.framework.theme.SettingsTheme
 -import org.lineageos.updater.deviceinfo.actions.DeviceInfoActionButtons
 -import org.lineageos.updater.deviceinfo.actions.DeviceInfoTvAction
++import org.lineageos.updater.R
++import org.lineageos.updater.data.ChangeLogStore
  import org.lineageos.updater.util.StringUtil
 -import java.util.Date
  
  @Composable
  fun DeviceInfoBanner(modifier: Modifier = Modifier) {
-@@ -37,11 +28,7 @@ fun DeviceInfoBanner(modifier: Modifier = Modifier) {
+@@ -37,20 +33,22 @@ fun DeviceInfoBanner(modifier: Modifier = Modifier) {
      val locale = remember(context, configuration.locales) { StringUtil.getCurrentLocale(context) }
      val buildVersion = remember { DeviceInfoUtils.buildVersion }
      val androidVersion = remember { DeviceInfoUtils.androidVersion }
@@ -718,22 +748,30 @@ index 7fd2dd2..82a0d97 100644
      val securityPatch = remember(locale) {
          StringUtil.formatSecurityPatch(context, DeviceInfoUtils.buildSecurityPatch)
      }
-@@ -49,7 +36,7 @@ fun DeviceInfoBanner(modifier: Modifier = Modifier) {
+ 
++    val changeLogStore = remember { ChangeLogStore(context) }
++    val isStable by remember { changeLogStore.observeRunningStable() }
++        .collectAsState(initial = changeLogStore.isRunningStable())
++    val channel = stringResource(if (isStable) R.string.update_stable else R.string.update_unstable)
++
      DeviceInfoBanner(
          buildVersion = buildVersion,
          androidVersion = androidVersion,
 -        buildDate = buildDate,
 +        buildNumber = buildNumber,
          securityPatch = securityPatch,
++        channel = channel,
          modifier = modifier,
      )
-@@ -59,13 +46,10 @@ fun DeviceInfoBanner(modifier: Modifier = Modifier) {
+ }
+@@ -59,13 +57,11 @@ fun DeviceInfoBanner(modifier: Modifier = Modifier) {
  fun DeviceInfoBanner(
      buildVersion: String,
      androidVersion: String,
 -    buildDate: String,
 +    buildNumber: String,
      securityPatch: String,
++    channel: String,
      modifier: Modifier = Modifier,
  ) {
 -    val uiMode = LocalConfiguration.current.uiMode
@@ -742,13 +780,14 @@ index 7fd2dd2..82a0d97 100644
      Column(
          modifier = modifier
              .fillMaxWidth()
-@@ -74,25 +58,11 @@ fun DeviceInfoBanner(
+@@ -74,25 +70,12 @@ fun DeviceInfoBanner(
          UpdaterCard(
              buildVersion = buildVersion,
              androidVersion = androidVersion,
 -            buildDate = buildDate,
 +            buildNumber = buildNumber,
              securityPatch = securityPatch,
++            channel = channel,
              modifier = Modifier.fillMaxWidth(),
 -            shape = if (isTv) {
 -                CornerExtraLarge1
@@ -770,15 +809,17 @@ index 7fd2dd2..82a0d97 100644
      }
  }
  
-@@ -111,7 +81,7 @@ private fun DeviceInfoBannerPreview() {
+@@ -111,8 +94,9 @@ private fun DeviceInfoBannerPreview() {
          DeviceInfoBanner(
              buildVersion = "23.2",
              androidVersion = "16",
 -            buildDate = "Feb 20",
 +            buildNumber = "20260220-1200",
              securityPatch = "Feb 2026",
++            channel = "Stable",
          )
      }
+ }
 diff --git a/app/src/main/java/org/lineageos/updater/deviceinfo/DeviceInfoUtils.kt b/app/src/main/java/org/lineageos/updater/deviceinfo/DeviceInfoUtils.kt
 index 126a7a4..35ebba1 100644
 --- a/app/src/main/java/org/lineageos/updater/deviceinfo/DeviceInfoUtils.kt
@@ -808,7 +849,7 @@ index 126a7a4..35ebba1 100644
      val buildVersionIncremental: String = SystemProperties.get(PROP_BUILD_VERSION_INCREMENTAL, "")
  
 diff --git a/app/src/main/java/org/lineageos/updater/deviceinfo/UpdaterCard.kt b/app/src/main/java/org/lineageos/updater/deviceinfo/UpdaterCard.kt
-index 7254303..7f7caca 100644
+index 7254303..63b185f 100644
 --- a/app/src/main/java/org/lineageos/updater/deviceinfo/UpdaterCard.kt
 +++ b/app/src/main/java/org/lineageos/updater/deviceinfo/UpdaterCard.kt
 @@ -6,7 +6,6 @@
@@ -867,16 +908,18 @@ index 7254303..7f7caca 100644
  // Pattern: preferred circle radius before snapping the pattern to the card height.
  private const val PATTERN_BASE_RADIUS_DP = 25
  
-@@ -196,7 +179,7 @@ private const val PATTERN_SHADER_SRC =
+@@ -196,8 +179,9 @@ private const val PATTERN_SHADER_SRC =
  fun UpdaterCard(
      buildVersion: String,
      androidVersion: String,
 -    buildDate: String,
 +    buildNumber: String,
      securityPatch: String,
++    channel: String,
      modifier: Modifier = Modifier,
      shape: Shape = CornerExtraLarge1,
-@@ -206,25 +189,10 @@ fun UpdaterCard(
+ ) {
+@@ -206,25 +190,10 @@ fun UpdaterCard(
      val patternColor = colorResource(R.color.brand_pattern)
      val sheenColor = colorResource(R.color.brand_sheen)
  
@@ -906,7 +949,7 @@ index 7254303..7f7caca 100644
  
      Card(
          modifier = modifier.fillMaxWidth(),
-@@ -244,30 +212,13 @@ fun UpdaterCard(
+@@ -244,30 +213,13 @@ fun UpdaterCard(
                  ),
          ) {
              Column(modifier = Modifier.fillMaxWidth()) {
@@ -941,7 +984,7 @@ index 7254303..7f7caca 100644
  
                  Spacer(modifier = Modifier.height(SettingsSpace.medium5))
  
-@@ -285,8 +236,8 @@ fun UpdaterCard(
+@@ -285,13 +237,17 @@ fun UpdaterCard(
                          value = stringResource(R.string.header_android_version, androidVersion),
                      )
                      InfoColumn(
@@ -952,15 +995,26 @@ index 7254303..7f7caca 100644
                      )
                      InfoColumn(
                          label = stringResource(R.string.security_update),
-@@ -358,7 +309,7 @@ private fun UpdaterCardPreview() {
+                         value = securityPatch,
+                     )
++                    InfoColumn(
++                        label = stringResource(R.string.update_channel),
++                        value = channel,
++                    )
+                 }
+             }
+         }
+@@ -358,8 +314,9 @@ private fun UpdaterCardPreview() {
          UpdaterCard(
              buildVersion = "23.2",
              androidVersion = "16",
 -            buildDate = "Feb 20",
 +            buildNumber = "20260220-1200",
              securityPatch = "Feb 2026",
++            channel = "Stable",
              modifier = Modifier.padding(SettingsDimension.itemPadding),
          )
+     }
 diff --git a/app/src/main/java/org/lineageos/updater/notifications/NotificationHelper.kt b/app/src/main/java/org/lineageos/updater/notifications/NotificationHelper.kt
 index 47489ac..1484a60 100644
 --- a/app/src/main/java/org/lineageos/updater/notifications/NotificationHelper.kt
@@ -1269,7 +1323,7 @@ index 49dce2a..1bcde19 100644
                  application.appStateRepository.setLastCheckedTimestamp(fetchedAt)
              }
 diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
-index df56e15..1cd8157 100644
+index df56e15..a253a6e 100644
 --- a/app/src/main/res/values/strings.xml
 +++ b/app/src/main/res/values/strings.xml
 @@ -16,7 +16,7 @@
@@ -1297,7 +1351,7 @@ index df56e15..1cd8157 100644
      <string name="installation_suspended_notification">Installation suspended</string>
  
      <string name="new_updates_found_title">New updates</string>
-@@ -74,6 +74,19 @@
+@@ -74,6 +74,21 @@
      <string name="header_last_updates_check_time">Last checked: <xliff:g id="time" example="01:23">%1$s</xliff:g></string>
      <string name="header_last_updates_check">Last checked: <xliff:g id="date" example="Jan 12">%1$s</xliff:g> (<xliff:g id="time" example="01:23">%2$s</xliff:g>)</string>
  
@@ -1312,12 +1366,14 @@ index df56e15..1cd8157 100644
 +    <string name="unstable_updates">Unstable updates</string>
 +    <string name="unstable_updates_summary">Also offer updates that are still being tested. They may not work properly.</string>
 +    <string name="update_unstable">Unstable</string>
++    <string name="update_stable">Stable</string>
++    <string name="update_channel">Channel</string>
 +    <string name="update_address_missing">To check for updates, set an update address in System update preferences.</string>
 +
      <!-- Background sync -->
      <string name="pref_category_background_sync">Background sync</string>
      <string name="menu_auto_updates_check">Periodically check for updates</string>
-@@ -112,7 +125,7 @@
+@@ -112,7 +127,7 @@
      <string name="header_android_version">Android <xliff:g id="version" example="16">%1$s</xliff:g></string>
  
      <!-- Banner -->
@@ -1326,7 +1382,7 @@ index df56e15..1cd8157 100644
      <string name="header_build_version" translatable="false">LineageOS <xliff:g id="version" example="23.2">%1$s</xliff:g></string>
      <string name="build_date">Build date</string>
      <string name="security_update">Security update</string>
-@@ -126,8 +139,15 @@
+@@ -126,8 +141,15 @@
      <string name="updates_zero_state_title">No updates available</string>
      <string name="updates_zero_state_description">New builds for this device will appear here when available.</string>
  

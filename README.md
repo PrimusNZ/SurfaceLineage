@@ -216,7 +216,7 @@ unstable version keeps it until it's offered a newer update.
 
 The Updater shows each update's build number, such as `20261226-0652` (the date and time it was built, in
 UTC), and what's new in it. **View Change Log** shows the same for the version that is running, from a copy
-on the tablet. Give a `-c` for each change:
+on the tablet. **Channel** in the panel says whether that version is stable or unstable. Give a `-c` for each change:
 
 - **Unstable:** what changed since the previous update, stable or unstable, tested or not.
 - **Stable:** what changed since the last stable update, and only what is confirmed to work.
