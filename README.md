@@ -113,7 +113,7 @@ Sources and build output are kept next to this repository, not inside it. The sc
 |---|---|---|
 | `../kernel-src` | Kernel source | `KERNEL_SRC` |
 | `../lineage` | LineageOS source and build output | `LINEAGE_DIR` |
-| `../out` | Updates for installed tablets: the update zips and the lists tablets read (`updates-signed.json`, `updates.json`) | Folder name after the `lineage-ota.sh` options, `--dir` for `ota_channel.py` |
+| `../out/ota` | Updates for installed tablets: the update zips and the lists tablets read (`updates-signed.json`, `updates.json`) | Folder name after the `lineage-ota.sh` options, `--dir` for `ota_channel.py` |
 | `../out/kernel-<date>` | Finished kernels and their modules | `KERNEL_OUT` |
 | `../out/android` | The Android disk image, and the results of its virtual machine test | |
 | `../out/test-usb` | The kernel test image | `TEST_USB_OUT` |
@@ -145,8 +145,8 @@ scripts/make-keys.sh <your-name>      # for example your GitHub name; needs open
 ```
 
 This writes the keys to the `keys` folder. Git ignores everything you put there, so they are never pushed to
-GitHub. To keep them somewhere else, set `KEYS_DIR` to that folder for all scripts. `lineage-build.sh` signs Android and its apps with
-them, and `lineage-ota.sh` signs updates.
+GitHub. To keep them somewhere else, set `KEYS_DIR` to that folder for all scripts. `lineage-build.sh`
+signs Android and its apps with them, and `lineage-ota.sh` signs updates.
 
 - **Keep them private.** The `.pk8` files have no password. Anyone who has them can make updates that your
   tablets accept.
@@ -235,11 +235,11 @@ updates and share them from any web server.
 
 ```sh
 scripts/lineage-build.sh             # build the newer version
-scripts/lineage-ota.sh -c "Test camera support"     # make the update in ../out, labelled unstable
+scripts/lineage-ota.sh -c "Test camera support"     # make the update in ../out/ota, labelled unstable
 scripts/ota_channel.py stable -c "Fix the camera"   # once it's tested, offer it to every tablet
 ```
 
-The folder then holds the update zip and `updates-signed.json`, the list the tablet reads. Share it with a web
+`../out/ota` then holds the update zip and `updates-signed.json`, the list the tablet reads. Share it with a web
 server that supports range requests, such as nginx, Apache or Caddy (Python's `http.server` doesn't).
 The Updater app is only in the build if you set the folder's web address before building. To do that, create
 `config.local.mk` in `device/microsoft/surface-common/` with the line below. Git ignores the file, so the
@@ -277,9 +277,6 @@ A tablet whose build has Android's public test keys can move to your keys withou
 with `scripts/lineage-ota.sh -m`, from a build with your keys. This migration update is signed with the test
 key, so the tablet installs it, and from then on the tablet only accepts your key. Builds with the test keys
 read `updates.json`, where the migration update stays for good. It doesn't count towards the 5.
-
-`../out` also holds disk images, kernels and any boot logs you saved. If others can reach the web server,
-share only `updates-signed.json`, `updates.json` and the `surfacelineage-*.zip` files.
 
 Updates are signed with your key, so a changed update, or one made by anyone else, is refused. Use `https://`
 for anything outside your own network, so that nobody can see or block your updates.
