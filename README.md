@@ -364,6 +364,13 @@ module list and symbol list and regenerates the patches from `0101` on. Then run
 
 ## Credits and licences
 
+- **[PrimusNZ](https://github.com/PrimusNZ)** started SurfaceLineage and directs it: setting the
+  requirements, choosing between the design options, and deciding what goes into each build. PrimusNZ
+  also provides the build machine and the tablets, tests builds on real Surface Pro 3 and Surface Pro 4
+  hardware, and reports what doesn't work.
+- **[Anthropic's Claude Code](https://claude.com/claude-code)**, running the Claude Opus model, did the
+  heavy lifting: writing most of the project's code and documentation, and tracking down and fixing
+  faults, under PrimusNZ's direction and testing.
 - Kernel patches and `surface-6.18.config` are from the
   [linux-surface](https://github.com/linux-surface/linux-surface) project, licensed GPL-2.0.
   Thank you to the linux-surface contributors.
