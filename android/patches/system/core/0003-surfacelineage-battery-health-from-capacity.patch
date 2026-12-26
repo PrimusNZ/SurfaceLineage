@@ -1,0 +1,23 @@
+diff --git a/healthd/BatteryMonitor.cpp b/healthd/BatteryMonitor.cpp
+index 8974712..a17de0e 100644
+--- a/healthd/BatteryMonitor.cpp
++++ b/healthd/BatteryMonitor.cpp
+@@ -551,8 +551,17 @@ void BatteryMonitor::updateValues(void) {
+ 
+     // Backward compatible with android.hardware.health V1
+     if (mBatteryHealthStatus < BatteryMonitor::BH_MARGINAL) {
+-        if (readFromFile(mHealthdConfig->batteryHealthPath, &buf).ok() && !buf.empty())
++        if (readFromFile(mHealthdConfig->batteryHealthPath, &buf).ok() && !buf.empty()) {
+             mHealthInfo->batteryHealth = getBatteryHealth(buf.c_str());
++        } else if (mHealthdConfig->batteryHealthPath.empty() &&
++                   mHealthInfo->batteryFullChargeDesignCapacityUah > 0 &&
++                   static_cast<int64_t>(mHealthInfo->batteryFullChargeUah) * 100 >=
++                           static_cast<int64_t>(mHealthInfo->batteryFullChargeDesignCapacityUah) *
++                                   80) {
++            // SurfaceLineage: the Surface batteries don't report their health. Call it good while
++            // the battery holds at least 80% of its design capacity.
++            mHealthInfo->batteryHealth = BatteryHealth::GOOD;
++        }
+     } else {
+         mHealthInfo->batteryHealth = getBatteryHealthStatus(mBatteryHealthStatus);
+     }
