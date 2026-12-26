@@ -13,6 +13,7 @@ shift $(( $# > 2 ? 2 : $# )); [ "${1:-}" = "--" ] && shift
 [ -e "$TREE/vendor/surfacelineage/kernel/kernel" ] || { echo "kernel not staged: run scripts/lineage-stage-kernel.sh"; exit 1; }
 [ -e "$TREE/vendor/surfacelineage/mesa/Android.bp" ] || { echo "Mesa not staged: run scripts/mesa-build.sh"; exit 1; }
 [ -e "$TREE/vendor/surfacelineage/kernelsu/KernelSU.apk" ] || { echo "KernelSU manager not staged: run scripts/kernelsu-stage.sh"; exit 1; }
+[ -e "$TREE/vendor/surfacelineage/iptsd/Android.bp" ] || { echo "iptsd not staged: run scripts/iptsd-stage.sh"; exit 1; }
 "$REPO_ROOT/scripts/lineage-sync-device.sh" "$TREE"
 "$REPO_ROOT/scripts/lineage-apply-patches.sh" "$TREE"
 cd "$TREE"

@@ -1,0 +1,17 @@
+# surface_touch and the iptsd processes it starts: raw touch data in from hidraw, touches out through uinput
+type iptsd, domain;
+type iptsd_exec, exec_type, vendor_file_type, file_type;
+type iptsd_data_file, file_type, data_file_type;
+init_daemon_domain(iptsd)
+
+# surface_touch runs iptsd in its own domain
+allow iptsd iptsd_exec:file rx_file_perms;
+# Watch /dev for touch devices, and read their ids and HID descriptors
+allow iptsd device:dir { r_dir_perms watch };
+r_dir_file(iptsd, sysfs)
+allow iptsd hidraw_device:chr_file rw_file_perms;
+# /dev/uinput
+allow iptsd uhid_device:chr_file rw_file_perms;
+# Extra settings
+allow iptsd iptsd_data_file:dir r_dir_perms;
+allow iptsd iptsd_data_file:file r_file_perms;

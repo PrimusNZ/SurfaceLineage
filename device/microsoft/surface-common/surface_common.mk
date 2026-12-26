@@ -96,8 +96,15 @@ PRODUCT_PRODUCT_PROPERTIES += qemu.hw.mainkeys=0
 # ------------------------------------------------------------------ input
 PRODUCT_COPY_FILES += \
     device/microsoft/surface-common/input/Vendor_1b96_Product_1b05.idc:$(TARGET_COPY_OUT_VENDOR)/usr/idc/Vendor_1b96_Product_1b05.idc \
+    device/microsoft/surface-common/input/Vendor_1b96_Product_006a.idc:$(TARGET_COPY_OUT_VENDOR)/usr/idc/Vendor_1b96_Product_006a.idc \
+    device/microsoft/surface-common/input/Vendor_1b96_Product_0021.idc:$(TARGET_COPY_OUT_VENDOR)/usr/idc/Vendor_1b96_Product_0021.idc \
+    device/microsoft/surface-common/input/Vendor_1b96_Product_0023.idc:$(TARGET_COPY_OUT_VENDOR)/usr/idc/Vendor_1b96_Product_0023.idc \
     device/microsoft/surface-common/input/Vendor_045e_Product_07e8.idc:$(TARGET_COPY_OUT_VENDOR)/usr/idc/Vendor_045e_Product_07e8.idc \
     device/microsoft/surface-common/input/Surface_Pro_3_4_Buttons.kl:$(TARGET_COPY_OUT_VENDOR)/usr/keylayout/Surface_Pro_3_4_Buttons.kl
+# Multi-touch and pen on models with an Intel touch controller (Surface Pro 4 and newer): iptsd, from
+# scripts/iptsd-stage.sh. surface_touch starts it only where there is one.
+PRODUCT_SOONG_NAMESPACES += vendor/surfacelineage/iptsd
+PRODUCT_PACKAGES += surface_touch surfacelineage_iptsd surfacelineage_iptsd_presets
 
 # ------------------------------------------------------------------ base HALs
 PRODUCT_PACKAGES += \

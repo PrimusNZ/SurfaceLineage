@@ -1,0 +1,5 @@
+# iptsd (linux-surface's touch and pen service) and the libraries it needs. The library versions and
+# checksums are the ones iptsd itself pins, in its subprojects/*.wrap files.
+iptsd_url=https://github.com/linux-surface/iptsd
+# master on 2026-12-20
+iptsd_commit=86ac2dec6080d74196cf3bf4090f3c1a53df5ccd

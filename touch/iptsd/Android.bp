@@ -1,0 +1,63 @@
+// iptsd, staged by scripts/iptsd-stage.sh (edit in the SurfaceLineage repository: touch/iptsd).
+// src/ and presets/ are iptsd's own, unchanged; deps/ holds the libraries it pins.
+
+soong_namespace {}
+
+cc_defaults {
+    name: "surfacelineage_iptsd_defaults",
+    vendor: true,
+    compile_multilib: "64",
+    cpp_std: "c++17",
+    rtti: true,
+    cppflags: ["-fexceptions"],
+    cflags: [
+        "-O3",
+        "-DFMT_HEADER_ONLY",
+        "-DSPDLOG_FMT_EXTERNAL",
+        "-Wno-error",
+        "-Wno-unused-parameter",
+    ],
+    local_include_dirs: [
+        "include",
+        "src",
+        "deps/cli11/include",
+        "deps/eigen",
+        "deps/fmt/include",
+        "deps/gsl/include",
+        "deps/inih",
+        "deps/inih/cpp",
+        "deps/spdlog/include",
+    ],
+    srcs: ["logcat.cpp"],
+    shared_libs: ["liblog"],
+}
+
+cc_binary {
+    name: "surfacelineage_iptsd",
+    defaults: ["surfacelineage_iptsd_defaults"],
+    stem: "iptsd",
+    srcs: [
+        "src/apps/daemon/main.cpp",
+        "deps/inih/ini.c",
+        "deps/inih/cpp/INIReader.cpp",
+    ],
+    // As in iptsd's own build. Every processor with this kind of touch controller has AVX2.
+    cflags: ["-march=x86-64-v3"],
+    required: ["surfacelineage_iptsd_presets"],
+}
+
+// Finds the touch devices and runs iptsd on them
+cc_binary {
+    name: "surface_touch",
+    defaults: ["surfacelineage_iptsd_defaults"],
+    srcs: ["surface_touch.cpp"],
+    init_rc: ["surface_touch.rc"],
+    required: ["surfacelineage_iptsd"],
+}
+
+prebuilt_etc {
+    name: "surfacelineage_iptsd_presets",
+    vendor: true,
+    srcs: ["presets/*.conf"],
+    sub_dir: "iptsd/presets",
+}

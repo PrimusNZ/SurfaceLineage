@@ -72,6 +72,7 @@ Planned work is in [docs/deferred-tasks.md](docs/deferred-tasks.md).
 | `kernel/patches/linux-surface/` | The linux-surface `patches/6.18` series, unchanged |
 | `kernel/patches/surfacelineage/` | SurfaceLineage's own kernel patches |
 | `kernel/devices/surfacelineage/` | Vendor module build: module list and kernel options |
+| `touch/iptsd/` | Android build files for iptsd, and the service that starts it |
 | `scripts/` | Sync, build, image, USB and test scripts |
 
 ## Requirements
@@ -117,6 +118,7 @@ scripts/lineage-sync.sh           # download LineageOS 24.0
 scripts/lineage-stage-kernel.sh   # copy the newest kernel, modules, firmware and device tree into it
 scripts/mesa-build.sh             # build Mesa and copy it in
 scripts/kernelsu-stage.sh         # download the KernelSU manager app and copy it in
+scripts/iptsd-stage.sh            # download iptsd (multi-touch on the Surface Pro 4 and newer) and copy it in
 scripts/lineage-build.sh          # apply android/patches and build Android (userdebug)
 scripts/lineage-image.sh          # create the disk image in ../out/android/ and print its path
 ```
@@ -270,6 +272,10 @@ Bluetooth, and checks the sensors, battery, input devices and dock. It writes it
 - The built-in screen must always be a touchscreen in Android, never a mouse or touchpad. Add an input
   configuration (`.idc`) file for its digitiser in `device/microsoft/surface-common/input/`. The kernel
   test image records the ids and flags needed for it.
+- Intel touch controllers (IPTS and ITHC) also need `iptsd`, which starts by itself where one is found. To
+  change its settings on a tablet, put a `.conf` file in `/data/vendor/iptsd` (the options are in iptsd's
+  [sample](https://github.com/linux-surface/iptsd/blob/master/etc/iptsd.conf)) and restart. It logs to
+  logcat as `iptsd`.
 
 ## Kernel patches
 
@@ -294,6 +300,8 @@ module list and symbol list and regenerates the patches from `0101` on. Then run
 - Kernel patches and `surface-6.18.config` are from the
   [linux-surface](https://github.com/linux-surface/linux-surface) project, licensed GPL-2.0.
   Thank you to the linux-surface contributors.
+- Multi-touch and pen on Intel touch controllers come from linux-surface's
+  [iptsd](https://github.com/linux-surface/iptsd), GPL-2.0-or-later.
 - The kernel is the [Android Common Kernel](https://android.googlesource.com/kernel/common), GPL-2.0.
 - Android is built from [LineageOS](https://github.com/LineageOS), graphics drivers from
   [Mesa](https://mesa3d.org), and root from [KernelSU](https://github.com/tiann/KernelSU), each under its

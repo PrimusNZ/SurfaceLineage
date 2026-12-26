@@ -1,0 +1,11 @@
+# Multi-touch and pen on Surface models with an Intel touch controller (surface_touch.cpp)
+
+on post-fs-data
+    # .conf files here change iptsd's settings without a new build; then: stop/start vendor.surface_touch
+    mkdir /data/vendor/iptsd 0770 system system
+
+# hidraw nodes belong to system (ueventd.surface.rc), /dev/uinput to uhid
+service vendor.surface_touch /vendor/bin/surface_touch
+    class hal
+    user system
+    group system uhid
