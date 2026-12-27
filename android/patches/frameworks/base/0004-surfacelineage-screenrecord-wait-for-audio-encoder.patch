@@ -1,0 +1,96 @@
+diff --git a/packages/SystemUI/src/com/android/systemui/screenrecord/ScreenInternalAudioRecorder.java b/packages/SystemUI/src/com/android/systemui/screenrecord/ScreenInternalAudioRecorder.java
+--- a/packages/SystemUI/src/com/android/systemui/screenrecord/ScreenInternalAudioRecorder.java
++++ b/packages/SystemUI/src/com/android/systemui/screenrecord/ScreenInternalAudioRecorder.java
+@@ -26,6 +26,7 @@
+ import android.media.MediaMuxer;
+ import android.media.MediaRecorder;
+ import android.media.projection.MediaProjection;
++import android.os.SystemClock;
+ import android.util.Log;
+ import android.util.MathUtils;
+ 
+@@ -38,6 +39,8 @@
+ public class ScreenInternalAudioRecorder {
+     private static String TAG = "ScreenAudioRecorder";
+     private static final int TIMEOUT = 500;
++    // SurfaceLineage: the longest wait for a busy encoder
++    private static final long ENCODER_TIMEOUT_MS = 1000;
+     private static final float MIC_VOLUME_SCALE = 1.4f;
+     private AudioRecord mAudioRecord;
+     private AudioRecord mAudioRecordMic;
+@@ -235,9 +238,9 @@
+         int offset = 0;
+         while (readBytes > 0) {
+             int totalBytesRead = 0;
+-            int bufferIndex = mCodec.dequeueInputBuffer(TIMEOUT);
++            int bufferIndex = waitForInputBuffer();
+             if (bufferIndex < 0) {
+-                writeOutput();
++                Log.w(TAG, "encoder is busy, dropping " + readBytes + " bytes");
+                 return;
+             }
+             ByteBuffer buff = mCodec.getInputBuffer(bufferIndex);
+@@ -256,14 +259,38 @@
+         }
+     }
+ 
++    /**
++     * SurfaceLineage: all input buffers can be in use for a moment. Take encoded audio out of the
++     * encoder until one is free, instead of dropping audio or going on without a buffer.
++     *
++     * @return the index of a free input buffer, or a negative value if there was none in time
++     */
++    private int waitForInputBuffer() {
++        final long deadline = SystemClock.uptimeMillis() + ENCODER_TIMEOUT_MS;
++        while (true) {
++            int bufferIndex = mCodec.dequeueInputBuffer(TIMEOUT);
++            if (bufferIndex >= 0) return bufferIndex;
++            writeOutput();
++            if (SystemClock.uptimeMillis() >= deadline) return bufferIndex;
++        }
++    }
++
+     private void endStream() {
+-        int bufferIndex = mCodec.dequeueInputBuffer(TIMEOUT);
++        int bufferIndex = waitForInputBuffer();
++        if (bufferIndex < 0) {
++            // What has been written so far can still be saved
++            Log.e(TAG, "encoder is stuck, ending the audio early");
++            return;
++        }
+         mCodec.queueInputBuffer(bufferIndex, 0, 0, mPresentationTime,
+                 MediaCodec.BUFFER_FLAG_END_OF_STREAM);
+-        writeOutput();
++        // SurfaceLineage: wait for the audio that is still in the encoder
++        final long deadline = SystemClock.uptimeMillis() + ENCODER_TIMEOUT_MS;
++        while (!writeOutput() && SystemClock.uptimeMillis() < deadline) {}
+     }
+ 
+-    private void writeOutput() {
++    /** @return whether that was the end of the stream */
++    private boolean writeOutput() {
+         while (true) {
+             MediaCodec.BufferInfo bufferInfo = new MediaCodec.BufferInfo();
+             int bufferIndex = mCodec.dequeueOutputBuffer(bufferInfo, TIMEOUT);
+@@ -273,16 +300,17 @@
+                 continue;
+             }
+             if (bufferIndex == MediaCodec.INFO_TRY_AGAIN_LATER) {
+-                break;
++                return false;
+             }
+-            if (mTrackId < 0) return;
++            if (mTrackId < 0) return false;
+             ByteBuffer buff = mCodec.getOutputBuffer(bufferIndex);
+ 
+-            if (!((bufferInfo.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0
+-                    && bufferInfo.size != 0)) {
++            if ((bufferInfo.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0
++                    && bufferInfo.size != 0) {
+                 mMuxer.writeSampleData(mTrackId, buff, bufferInfo);
+             }
+             mCodec.releaseOutputBuffer(bufferIndex, false);
++            if ((bufferInfo.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) return true;
+         }
+     }
+ 
