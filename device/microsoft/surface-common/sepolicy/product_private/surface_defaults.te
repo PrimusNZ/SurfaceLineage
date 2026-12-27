@@ -11,4 +11,11 @@ binder_call(surface_defaults, system_server)
 binder_call(system_server, surface_defaults)
 # The tools' output goes through pipes
 allow system_server surface_defaults:fifo_file { getattr read write };
-allow surface_defaults { input_method_service media_session_service settings_service }:service_manager find;
+allow surface_defaults {
+    appops_service
+    deviceidle_service
+    input_method_service
+    media_session_service
+    package_service
+    settings_service
+}:service_manager find;

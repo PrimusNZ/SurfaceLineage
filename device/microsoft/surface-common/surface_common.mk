@@ -238,7 +238,8 @@ PRODUCT_COPY_FILES += \
     device/microsoft/surface-common/init/surface-ksu-install.sh:$(TARGET_COPY_OUT_PRODUCT)/etc/surfacelineage/ksu-install.sh
 
 # ------------------------------------------------------------------ app stores
-# F-Droid and Aurora Store (scripts/app-stores-stage.sh)
+# F-Droid and Aurora Store (scripts/app-stores-stage.sh). surface-defaults.sh gives Aurora Store its
+# permissions.
 PRODUCT_SOONG_NAMESPACES += vendor/surfacelineage/app-stores
 PRODUCT_PACKAGES += \
     SurfaceLineageFDroid \

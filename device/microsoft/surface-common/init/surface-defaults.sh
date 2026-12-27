@@ -11,6 +11,19 @@ if [ -d /product/app/SurfaceLineageGboard ] && [ "$(settings get global surfacel
     fi
 fi
 
+# Aurora Store gets the permissions it asks for on its first start: installing apps, background
+# downloads, notifications and opening Play Store links. This also happens once on a tablet that gets it in
+# an update; a permission turned off after that stays off.
+if [ -d /product/app/SurfaceLineageAuroraStore ] && [ "$(settings get global surfacelineage_aurora_permissions)" != 1 ]; then
+    aurora=com.aurora.store
+    if cmd appops set $aurora REQUEST_INSTALL_PACKAGES allow \
+        && cmd deviceidle whitelist +$aurora \
+        && cmd package grant $aurora android.permission.POST_NOTIFICATIONS \
+        && cmd package set-app-links-user-selection --user 0 --package $aurora true play.google.com market.android.com; then
+        settings put global surfacelineage_aurora_permissions 1
+    fi > /dev/null
+fi
+
 [ "$(settings get global surfacelineage_defaults)" = 1 ] && exit 0
 # Battery saver turns on automatically at 20% (automatic_power_save_mode 0 = based on percentage)
 settings put global automatic_power_save_mode 0
