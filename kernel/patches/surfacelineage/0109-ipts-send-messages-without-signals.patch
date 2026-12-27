@@ -1,0 +1,89 @@
+HID: ipts: don't let signals interrupt messages to the sensor
+
+mei_cldev_send() stops waiting with -EINTR when the calling task has a signal pending, and the driver
+then sent the message again, for as long as that happened. When Android goes to sleep while iptsd is
+switching the sensor's mode, the freezer keeps a signal pending on iptsd. The driver then sent the same
+message forever: iptsd couldn't be frozen, so the tablet couldn't sleep, and touch stayed dead until a
+restart. A message can already be on its way when the wait is interrupted, so even one repeat could leave
+an extra answer behind.
+
+- Send messages for user space from a kernel worker, which doesn't get signals, and wait for it to finish.
+- Never send a message twice.
+
+The MEI bus already removes the touch driver before the hardware sleeps and starts it again on waking, so
+the driver doesn't need suspend and resume handling of its own.
+---
+diff --git a/drivers/hid/ipts/mei.c b/drivers/hid/ipts/mei.c
+index f8a2a43..1c677c9 100644
+--- a/drivers/hid/ipts/mei.c
++++ b/drivers/hid/ipts/mei.c
+@@ -12,8 +12,10 @@
+ #include <linux/mei_cl_bus.h>
+ #include <linux/printk.h>
+ #include <linux/rwsem.h>
++#include <linux/sched.h>
+ #include <linux/types.h>
+ #include <linux/wait.h>
++#include <linux/workqueue.h>
+ 
+ #include "context.h"
+ #include "mei.h"
+@@ -140,9 +142,24 @@ int ipts_mei_recv(struct ipts_mei *mei, enum ipts_command_code code, struct ipts
+ 	return -EAGAIN;
+ }
+ 
++struct ipts_mei_send_work {
++	struct work_struct work;
++	struct mei_cl_device *cldev;
++	void *data;
++	size_t length;
++	ssize_t ret;
++};
++
++static void ipts_mei_send_work(struct work_struct *work)
++{
++	struct ipts_mei_send_work *send = container_of(work, struct ipts_mei_send_work, work);
++
++	send->ret = mei_cldev_send(send->cldev, (u8 *)send->data, send->length);
++}
++
+ int ipts_mei_send(struct ipts_mei *mei, void *data, size_t length)
+ {
+-	int ret = 0;
++	struct ipts_mei_send_work send = { 0 };
+ 
+ 	if (!mei)
+ 		return -EFAULT;
+@@ -153,12 +170,27 @@ int ipts_mei_send(struct ipts_mei *mei, void *data, size_t length)
+ 	if (!data)
+ 		return -EFAULT;
+ 
+-	do {
+-		ret = mei_cldev_send(mei->cldev, (u8 *)data, length);
+-	} while (ret == -EINTR);
++	send.cldev = mei->cldev;
++	send.data = data;
++	send.length = length;
+ 
+-	if (ret < 0)
+-		return ret;
++	/*
++	 * mei_cldev_send() stops waiting when a signal is pending, but the message can already be
++	 * on its way then. Sending it again would confuse the sensor, and would never succeed when
++	 * the signal stays pending, for example while tasks are being frozen for suspend.
++	 * Kernel threads don't get signals, so let one of them send messages for user space.
++	 */
++	if (current->flags & PF_KTHREAD) {
++		ipts_mei_send_work(&send.work);
++	} else {
++		INIT_WORK_ONSTACK(&send.work, ipts_mei_send_work);
++		queue_work(system_unbound_wq, &send.work);
++		flush_work(&send.work);
++		destroy_work_on_stack(&send.work);
++	}
++
++	if (send.ret < 0)
++		return send.ret;
+ 
+ 	return 0;
+ }

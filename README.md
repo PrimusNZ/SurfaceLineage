@@ -379,6 +379,7 @@ stops if anything else is rejected. It then applies SurfaceLineage's own patches
 | `0106-ov5693-program-mode-on-stream-start.patch` | The same for the front camera |
 | `0107-ipts-restart-after-sensor-reset.patch` | Starts the Intel touch sensor again after it has reset itself, and lets `surface_touch` restart one that has gone quiet |
 | `0108-ipts-reconnect-after-failed-start.patch` | Makes a new connection to the Intel touch sensor when it can't be started, so a stuck answer doesn't leave the tablet without touch |
+| `0109-ipts-send-messages-without-signals.patch` | Stops the Intel touch driver from hanging, and keeping the tablet awake, when Android goes to sleep while the sensor is being restarted |
 
 After adding or changing kernel modules or options, run `scripts/kernel-update-kmi.sh`. It updates the
 module list and symbol list and regenerates the patches from `0101` on. Then run
