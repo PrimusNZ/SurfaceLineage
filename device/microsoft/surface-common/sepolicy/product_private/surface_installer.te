@@ -25,9 +25,10 @@ binder_call(surface_installer, system_server)
 binder_call(system_server, surface_installer)
 allow system_server surface_installer:fifo_file { getattr read write };
 allow surface_installer package_service:service_manager find;
+# Ask Android whether the charger is connected (cmd battery)
+allow surface_installer battery_service:service_manager find;
 
-# Find the drives. (The charger check reads the battery's files, which only the health HAL may do.
-# Ask Android for the battery's state there before SELinux is enforcing.)
+# Find the drives
 allow surface_installer { proc_mounts proc_filesystems }:{ file lnk_file } r_file_perms;
 allow surface_installer sysfs:dir r_dir_perms;
 allow surface_installer sysfs:lnk_file r_file_perms;
@@ -65,3 +66,5 @@ type surface_installer_device, dev_type;
 type_transition surface_installer device:file surface_installer_device "surfacelineage-watchdog";
 allow surface_installer device:dir rw_dir_perms;
 allow surface_installer surface_installer_device:file create_file_perms;
+# umount tries to free a loop device; these are real partitions
+dontaudit surface_installer surface_disk_device:blk_file ioctl;

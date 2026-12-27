@@ -22,8 +22,6 @@ to Android's own limits. They also run on both, in permissive mode. Before switc
   the dock.
 - Test running from the USB stick and installing to the internal drive. Those rules come from reading
   the scripts (`installer/installer.sh`, `init/surface-live-ram.sh`), not from a log.
-- Make the installer ask Android whether the charger is connected (`power_ok`): with SELinux enforcing
-  it can't read the battery's files, and would refuse to install.
 - The fallback after a failed update restarts the tablet a minute later than now, because the boot
   control service may not ask init for the restart and restarts by itself instead.
 - Check that a virtual machine and the USB stick start with SELinux enforcing before the installed

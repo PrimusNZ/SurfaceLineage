@@ -204,17 +204,14 @@ add_boot_entry() { # <disk> <esp-guid>
   note "firmware boot entry Boot$num added and put first"
 }
 
-power_ok() {
-  local s
-  for s in /sys/class/power_supply/*; do
-    case "$(cat $s/type 2>/dev/null)" in
-      Mains|USB|USB_PD) [ "$(cat $s/online 2>/dev/null)" = 1 ] && return 0 ;;
-    esac
+power_ok() { # asks Android: SELinux lets only the health service read the battery's files
+  local s level
+  for s in ac usb dock wireless; do
+    [ "$(cmd battery get $s 2>/dev/null)" = true ] && return 0
   done
-  for s in /sys/class/power_supply/*; do
-    [ "$(cat $s/type 2>/dev/null)" = Battery ] && [ "$(cat $s/capacity 2>/dev/null)" -ge 50 ] && return 0
-  done
-  return 1
+  level=$(cmd battery get level 2>/dev/null)
+  case "$level" in ''|*[!0-9]*) return 1 ;; esac
+  [ "$level" -ge 50 ]
 }
 
 # Copy the live session (the RAM drives holding /metadata and /data, see surface-live-ram.sh) to the
