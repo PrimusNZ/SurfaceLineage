@@ -42,9 +42,16 @@ if [ -z "$LIVE" ]; then
     logcat -b all -v threadtime -f $E/logcat.txt -r 512 -n 1 &
     EARLY=$!
   fi
-  # Until /data is ready, and with it for as long as Android hasn't started: the kernel log too
-  while [ "$(getprop vold.post_fs_data_done)" != 1 ]; do
-    dmesg | tail -c 524288 > $E/dmesg.txt; sync; sleep 2
+  # Until /data is ready (surface-bootlog.rc), the kernel log too, for at most 5 minutes
+  t=0
+  while [ "$(getprop debug.surfacelineage.bootlog.data)" != 1 ]; do
+    if [ $t -lt 150 ]; then
+      t=$((t + 1))
+      dmesg | tail -c 524288 > $E/dmesg.txt; sync
+    elif [ -n "$EARLY" ]; then
+      kill $EARLY; EARLY=
+    fi
+    sleep 2
   done
   B=/data/surfacelineage-bootlog
   MAX_MB=150

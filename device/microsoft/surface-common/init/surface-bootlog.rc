@@ -4,6 +4,12 @@
 on property:ro.boot.surfacelineage.bootlog=1 && property:ro.build.type=userdebug
     start surfacelineage_bootlog
 
+# /data is ready: the logger can move on to its folder there. encryption=None as the folder can already
+# have files in it: init would otherwise refuse it and restart into recovery.
+on post-fs-data && property:ro.boot.surfacelineage.bootlog=1 && property:ro.build.type=userdebug
+    mkdir /data/surfacelineage-bootlog 0700 root root encryption=None
+    setprop debug.surfacelineage.bootlog.data 1
+
 # Not oneshot: init restarts the logger if it dies (it then continues in the same boot folder)
 service surfacelineage_bootlog /system/bin/sh /product/etc/surfacelineage/bootlog.sh
     user root
