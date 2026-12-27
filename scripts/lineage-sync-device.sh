@@ -8,4 +8,4 @@ TREE="${1:-${LINEAGE_DIR:-$REPO_ROOT/../lineage}}"
 mkdir -p "$TREE/device/microsoft"
 cp -a --remove-destination "$REPO_ROOT/device/microsoft/." "$TREE/device/microsoft/"
 # drop files that were removed from the repo
-(cd "$TREE/device/microsoft" && find . -type f | while read -r f; do [ -e "$REPO_ROOT/device/microsoft/$f" ] || rm -f "$f"; done)
+(cd "$TREE/device/microsoft" && find . \( -type f -o -type l \) | while read -r f; do [ -e "$REPO_ROOT/device/microsoft/$f" ] || [ -L "$REPO_ROOT/device/microsoft/$f" ] || rm -f "$f"; done)
