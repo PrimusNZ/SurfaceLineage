@@ -78,7 +78,7 @@ for f in SYSTEM/build.prop SYSTEM_EXT/etc/build.prop PRODUCT/etc/build.prop; do
   unzip -p "$TARGET_FILES" "$f" 2>/dev/null || true
 done > "$WORK/build.prop"
 python3 -IB - "$WORK/update.zip" "$WORK/build.prop" "$OUT" "$REPO_ROOT/scripts" "${CHANGES[@]}" <<'PY'
-import hashlib, os, shutil, sys, time, zipfile
+import hashlib, os, re, shutil, sys, time, zipfile
 
 package, build_prop, out, scripts, *lines = sys.argv[1:]
 sys.path.insert(0, scripts)
@@ -92,7 +92,9 @@ with zipfile.ZipFile(package) as z:
     meta = key_values(z.read("META-INF/com/android/metadata").decode())
 stamp = int(meta["post-timestamp"])
 version = prop["ro.lineage.build.version"]
-build = time.strftime("%Y%m%d-%H%M", time.gmtime(stamp))
+# The build's date and time from its build number (20261227.152358), which the app shows too
+number = re.fullmatch(r"(\d{8})\.(\d{4})\d{2}", meta["post-build-incremental"])
+build = "-".join(number.groups()) if number else time.strftime("%Y%m%d-%H%M", time.localtime(stamp))
 name = f"surfacelineage-{version}-{build}.zip"
 with open(package, "rb") as f:
     sha256 = hashlib.file_digest(f, "sha256").hexdigest()

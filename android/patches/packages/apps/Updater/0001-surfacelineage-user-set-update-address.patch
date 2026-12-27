@@ -883,21 +883,30 @@ index 126a7a4..35ebba1 100644
  import android.os.SystemProperties
  import com.android.settingslib.DeviceInfoUtils as SettingsLibDeviceInfoUtils
 +import java.time.Instant
-+import java.time.ZoneOffset
++import java.time.ZoneId
 +import java.time.format.DateTimeFormatter
 +import java.util.Locale
  
  object DeviceInfoUtils : SettingsLibDeviceInfoUtils() {
  
-@@ -36,6 +40,12 @@ object DeviceInfoUtils : SettingsLibDeviceInfoUtils() {
+@@ -36,6 +40,21 @@ object DeviceInfoUtils : SettingsLibDeviceInfoUtils() {
      @JvmStatic
      val buildVersion: String = SystemProperties.get(PROP_BUILD_VERSION, "")
  
-+    /** The number that tells builds of a version apart, as in the update's file name */
-+    fun buildNumber(timestamp: Long): String =
-+        DateTimeFormatter.ofPattern("yyyyMMdd-HHmm", Locale.ROOT)
-+            .withZone(ZoneOffset.UTC)
++    /**
++     * The number that tells builds of a version apart, as in the update's file name: the date and
++     * time of the build, in the build computer's time zone. Another build's is worked out with the
++     * tablet's time zone.
++     */
++    fun buildNumber(timestamp: Long): String {
++        val running = Regex("""(\d{8})\.(\d{4})\d{2}""").matchEntire(buildVersionIncremental)
++        if (running != null && timestamp == buildDateTimestamp) {
++            return "${running.groupValues[1]}-${running.groupValues[2]}"
++        }
++        return DateTimeFormatter.ofPattern("yyyyMMdd-HHmm", Locale.ROOT)
++            .withZone(ZoneId.systemDefault())
 +            .format(Instant.ofEpochSecond(timestamp))
++    }
 +
      @JvmStatic
      val buildVersionIncremental: String = SystemProperties.get(PROP_BUILD_VERSION_INCREMENTAL, "")
@@ -1578,3 +1587,35 @@ index df56e15..b18c7a8 100644
      <string name="list_update_size">Update size: <xliff:g id="size" example="1.34 GB">%1$s</xliff:g></string>
      <string name="list_security_update">Security update: <xliff:g id="date" example="Jan 2026">%1$s</xliff:g></string>
      <string name="list_major_android_upgrade">Major Android upgrade</string>
+diff --git a/app/src/main/java/org/lineageos/updater/util/StringUtil.kt b/app/src/main/java/org/lineageos/updater/util/StringUtil.kt
+index c3dd0b3..011f88b 100644
+--- a/app/src/main/java/org/lineageos/updater/util/StringUtil.kt
++++ b/app/src/main/java/org/lineageos/updater/util/StringUtil.kt
+@@ -28,24 +28,24 @@ object StringUtil {
+             .withZone(ZoneId.systemDefault())
+             .format(Instant.ofEpochSecond(unixTimestamp))
+ 
++    /** SurfaceLineage: in the tablet's time zone, like the build numbers, despite the name */
+     @JvmStatic
+     fun getDateLocalizedUTC(context: Context, style: FormatStyle, unixTimestamp: Long): String =
+         DateTimeFormatter.ofLocalizedDate(style)
+             .localizedBy(getCurrentLocale(context)!!)
+-            .withZone(ZoneOffset.UTC)
++            .withZone(ZoneId.systemDefault())
+             .format(Instant.ofEpochSecond(unixTimestamp))
+ 
+     @JvmStatic
+     fun formatBuildDate(context: Context, unixTimestamp: Long): String {
+         val instant = Instant.ofEpochSecond(unixTimestamp)
+-        val skeleton = if (instant.atZone(ZoneOffset.UTC).year == Year.now(ZoneOffset.UTC).value) {
++        val skeleton = if (instant.atZone(ZoneId.systemDefault()).year == Year.now().value) {
+             "MMMd"
+         } else {
+             "yMMMd"
+         }
+ 
+         return DateFormat.getInstanceForSkeleton(skeleton, getCurrentLocale(context))
+-            .apply { timeZone = TimeZone.getTimeZone("UTC") }
+             .format(Date.from(instant))
+     }
+ 

@@ -47,8 +47,9 @@ set -u
 [ "$(get_build_var DEFAULT_SYSTEM_DEV_CERTIFICATE)" = "$CERTIFICATE" ] \
   || { echo "the build doesn't use the key $CERTIFICATE"; exit 1; }
 # A number for each build: after an update, Android only redoes its app and permission setup if the
-# number has changed
-export BUILD_NUMBER="${BUILD_NUMBER:-$(date -u +%Y%m%d.%H%M%S)}"
+# number has changed. It's the build's date in this computer's time zone; updates are named after it.
+export BUILD_DATETIME="${BUILD_DATETIME:-$(date +%s)}"
+export BUILD_NUMBER="${BUILD_NUMBER:-$(date -d "@$BUILD_DATETIME" +%Y%m%d.%H%M%S)}"
 start=$(date +%s)
 [ $# -gt 0 ] || set -- droid target-files-package otatools
 m "$@"
