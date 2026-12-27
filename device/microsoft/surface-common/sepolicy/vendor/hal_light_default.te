@@ -1,3 +1,5 @@
+# The backlight's files are inside the GPU's folder
+allow hal_light_default sysfs_gpu:dir search;
 allow hal_light_default sysfs_backlight:dir r_dir_perms;
 allow hal_light_default sysfs_backlight:lnk_file r_file_perms;
 allow hal_light_default sysfs_backlight:file rw_file_perms;

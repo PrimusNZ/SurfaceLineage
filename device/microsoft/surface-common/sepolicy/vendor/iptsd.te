@@ -11,6 +11,8 @@ allow iptsd device:dir { r_dir_perms watch };
 r_dir_file(iptsd, sysfs)
 allow iptsd hidraw_device:chr_file rw_file_perms;
 # Notice when the display turns on
+# (the display's files are inside the GPU's folder)
+allow iptsd sysfs_gpu:dir search;
 allow iptsd sysfs_backlight:dir r_dir_perms;
 allow iptsd sysfs_backlight:lnk_file r_file_perms;
 allow iptsd sysfs_backlight:file { r_file_perms watch };

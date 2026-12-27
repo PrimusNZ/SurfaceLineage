@@ -25,6 +25,7 @@ genfscon sysfs /devices/pci0000:00/0000:00:1f.0/PNP0C09:00/ACPI0003:00/power_sup
 
 # Wake-up statistics inside the power supply's folder
 genfscon sysfs /devices/pci0000:00/ACPI0003:00/power_supply/AC0/wakeup u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/pci0000:00/0000:00:1f.0/PNP0C09:00/ACPI0003:00/power_supply/ADP1/wakeup u:object_r:sysfs_wakeup:s0
 
 # The tablet's maker and model in the firmware: init sets the product's name from them
 genfscon sysfs /devices/virtual/dmi/id/sys_vendor                u:object_r:sysfs_dmi_id:s0

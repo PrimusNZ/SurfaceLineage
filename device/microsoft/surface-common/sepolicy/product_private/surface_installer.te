@@ -31,6 +31,7 @@ allow surface_installer package_service:service_manager find;
 allow surface_installer { proc_mounts proc_filesystems }:{ file lnk_file } r_file_perms;
 allow surface_installer sysfs:dir r_dir_perms;
 allow surface_installer sysfs:lnk_file r_file_perms;
+r_dir_file(surface_installer, sysfs_block)
 r_dir_file(surface_installer, sysfs_devices_block)
 allow surface_installer block_device:dir r_dir_perms;
 allow surface_installer block_device:lnk_file r_file_perms;

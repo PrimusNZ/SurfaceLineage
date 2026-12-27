@@ -11,6 +11,9 @@ allow surface_grow_data proc_mounts:{ file lnk_file } r_file_perms;
 allow surface_grow_data fsck_exec:file rx_file_perms;
 allow surface_grow_data block_device:dir search;
 allow surface_grow_data dm_device:blk_file rw_file_perms;
+allowxperm surface_grow_data dm_device:blk_file ioctl { BLKDISCARD BLKDISCARDZEROES BLKPBSZGET BLKROGET };
+# It looks up the device of every mounted file system
+allow surface_grow_data dev_type:blk_file getattr;
 allow surface_grow_data { proc_filesystems proc_swaps }:file r_file_perms;
 allow surface_grow_data system_data_root_file:dir { open read ioctl };
 allowxperm surface_grow_data system_data_root_file:dir ioctl 0x6610; # EXT4_IOC_RESIZE_FS
