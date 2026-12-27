@@ -10,7 +10,7 @@ const loadFont=require('./font');
 const OUT=path.resolve(process.argv[2]||path.join(__dirname,'../../device/microsoft/surface-common/bootanimation'));
 // Named after the values of vendor.surface.update (see boot_control/BootControl.cpp)
 const MESSAGES={
-  starting:'Finishing the update',
+  starting:'Finishing Update',
   failed:'The update didn\u2019t start. Going back to the previous version'};
 const SIZE=44,HEIGHT=64;   // pixels, on the animation's 2160x1440 frame
 
