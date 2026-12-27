@@ -69,23 +69,14 @@
         launcher:packageName="org.surfacelineage.installer"
         launcher:className="org.surfacelineage.installer.InstallerActivity"/>
 
-    <appwidget
-        launcher:packageName="com.google.android.googlequicksearchbox"
-        launcher:className="com.google.android.googlequicksearchbox.SearchWidgetProvider"
-        launcher:screen="0"
-        launcher:x="1"
-        launcher:y="0"
-        launcher:spanX="4"
-        launcher:spanY="1" />
-
+    <!-- The clock in the top-right corner -->
     <appwidget
         launcher:packageName="com.android.deskclock"
         launcher:className="com.android.alarmclock.DigitalAppWidgetProvider"
         launcher:screen="0"
-        launcher:x="1"
-        launcher:y="1"
-        launcher:spanX="4"
+        launcher:x="4"
+        launcher:y="0"
+        launcher:spanX="2"
         launcher:spanY="1" />
-
 
 </favorites>
