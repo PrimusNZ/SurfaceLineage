@@ -87,7 +87,7 @@ Planned work is in [docs/deferred-tasks.md](docs/deferred-tasks.md).
 | `config/target-usb.conf` | The only USB stick the scripts may write to |
 | `device/microsoft/` | Android device tree. `surface-common/` holds the configuration, services, overlays and SELinux policy shared by all Surface models |
 | `docs/` | A hardware page for each device, planned work, and the images used in this README |
-| `graphics/mesa/` | Build container and configuration for Mesa |
+| `graphics/mesa/` | Build container, configuration and patches for Mesa |
 | `kernel/manifest.txt` | Pinned kernel, linux-surface and KernelSU versions |
 | `kernel/patches/linux-surface/` | The linux-surface `patches/6.18` series, unchanged |
 | `kernel/patches/surfacelineage/` | SurfaceLineage's own kernel patches |
