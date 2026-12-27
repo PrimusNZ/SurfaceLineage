@@ -22,8 +22,8 @@ sed -i 's/^default .*/default surfacelineage-a-safe.conf/' "$OUT/loader.conf"
 sed -i 's/ androidboot.fstab_suffix=[^ ]*//' "$OUT/surfacelineage-a-safe.conf"
 "$MT/mcopy" -o -i "$TEST_IMG@@1M" "$OUT/loader.conf" ::/loader/loader.conf
 "$MT/mcopy" -o -i "$TEST_IMG@@1M" "$OUT/surfacelineage-a-safe.conf" ::/loader/entries/
-# SELinux: permissive like the image (QEMU_SELINUX=enforcing to test the policy), so one run
-# shows every denial without blocking boot.
+# SELinux: permissive like the image's safe entry, so one run shows every denial without blocking
+# boot (QEMU_SELINUX=enforcing to test the policy).
 if [ "${QEMU_SELINUX:-permissive}" != permissive ]; then
   mapfile -t params < <(python3 -I -c '
 import sys; d=open(sys.argv[1],"rb").read()

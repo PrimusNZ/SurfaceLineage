@@ -14,7 +14,8 @@
 #   surfacelineage-a-debug.conf  Intel graphics, verbose kernel log
 # scripts/usb-set-entry.sh changes the default on a stick.
 # Every entry saves boot logs to the stick's metadata partition (userdebug).
-# SELinux permissive until hardware bring-up is done (policy kept).
+# SELinux is enforcing in the default entry (SURFACELINEAGE_SELINUX=permissive changes that) and
+# permissive in the others.
 # Usage: scripts/lineage-image.sh [out-image] [userdata-GiB]
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"

@@ -15,9 +15,8 @@ may not work or may behave unexpectedly. Possible consequences include data loss
 not start, and hardware damage.
 
 - Writing the image to a drive erases everything on it. Back up your data first.
-- It needs Secure Boot turned off, includes root access, and runs SELinux in permissive mode by
-  default. This makes it less secure than a standard Android device, so don't rely on it for
-  sensitive data.
+- It needs Secure Boot turned off and includes root access. This makes it less secure than a standard
+  Android device, so don't rely on it for sensitive data.
 - Installing it may affect your warranty or support from the device manufacturer.
 - You are responsible for deciding whether it is suitable for your use. To the extent the law
   allows, the maintainers and contributors are not liable for any loss or damage from using it.
@@ -223,9 +222,9 @@ scripts/usb-set-selinux.sh <permissive|enforcing>       # change the SELinux mod
 scripts/usb-read-bootlog.sh                             # copy the boot logs off the stick
 ```
 
-SELinux is permissive by default. To make a stick image or an update that starts with it enforcing, set
-`SURFACELINEAGE_SELINUX=enforcing` when you run `scripts/lineage-image.sh` or `scripts/lineage-ota.sh`.
-The `safe` and `debug` entries stay permissive.
+SELinux is enforcing. To make a stick image or an update that only logs what SELinux would block, set
+`SURFACELINEAGE_SELINUX=permissive` when you run `scripts/lineage-image.sh` or `scripts/lineage-ota.sh`.
+The `safe` and `debug` entries are always permissive.
 
 Userdebug builds save logs of the last four starts. On a stick they are on its metadata partition, with
 the first start's, as far as they fit. On an installed system they are in `/data/surfacelineage-bootlog`,

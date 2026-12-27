@@ -13,19 +13,15 @@ needs to register mlan0 as both a normal Wi-Fi and a Wi-Fi Direct interface.
 The Marvell Wi-Fi driver fails to suspend, so a wake lock keeps the tablet awake (the screen still
 turns off). Fix suspend and resume in the kernel driver, then remove the wake lock.
 
-## SELinux enforcing
-SELinux is permissive: it only logs what it would block. The rules cover what the Surface Pro 3 and
-Surface Pro 4 logged in normal use, apart from a few harmless entries, and compile without exceptions
-to Android's own limits. They also run on both, in permissive mode. Before switching to enforcing:
-- Collect the log again on both models with these rules. Not covered yet: early start-up, installing an
-  update, its first start and its fallback, a USB stick, screen recording, the pen, the Type Cover and
-  the dock.
-- Test running from the USB stick and installing to the internal drive. Those rules come from reading
-  the scripts (`installer/installer.sh`, `init/surface-live-ram.sh`), not from a log.
-- The fallback after a failed update restarts the tablet a minute later than now, because the boot
-  control service may not ask init for the restart and restarts by itself instead.
-- Check that a virtual machine and the USB stick start with SELinux enforcing before the installed
-  system does.
+## SELinux rules
+SELinux is enforcing. The rules cover normal use, start-up and updates on the Surface Pro 3 and Surface
+Pro 4. Still to test with it:
+- Cancelling an update part-way, and going back after an update that doesn't start. Going back restarts
+  the tablet about a minute later than with SELinux permissive, because the boot control service may
+  not ask init for the restart and restarts by itself instead.
+- A real USB stick, and installing from it with the Install SurfaceLineage app (a virtual machine
+  passes both, without the app and its charger check).
+- The Type Cover, the pen, the dock and Bluetooth audio.
 
 ## HDMI/DisplayPort audio and dock
 Test sound over HDMI/DisplayPort, and the dock's Ethernet and display outputs.

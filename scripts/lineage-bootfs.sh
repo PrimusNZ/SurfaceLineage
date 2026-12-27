@@ -36,10 +36,10 @@ W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
 COMMON=(androidboot.hardware=surface androidboot.force_normal_boot=1
   androidboot.verifiedbootstate=orange androidboot.veritymode=enforcing androidboot.serialno=SURFACELINEAGE
   kernel.firmware_class.path=/vendor/firmware kernel.snd_hda_intel.position_fix=1)
-# SELinux is permissive unless SURFACELINEAGE_SELINUX=enforcing is set. Android's init enforces the
+# SELinux is enforcing unless SURFACELINEAGE_SELINUX=permissive is set. Android's init enforces the
 # policy when the option isn't there. The safe graphics and debug entries always stay permissive, so
 # there's a way to start if something is blocked.
-SELINUX="${SURFACELINEAGE_SELINUX:-permissive}"
+SELINUX="${SURFACELINEAGE_SELINUX:-enforcing}"
 case "$SELINUX" in
   permissive) NORMAL=(androidboot.selinux=permissive) ;;
   enforcing) NORMAL=() ;;
