@@ -16,7 +16,9 @@
 # Every entry saves boot logs to the stick's metadata partition (userdebug).
 # SELinux is enforcing in the default entry (SURFACELINEAGE_SELINUX=permissive changes that) and
 # permissive in the others.
-# Usage: scripts/lineage-image.sh [out-image] [userdata-GiB]
+# The stick holds one copy of the system and no user data (that's in RAM), so its super partition ends
+# where the system does. The installer makes the full one, with room for two copies, and userdata.
+# Usage: scripts/lineage-image.sh [out-image]
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TOP="$(cd "$REPO_ROOT/.." && pwd)"
@@ -24,7 +26,6 @@ TREE="${LINEAGE_DIR:-$TOP/lineage}"
 P="${PRODUCT_OUT:-$TREE/out/target/product/surface}"
 HOSTBIN="$TREE/out/host/linux-x86/bin"
 IMG="${1:-$REPO_ROOT/out/android/surfacelineage.img}"
-USERDATA_GB="${2:-4}"
 WORK="${WORK_DIR:-$TOP/work/lineage-image}"
 MT="$TOP/work/test-usb/sysroot/usr/bin"
 export MTOOLS_SKIP_CHECK=1
@@ -36,8 +37,8 @@ SDBOOT="$(find "$TOP/work/test-usb/sysroot" -name systemd-bootx64.efi | head -1)
 
 ESP_MB=512; MISC_MB=4; META_MB=64
 SUPER_BYTES=$(sed -n 's/^BOARD_SUPER_PARTITION_SIZE := //p' "$REPO_ROOT/device/microsoft/surface-common/BoardConfigCommon.mk")
-SUPER_MB=$((SUPER_BYTES / 1048576)); DATA_MB=$((USERDATA_GB * 1024))
-TOTAL_MB=$((1 + ESP_MB + MISC_MB + META_MB + SUPER_MB + DATA_MB + 1))
+grep -qx "SUPER_MB=$((SUPER_BYTES / 1048576)) .*" "$REPO_ROOT/device/microsoft/surface-common/installer/installer.sh" \
+  || { echo "SUPER_MB in installer.sh doesn't match BOARD_SUPER_PARTITION_SIZE"; exit 1; }
 ESP_UUID="$(python3 -c 'import uuid; print(uuid.uuid4())')"
 
 rm -rf "$WORK"; mkdir -p "$WORK" "$(dirname "$IMG")"
@@ -85,6 +86,11 @@ mkfs.fat -F 32 -n SLBOOT -C "$E" $((ESP_MB * 1024)) >/dev/null
 # metadata (ext4) and super (unsparsed)
 "$HOSTBIN/mke2fs" -q -t ext4 -b 4096 -L metadata "$WORK/metadata.img" "${META_MB}M"
 "$HOSTBIN/simg2img" "$P/super.img" "$WORK/super.raw"
+# Cut super after the last block that belongs to a partition. Its own partition table (at the start)
+# still gives the full size, which Android only looks at when it changes the table.
+SUPER_MB="$(python3 -I "$REPO_ROOT/scripts/super-used.py" "$WORK/super.raw")"
+truncate -s "${SUPER_MB}M" "$WORK/super.raw"
+TOTAL_MB=$((1 + ESP_MB + MISC_MB + META_MB + SUPER_MB + 1))
 
 # GPT
 rm -f "$IMG"; truncate -s "${TOTAL_MB}M" "$IMG"
@@ -96,10 +102,9 @@ start=${s}MiB,                              size=${ESP_MB}MiB,   type=C12A7328-F
 start=$((s + ESP_MB))MiB,                   size=${MISC_MB}MiB,  type=$LINUX, name="misc"
 start=$((s + ESP_MB + MISC_MB))MiB,         size=${META_MB}MiB,  type=$LINUX, name="metadata"
 start=$((s + ESP_MB + MISC_MB + META_MB))MiB, size=${SUPER_MB}MiB, type=$LINUX, name="super"
-start=$((s + ESP_MB + MISC_MB + META_MB + SUPER_MB))MiB, size=${DATA_MB}MiB, type=$LINUX, name="userdata"
 EOF
 dd if="$E" of="$IMG" bs=1M seek=$s conv=notrunc status=none
 dd if="$WORK/metadata.img" of="$IMG" bs=1M seek=$((s + ESP_MB + MISC_MB)) conv=notrunc status=none
 dd if="$WORK/super.raw" of="$IMG" bs=1M seek=$((s + ESP_MB + MISC_MB + META_MB)) conv=notrunc,sparse status=none
 rm -rf "$WORK"
-echo "image: $IMG ($((TOTAL_MB / 1024)) GiB, ESP PARTUUID $ESP_UUID)"
+echo "image: $IMG ($TOTAL_MB MiB, system $SUPER_MB MiB, ESP PARTUUID $ESP_UUID)"

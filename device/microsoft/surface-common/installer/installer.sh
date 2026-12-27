@@ -6,13 +6,14 @@
 #   list            write the internal drives that can be installed to, to $W/drives.txt
 #   install:<disk>:<id>  install SurfaceLineage to /dev/block/<disk>, progress in $W/status.txt
 #                   (tagged with <id>); surfacelineage.installer.running=1 while it runs
-# The installed drive gets the stick's layout: EFI (512 MB), misc, metadata, super (copied from
-# the stick) and userdata filling the rest, plus bootfs_a and bootfs_b (before super), where
-# over-the-air updates put new boot files. Android formats metadata and userdata on first start.
+# The installed drive gets EFI (512 MB), misc, metadata, super (copied from the stick, but larger: the
+# stick's only holds one copy of the system) and userdata filling the rest, plus bootfs_a and bootfs_b
+# (before super), where over-the-air updates put new boot files. Android formats metadata and userdata on first start.
 W=/data/surfacelineage-installer
 # Android's shell only does 32-bit arithmetic: sizes in bytes go through awk (big()).
 MIN_SECTORS=33554432   # 16 GiB in 512-byte sectors
 ESP_MB=512; MISC_MB=4; META_MB=64; BOOTFS_MB=128
+SUPER_MB=8192 # BOARD_SUPER_PARTITION_SIZE
 EFI_GUID=8be4df61-93ca-11d2-aa0d-00e098032b8c
 
 # (the expression is bracketed: Android's awk can't parse a bare "a <= b" after printf)
@@ -281,6 +282,7 @@ do_install() {
   src_super=/dev/block/by-name/super
   super_bytes=$(blockdev --getsize64 $src_super) || fail "Can't read the system from the USB stick"
   super_mb=$(big "int(($super_bytes + 1048575) / 1048576)")
+  [ $super_mb -le $SUPER_MB ] || fail "The system on the USB stick is too large"
   bd=$(boot_disk)
   src_esp=$(part $bd 1)
 
@@ -293,7 +295,7 @@ do_install() {
 
   # Keeping the session: make sure it fits before anything is erased
   if [ "$MODE" = keep ] && [ -b $LIVE_DATA ]; then
-    need=$(big "($ESP_MB + $MISC_MB + $META_MB + 2 * $BOOTFS_MB + $super_mb + 2) * 1048576 + $(blockdev --getsize64 $LIVE_DATA)")
+    need=$(big "($ESP_MB + $MISC_MB + $META_MB + 2 * $BOOTFS_MB + $SUPER_MB + 2) * 1048576 + $(blockdev --getsize64 $LIVE_DATA)")
     [ "$(big "$need <= $(blockdev --getsize64 $dev)")" = 1 ] || fail "This drive is too small to keep the session"
   fi
 
@@ -307,7 +309,7 @@ do_install() {
          --new=3:0:+${META_MB}M --typecode=3:8300 --change-name=3:metadata \
          --new=6:0:+${BOOTFS_MB}M --typecode=6:8300 --change-name=6:bootfs_a \
          --new=7:0:+${BOOTFS_MB}M --typecode=7:8300 --change-name=7:bootfs_b \
-         --new=4:0:+${super_mb}M --typecode=4:8300 --change-name=4:super \
+         --new=4:0:+${SUPER_MB}M --typecode=4:8300 --change-name=4:super \
          --new=5:0:0 --typecode=5:8300 --change-name=5:userdata $dev >> $W/install.log 2>&1 \
     || fail "Partitioning failed"
   blockdev --rereadpt $dev; sleep 2
@@ -331,21 +333,23 @@ do_install() {
   dst_super=$(part $d 4)
   chunk=64; total=$super_mb; done_mb=0
   while [ $done_mb -lt $total ]; do
+    [ $((total - done_mb)) -lt $chunk ] && chunk=$((total - done_mb))
     dd if=$src_super of=$dst_super bs=1M skip=$done_mb seek=$done_mb count=$chunk conv=notrunc 2>/dev/null \
       || fail "Copying the system failed"
-    done_mb=$((done_mb + chunk)); [ $done_mb -gt $total ] && done_mb=$total
+    done_mb=$((done_mb + chunk))
     progress 5 $((SETUP_W + done_mb)) "Copying the system ($done_mb of $total MB)"
   done
   sync
 
   # Check the copy piece by piece, so the progress (and the app's time estimate) keeps moving: it
   # takes about as long as the copy itself. The percentages follow how long each step takes.
-  done_mb=0
+  chunk=64; done_mb=0
   while [ $done_mb -lt $total ]; do
+    [ $((total - done_mb)) -lt $chunk ] && chunk=$((total - done_mb))
     a=$(dd if=$src_super bs=1M skip=$done_mb count=$chunk 2>/dev/null | sha256sum | cut -c1-64)
     b=$(dd if=$dst_super bs=1M skip=$done_mb count=$chunk 2>/dev/null | sha256sum | cut -c1-64)
     [ "$a" = "$b" ] || fail "The copied system doesn't match the USB stick"
-    done_mb=$((done_mb + chunk)); [ $done_mb -gt $total ] && done_mb=$total
+    done_mb=$((done_mb + chunk))
     progress 6 $((SETUP_W + COPY_W + done_mb * 145 / 100)) "Checking the copy ($done_mb of $total MB)"
   done
 

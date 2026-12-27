@@ -14,7 +14,10 @@ export MTOOLS_SKIP_CHECK=1
 mkdir -p "$OUT"
 TEST_IMG="$OUT/test.img"
 cp --sparse=always "$IMG" "$TEST_IMG"
-# Boot the safe-graphics entry, with user data on the disk instead of in RAM
+# Boot the safe-graphics entry, with user data on the disk instead of in RAM: add a partition for it
+truncate -s +4G "$TEST_IMG"
+sfdisk -q --relocate gpt-bak-std "$TEST_IMG"
+echo 'type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name="userdata"' | sfdisk -q --append "$TEST_IMG"
 for f in loader/loader.conf loader/entries/surfacelineage-a-safe.conf surfacelineage/a/bootconfig-safe.img; do
   "$MT/mcopy" -o -i "$TEST_IMG@@1M" "::/$f" "$OUT/"
 done

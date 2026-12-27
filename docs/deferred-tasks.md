@@ -26,10 +26,6 @@ Pro 4. Still to test with it:
 ## HDMI/DisplayPort audio and dock
 Test sound over HDMI/DisplayPort, and the dock's Ethernet and display outputs.
 
-## Smaller stick image
-Reduce the size of the super and userdata partitions in the stick image (the installer gives an
-installed system's userdata the whole drive).
-
 ## Screen recording
 Screen recordings have choppy video and garbled sound. Recording at 1080x720 and a fix for the lost
 microphone sound are in the code but untested. Test them, and fix what remains.
