@@ -44,6 +44,8 @@ Support for other Surface models is planned.
   `iris` and `anv` drivers are used on the Surface Pro 4.
 - **Root:** [KernelSU](https://github.com/tiann/KernelSU) is built into the kernel. Its manager app
   is installed on first boot.
+- **App stores:** [F-Droid](https://f-droid.org) and [Aurora Store](https://f-droid.org/packages/com.aurora.store/) are built in.
+  There are no Google Play services.
 - **SELinux:** enforcing, with near complete rules. What's left to test with it is in
   [docs/deferred-tasks.md](docs/deferred-tasks.md#selinux-rules).
 - **Image:** a raw `.img` that runs Android directly from a USB stick, with an installer for the
@@ -171,6 +173,7 @@ scripts/lineage-sync.sh           # download LineageOS 24.0
 scripts/lineage-stage-kernel.sh   # copy the newest kernel, modules, firmware and device tree into it
 scripts/mesa-build.sh             # build Mesa and copy it in
 scripts/kernelsu-stage.sh         # download the KernelSU manager app and copy it in
+scripts/app-stores-stage.sh       # download the F-Droid and Aurora Store apps and copy them in
 scripts/iptsd-stage.sh            # download iptsd (multi-touch on the Surface Pro 4 and newer) and copy it in
 scripts/libcamera-stage.sh        # download libcamera (built-in cameras on the Surface Pro 4) and copy it in
 scripts/lineage-build.sh          # apply android/patches and build Android (userdebug)
@@ -400,3 +403,5 @@ module list and symbol list and regenerates the patches from `0101` on. Then run
 - Android is built from [LineageOS](https://github.com/LineageOS), graphics drivers from
   [Mesa](https://mesa3d.org), and root from [KernelSU](https://github.com/tiann/KernelSU), each under its
   own licence.
+- The built-in app stores are [F-Droid](https://gitlab.com/fdroid/fdroidclient) and
+  [Aurora Store](https://gitlab.com/AuroraOSS/AuroraStore), both GPL-3.0-or-later, included unmodified.

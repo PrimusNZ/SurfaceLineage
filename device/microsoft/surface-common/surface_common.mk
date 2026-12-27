@@ -237,6 +237,13 @@ PRODUCT_COPY_FILES += \
     device/microsoft/surface-common/init/surface-ksu-install.rc:$(TARGET_COPY_OUT_PRODUCT)/etc/init/surface-ksu-install.rc \
     device/microsoft/surface-common/init/surface-ksu-install.sh:$(TARGET_COPY_OUT_PRODUCT)/etc/surfacelineage/ksu-install.sh
 
+# ------------------------------------------------------------------ app stores
+# F-Droid and Aurora Store (scripts/app-stores-stage.sh)
+PRODUCT_SOONG_NAMESPACES += vendor/surfacelineage/app-stores
+PRODUCT_PACKAGES += \
+    SurfaceLineageFDroid \
+    SurfaceLineageAuroraStore
+
 # ------------------------------------------------------------------ keyboard
 # Gboard, only when it has been staged (scripts/gboard-stage.sh). surface-defaults.sh makes it the
 # default keyboard; the standard keyboard stays installed.
