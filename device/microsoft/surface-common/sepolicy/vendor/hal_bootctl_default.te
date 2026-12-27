@@ -4,6 +4,8 @@ allow hal_bootctl_default boot_block_device:blk_file r_file_perms;
 allow hal_bootctl_default self:capability { sys_admin linux_immutable sys_boot };
 get_prop(hal_bootctl_default, boot_status_prop)
 set_prop(hal_bootctl_default, vendor_surface_update_prop)
+# Restart into the old copy when an update doesn't start in time
+set_prop(hal_bootctl_default, powerctl_prop)
 
 # Mount the EFI partition, and the partition with an update's boot files, in /dev for each change
 type_transition hal_bootctl_default device:dir surface_boot_mount "surface_esp";

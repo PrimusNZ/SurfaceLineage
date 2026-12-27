@@ -14,12 +14,8 @@ The Marvell Wi-Fi driver fails to suspend, so a wake lock keeps the tablet awake
 turns off). Fix suspend and resume in the kernel driver, then remove the wake lock.
 
 ## SELinux rules
-SELinux is enforcing. The rules cover normal use, start-up and updates on the Surface Pro 3 and Surface
-Pro 4. Still to test with it:
-- Cancelling an update part-way, and going back after an update that doesn't start. Going back restarts
-  the tablet about a minute later than with SELinux permissive, because the boot control service may
-  not ask init for the restart and restarts by itself instead.
-- The Type Cover, the pen and the dock.
+SELinux is enforcing. The rules cover normal use, start-up, installing and updates on the Surface Pro 3
+and Surface Pro 4. The Type Cover, the pen and the dock still have to be tested with it.
 
 ## HDMI/DisplayPort audio and dock
 Test sound over HDMI/DisplayPort, and the dock's Ethernet and display outputs.
