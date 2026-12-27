@@ -1,0 +1,33 @@
+diff --git a/VolumeManager.cpp b/VolumeManager.cpp
+index 2b42e25..a061478 100644
+--- a/VolumeManager.cpp
++++ b/VolumeManager.cpp
+@@ -198,6 +198,17 @@ int VolumeManager::start() {
+     return 0;
+ }
+ 
++// SurfaceLineage: whether the running system started from this disk, such as the USB stick. Its
++// partitions aren't storage for the user: Android would report them as damaged and offer to format.
++static bool isStartDisk(const std::string& eventPath) {
++    std::string partition;  // /dev/block/sda4
++    std::string sysPath;    // ../../devices/.../block/sda/sda4
++    return android::base::Readlink("/dev/block/by-name/super", &partition) &&
++           android::base::Readlink("/sys/class/block/" + android::base::Basename(partition),
++                                   &sysPath) &&
++           sysPath.find(eventPath + "/") != std::string::npos;
++}
++
+ void VolumeManager::handleBlockEvent(NetlinkEvent* evt) {
+     std::lock_guard<std::mutex> lock(mLock);
+ 
+@@ -220,6 +231,10 @@ void VolumeManager::handleBlockEvent(NetlinkEvent* evt) {
+         case NetlinkEvent::Action::kAdd: {
+             for (const auto& source : mDiskSources) {
+                 if (source->matches(eventPath)) {
++                    if (isStartDisk(eventPath)) {
++                        LOG(INFO) << "Ignoring " << eventPath << ": the system started from it";
++                        break;
++                    }
+                     // For now, assume that MMC and virtio-blk (the latter is
+                     // specific to virtual platforms; see Utils.cpp for details)
+                     // devices are SD, and that everything else is USB
