@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Copyright (C) 2021 The Android Open Source Project
-     Based on Launcher3's default_workspace_6x5.xml, with the SurfaceLineage installer added.
+     Based on Launcher3's default_workspace_6x5.xml, with the SurfaceLineage installer and taskbar apps.
 
 
      Licensed under the Apache License, Version 2.0 (the "License");
@@ -18,59 +18,47 @@
 
 <favorites xmlns:launcher="http://schemas.android.com/apk/res-auto/com.android.launcher3">
 
-    <!-- Hotseat (We use the screen as the position of the item in the hotseat) -->
-    <!-- Contacts, Calendar, Gallery, Music, Browser, Camera -->
-    <resolve
-        launcher:container="-101"
-        launcher:screen="0"
-        launcher:x="0"
-        launcher:y="0" >
-        <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_CONTACTS;end" />
-    </resolve>
-
-    <resolve
+    <!-- Hotseat, also shown as the taskbar (We use the screen as the position of the item in the hotseat) -->
+    <!-- Empty slot, Aurora Store, Browser, Gallery, Camera, Settings -->
+    <favorite
         launcher:container="-101"
         launcher:screen="1"
         launcher:x="1"
-        launcher:y="0" >
-        <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_CALENDAR;end" />
-    </resolve>
+        launcher:y="0"
+        launcher:packageName="com.aurora.store"
+        launcher:className="com.aurora.store.ComposeActivity" />
 
-    <resolve
+    <favorite
         launcher:container="-101"
         launcher:screen="2"
         launcher:x="2"
-        launcher:y="0" >
-        <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_GALLERY;end" />
-        <favorite launcher:uri="#Intent;type=images/*;end" />
-    </resolve>
+        launcher:y="0"
+        launcher:packageName="org.lineageos.jelly"
+        launcher:className="org.lineageos.jelly.MainActivity" />
 
-    <resolve
+    <favorite
         launcher:container="-101"
         launcher:screen="3"
         launcher:x="3"
-        launcher:y="0" >
-        <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_MUSIC;end" />
-    </resolve>
+        launcher:y="0"
+        launcher:packageName="org.lineageos.glimpse"
+        launcher:className="org.lineageos.glimpse.MainActivity" />
 
-    <resolve
+    <favorite
         launcher:container="-101"
         launcher:screen="4"
         launcher:x="4"
-        launcher:y="0" >
-        <favorite
-            launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_BROWSER;end" />
-        <favorite launcher:uri="http://www.example.com/" />
-    </resolve>
+        launcher:y="0"
+        launcher:packageName="org.lineageos.aperture"
+        launcher:className="org.lineageos.aperture.CameraLauncher" />
 
-    <resolve
+    <favorite
         launcher:container="-101"
         launcher:screen="5"
         launcher:x="5"
-        launcher:y="0" >
-        <favorite launcher:uri="#Intent;action=android.media.action.STILL_IMAGE_CAMERA;end" />
-        <favorite launcher:uri="#Intent;action=android.intent.action.CAMERA_BUTTON;end" />
-    </resolve>
+        launcher:y="0"
+        launcher:packageName="com.android.settings"
+        launcher:className="com.android.settings.Settings" />
 
     <!-- Screen 0 -->
     <!-- SurfaceLineage: the installer in the top-left slot (only shown when running from the USB stick) -->
@@ -98,8 +86,6 @@
         launcher:y="1"
         launcher:spanX="4"
         launcher:spanY="1" />
-
-    <!-- (Google folder and Play Store removed: SurfaceLineage has no Google apps) -->
 
 
 </favorites>

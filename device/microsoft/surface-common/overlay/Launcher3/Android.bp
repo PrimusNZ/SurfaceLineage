@@ -1,6 +1,6 @@
 // SurfaceLineage home screen defaults: puts "Install SurfaceLineage" in the top-left slot of the
 // first home screen. On an installed system the installer app is switched off at boot, so the
-// launcher leaves the slot empty.
+// launcher leaves the slot empty. It also sets which apps are in the taskbar.
 runtime_resource_overlay {
     name: "SurfaceLineageLauncherOverlay",
     product_specific: true,
