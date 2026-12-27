@@ -1,0 +1,45 @@
+diff --git a/init/property_service.cpp b/init/property_service.cpp
+index 83e9a0d..0cbc4b2 100644
+--- a/init/property_service.cpp
++++ b/init/property_service.cpp
+@@ -1337,6 +1337,30 @@ void CreateSerializedPropertyInfo() {
+ #endif
+ }
+ 
++// SurfaceLineage: one build runs on every Surface, so take the model (e.g. "Surface Pro 3") and
++// the serial number from the firmware. Other machines keep what the build and its boot options set.
++static std::string ReadFirmwareId(const std::string& name) {
++    std::string value;
++    if (!android::base::ReadFileToString("/sys/class/dmi/id/" + name, &value)) return "";
++    value = android::base::Trim(value);
++    return value.size() < PROP_VALUE_MAX ? value : "";
++}
++
++static void SetSurfaceIdFromFirmware() {
++    std::string model = ReadFirmwareId("product_name");
++    if (ReadFirmwareId("sys_vendor") != "Microsoft Corporation" ||
++        !android::base::StartsWith(model, "Surface")) {
++        return;
++    }
++    if (GetProperty("ro.product.model", "").empty()) InitPropertySet("ro.product.model", model);
++    std::string serial = ReadFirmwareId("product_serial");
++    // Only a real one: letters and digits, not a filler such as "None" or "000000000000"
++    if (serial.size() >= 6 && serial.find_first_not_of('0') != std::string::npos &&
++        std::all_of(serial.begin(), serial.end(), [](unsigned char c) { return isalnum(c); })) {
++        InitPropertySet("ro.serialno", serial);
++    }
++}
++
+ static void ExportKernelBootProps() {
+     constexpr const char* UNSET = "";
+     struct {
+@@ -1353,7 +1377,9 @@ static void ExportKernelBootProps() {
+         { "ro.boot.revision",   "ro.revision",   "0", },
+             // clang-format on
+     };
++    SetSurfaceIdFromFirmware();
+     for (const auto& prop : prop_map) {
++        if (!GetProperty(prop.dst_prop, "").empty()) continue;  // the serial number
+         std::string value = GetProperty(prop.src_prop, prop.default_value);
+         if (value != UNSET) InitPropertySet(prop.dst_prop, value);
+     }
