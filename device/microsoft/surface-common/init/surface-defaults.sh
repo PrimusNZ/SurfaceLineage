@@ -32,4 +32,7 @@ settings put global low_power_mode_trigger_level 20
 # set by ro.config.*_vol_default in surface_common.mk
 cmd media_session volume --stream 2 --set 6 > /dev/null 2>&1
 cmd media_session volume --stream 5 --set 6 > /dev/null 2>&1
+# Dynamic clock off. The default is also in the framework overlay, but the wallpaper app's clock settings
+# show it as on unless the setting itself has a value.
+settings put secure lockscreen_use_double_line_clock 0
 settings put global surfacelineage_defaults 1

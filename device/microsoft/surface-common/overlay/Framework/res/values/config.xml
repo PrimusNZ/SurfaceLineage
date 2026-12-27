@@ -34,6 +34,8 @@
     </integer-array>
     <!-- Wake on plug: turn the screen on when the charger is connected or disconnected -->
     <bool name="config_unplugTurnsOnScreen">true</bool>
+    <!-- Dynamic clock off by default: the lock screen clock stays small (Settings > Lock screen) -->
+    <integer name="config_doublelineClockDefault">0</integer>
     <!-- Dark theme on by default (2 = night) -->
     <integer name="config_defaultNightMode">2</integer>
 </resources>
