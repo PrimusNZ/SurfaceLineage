@@ -1,0 +1,18 @@
+// Sets the default lock screen picture on a new installation: Android has one default wallpaper for the
+// home and lock screens (default_wallpaper in overlay/Framework) and no setting for a separate one.
+android_app {
+    name: "SurfaceLineageWallpaper",
+    srcs: ["src/**/*.java"],
+    sdk_version: "current",
+    product_specific: true,
+    required: ["initial-package-stopped-states-surfacelineage-wallpaper.xml"],
+}
+
+// Lets the app receive the first start: Android keeps system apps stopped until they're opened
+prebuilt_etc {
+    name: "initial-package-stopped-states-surfacelineage-wallpaper.xml",
+    src: "initial-package-stopped-states-surfacelineage-wallpaper.xml",
+    filename_from_src: true,
+    sub_dir: "sysconfig",
+    product_specific: true,
+}

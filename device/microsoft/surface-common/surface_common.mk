@@ -255,6 +255,11 @@ PRODUCT_COPY_FILES += \
     device/microsoft/surface-common/keyboard/initial-package-stopped-states-gboard.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/sysconfig/initial-package-stopped-states-gboard.xml
 endif
 
+# ------------------------------------------------------------------ wallpaper
+# Sets the lock screen picture on a new installation (wallpaper/). The home screen's default is in
+# overlay/Framework.
+PRODUCT_PACKAGES += SurfaceLineageWallpaper
+
 # ------------------------------------------------------------------ installer
 # Install SurfaceLineage app (shown only when running from the USB stick) and its root back end,
 # which copies the live system to an internal drive (installer/).
