@@ -15,3 +15,5 @@ allow surface_live_ram { sysfs_zram sysfs_devices_block }:file rw_file_perms;
 allow surface_live_ram ram_device:blk_file getattr;
 allow surface_live_ram block_device:dir rw_dir_perms;
 allow surface_live_ram block_device:lnk_file create_file_perms;
+# ln -f makes a temporary file first, and does without when it can't
+dontaudit surface_live_ram block_device:file create;

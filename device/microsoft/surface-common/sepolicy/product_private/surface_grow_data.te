@@ -18,4 +18,6 @@ allow surface_grow_data { proc_filesystems proc_swaps }:file r_file_perms;
 allow surface_grow_data system_data_root_file:dir { open read ioctl };
 allowxperm surface_grow_data system_data_root_file:dir ioctl 0x6610; # EXT4_IOC_RESIZE_FS
 allow surface_grow_data self:capability sys_resource;
-allow surface_grow_data kmsg_device:chr_file w_file_perms;
+# resize2fs checks what the kernel's ext4 can do
+r_dir_file(surface_grow_data, sysfs_fs_ext4_features)
+allow surface_grow_data kmsg_device:chr_file { w_file_perms getattr };

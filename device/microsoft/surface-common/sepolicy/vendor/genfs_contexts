@@ -37,3 +37,7 @@ genfscon proc /sys/dev/i915/perf_stream_paranoid                 u:object_r:proc
 # Internal drives: the SATA controller, and the NVMe drive (Surface Pro 4)
 genfscon sysfs /devices/pci0000:00/0000:00:1f.2/ata              u:object_r:sysfs_devices_block:s0
 genfscon sysfs /devices/pci0000:00/0000:00:1c.0/0000:01:00.0/nvme u:object_r:sysfs_devices_block:s0
+
+# The RAM drive for user data when running from the USB stick (Android labels zram0 and zram1)
+genfscon sysfs /devices/virtual/block/zram2                      u:object_r:sysfs_zram:s0
+genfscon sysfs /devices/virtual/block/zram2/uevent               u:object_r:sysfs_zram_uevent:s0
