@@ -10,27 +10,59 @@ index 0000000..74f641b
 +    <string name="surfacelineage_restart_for_update">Finishing the update. The logo may show for up to a minute.</string>
 +</resources>
 diff --git a/packages/SystemUI/src/com/android/systemui/globalactions/ShutdownUi.java b/packages/SystemUI/src/com/android/systemui/globalactions/ShutdownUi.java
-index 0194c43..5d6011e 100644
+index 0194c43..c225d9f 100644
 --- a/packages/SystemUI/src/com/android/systemui/globalactions/ShutdownUi.java
 +++ b/packages/SystemUI/src/com/android/systemui/globalactions/ShutdownUi.java
-@@ -26,6 +26,7 @@ import android.graphics.Typeface;
+@@ -26,11 +26,14 @@ import android.graphics.Typeface;
  import android.nearby.NearbyManager;
  import android.net.platform.flags.Flags;
  import android.os.PowerManager;
 +import android.os.SystemProperties;
  import android.util.Log;
++import android.view.Gravity;
  import android.view.View;
  import android.view.ViewGroup;
-@@ -120,6 +121,12 @@ public class ShutdownUi {
+ import android.view.Window;
+ import android.view.WindowManager;
++import android.widget.FrameLayout;
+ import android.widget.ProgressBar;
+ import android.widget.TextView;
  
-         messageView.setText(getRebootMessage(isReboot, reason, rebootCustom));
-         String rebootReasonMessage = getReasonMessage(reason, rebootCustom);
+@@ -125,11 +128,37 @@ public class ShutdownUi {
+             reasonView.setText(rebootReasonMessage);
+         }
+ 
 +        // SurfaceLineage: the boot control HAL sets this while an update waits for a restart
 +        if (isReboot && rebootReasonMessage == null
 +                && "ready".equals(SystemProperties.get("vendor.surface.update"))) {
-+            rebootReasonMessage = mContext.getString(
-+                    com.android.systemui.res.R.string.surfacelineage_restart_for_update);
++            addUpdateMessage(d, color, typeface);
 +        }
-         if (rebootReasonMessage != null) {
-             reasonView.setVisibility(View.VISIBLE);
-             reasonView.setText(rebootReasonMessage);
++
+         d.show();
+ 
+         return d;
+     }
+ 
++    /**
++     * SurfaceLineage: adds a line about the update near the bottom of the screen, where the boot
++     * animation shows its own (UPDATE_MESSAGE_CENTER_Y in BootAnimation.cpp).
++     */
++    private void addUpdateMessage(Dialog d, int color, Typeface typeface) {
++        TextView view = new TextView(d.getContext());
++        view.setText(com.android.systemui.res.R.string.surfacelineage_restart_for_update);
++        view.setTextSize(18);
++        view.setTextColor(color);
++        view.setTypeface(typeface);
++        view.setGravity(Gravity.CENTER);
++        view.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight,
++                oldBottom) -> {
++            int screenHeight = ((View) v.getParent()).getHeight();
++            v.setTranslationY(screenHeight * 0.93f - (top + bottom) / 2f);
++        });
++        d.addContentView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
++                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
++    }
++
+     /**
+      * Returns the layout resource to use for UI while shutting down.
+      *
