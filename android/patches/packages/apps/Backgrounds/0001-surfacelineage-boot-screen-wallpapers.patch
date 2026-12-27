@@ -18019,3 +18019,19 @@ index f62a077..8025724 100644
          <item>ascension_blaze</item>
          <item>ascension_ice</item>
          <item>ascension_mist</item>
+diff --git a/res/values/bools.xml b/res/values/bools.xml
+new file mode 100644
+index 0000000..020efcb
+--- /dev/null
++++ b/res/values/bools.xml
+@@ -0,0 +1,10 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++     SPDX-FileCopyrightText: The LineageOS Project
++     SPDX-License-Identifier: Apache-2.0
++-->
++<resources>
++    <!-- SurfaceLineage: the default wallpaper is surfacelineage_started, which is already in
++         partner_wallpapers. The wallpaper picker reads this name, spelled like this. -->
++    <bool name="default_wallpapper_hidden">true</bool>
++</resources>
