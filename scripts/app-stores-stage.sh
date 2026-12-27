@@ -26,8 +26,8 @@ stage() {
 }
 # F-Droid 2.0.3
 stage FDroid org.fdroid.fdroid 2000053 dac55a0d17b1edf7e7286b48cfbd70c7c52fbb32a00af062c68830a437c47959
-# Aurora Store 4.8.4
-stage AuroraStore com.aurora.store 76 fd9c75d90d0f4a7c132b9b4a5a2cf1992a45e03b8d8ff988b7dcfbc0db2c4d11
+# Aurora Store 4.8.6
+stage AuroraStore com.aurora.store 78 83ead2873f1615e4ac87eafcba80dfb3f8c3969849f05faf1bcebeb9c1be2267
 
 cat > "$D/Android.bp" <<'BP'
 // Staged by SurfaceLineage scripts/app-stores-stage.sh (F-Droid and Aurora Store, unmodified).
