@@ -6,8 +6,8 @@ vendor_internal_prop(vendor_graphics_debug_prop)
 
 get_prop({ bootanim platform_app }, vendor_surface_update_prop)
 
-# The graphics HALs may use the debugging options
-get_prop({ hal_graphics_allocator_default hal_graphics_composer_default }, vendor_graphics_debug_prop)
+# The graphics and camera HALs may use the debugging options
+get_prop({ hal_camera_default hal_graphics_allocator_default hal_graphics_composer_default }, vendor_graphics_debug_prop)
 
 # Every process that draws looks for these options and works without them; none are set
 dontaudit { appdomain -shell bootanim mediaserver mediaswcodec cameraserver surfaceflinger gpuservice system_server } vendor_graphics_debug_prop:file r_file_perms;

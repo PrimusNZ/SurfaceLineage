@@ -1,0 +1,3 @@
+# The audio service applies the effects of the separate effects service, which runs in the same domain:
+# echo cancellation and noise suppression for the microphone
+binder_call(hal_audio_default, hal_audio_default)
