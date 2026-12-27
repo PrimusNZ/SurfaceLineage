@@ -13,7 +13,7 @@
 #   surfacelineage-a-safe.conf   SwiftShader, serial console on ttyS0 (VMs, unsupported GPUs)
 #   surfacelineage-a-debug.conf  Intel graphics, verbose kernel log
 # scripts/usb-set-entry.sh changes the default on a stick.
-# Every entry saves boot logs to /metadata/bootlog (userdebug).
+# Every entry saves boot logs to the stick's metadata partition (userdebug).
 # SELinux permissive until hardware bring-up is done (policy kept).
 # Usage: scripts/lineage-image.sh [out-image] [userdata-GiB]
 set -euo pipefail

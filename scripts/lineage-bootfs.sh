@@ -45,7 +45,7 @@ case "$SELINUX" in
   enforcing) NORMAL=() ;;
   *) echo "SURFACELINEAGE_SELINUX must be permissive or enforcing, not $SELINUX"; exit 1 ;;
 esac
-# DEVELOPMENT DEFAULTS: boot logs saved to /metadata/bootlog, and KernelSU grants root to the shell
+# DEVELOPMENT DEFAULTS: boot logs are saved (surface-bootlog.sh), and KernelSU grants root to the shell
 # (adb) user without asking. Set SURFACELINEAGE_DEV_DEFAULTS=false (and the same in
 # surface_common.mk) before a release.
 [ "${SURFACELINEAGE_DEV_DEFAULTS:-true}" = true ] \

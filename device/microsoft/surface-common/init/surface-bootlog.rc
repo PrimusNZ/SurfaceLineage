@@ -1,6 +1,6 @@
 # SurfaceLineage bring-up services (userdebug builds)
 
-# Boot logs to /metadata/bootlog (androidboot.surfacelineage.bootlog=1, set on every boot entry)
+# Boot logs, see surface-bootlog.sh (androidboot.surfacelineage.bootlog=1, set on every boot entry)
 on property:ro.boot.surfacelineage.bootlog=1 && property:ro.build.type=userdebug
     start surfacelineage_bootlog
 

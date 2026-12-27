@@ -227,8 +227,9 @@ SELinux is permissive by default. To make a stick image or an update that starts
 `SURFACELINEAGE_SELINUX=enforcing` when you run `scripts/lineage-image.sh` or `scripts/lineage-ota.sh`.
 The `safe` and `debug` entries stay permissive.
 
-Userdebug builds save logs for the first boot and the last four boots
-to the stick's metadata partition. These include a detailed Bluetooth log and the Bluetooth packet log
+Userdebug builds save logs of the last four starts. On a stick they are on its metadata partition, with
+the first start's, as far as they fit. On an installed system they are in `/data/surfacelineage-bootlog`,
+and a short log of the current and the previous start is in `/metadata/bootlog`. The full logs include a detailed Bluetooth log and the Bluetooth packet log
 (`btsnoop_hci.log`, which opens in Wireshark).
 
 

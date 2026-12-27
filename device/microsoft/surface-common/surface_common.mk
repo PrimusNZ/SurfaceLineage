@@ -203,7 +203,7 @@ ifneq ($(TARGET_BUILD_VARIANT),user)
 PRODUCT_PRODUCT_PROPERTIES += persist.logd.logpersistd=logcatd persist.logd.logpersistd.size=16
 # Bigger log buffers so the boot log covers a whole test session
 PRODUCT_PRODUCT_PROPERTIES += ro.logd.size=16M
-# Bring-up: boot logs to /metadata/bootlog
+# Bring-up: boot logs (see surface-bootlog.sh)
 PRODUCT_COPY_FILES += \
     device/microsoft/surface-common/init/surface-bootlog.rc:$(TARGET_COPY_OUT_PRODUCT)/etc/init/surface-bootlog.rc \
     device/microsoft/surface-common/init/surface-bootlog.sh:$(TARGET_COPY_OUT_PRODUCT)/etc/surfacelineage/bootlog.sh
