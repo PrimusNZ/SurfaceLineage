@@ -233,8 +233,10 @@ The `safe` and `debug` entries are always permissive.
 
 Userdebug builds save logs of the last four starts. On a stick they are on its metadata partition, with
 the first start's, as far as they fit. On an installed system they are in `/data/surfacelineage-bootlog`,
-and a short log of the current and the previous start is in `/metadata/bootlog`. The full logs include a detailed Bluetooth log and the Bluetooth packet log
-(`btsnoop_hci.log`, which opens in Wireshark).
+and a short log of the current and the previous start is in `/metadata/bootlog`. The full logs include
+a detailed Bluetooth log and the Bluetooth packet log (`btsnoop_hci.log`, which opens in Wireshark).
+Snapshots of the system's state are saved for the first hour of each start; the Android log is saved for
+as long as the tablet is on.
 
 
 ### Installing to the internal drive

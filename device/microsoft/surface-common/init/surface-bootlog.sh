@@ -1,5 +1,6 @@
 # SurfaceLineage bring-up: save the kernel log, logcat and device state of each start. Every 30 s for
-# the first 5 minutes, then every 2 minutes for as long as the system runs (latest snapshot per start).
+# the first 5 minutes, then every 2 minutes for the first hour (latest snapshot per start). After that
+# only the logcat stream continues, to keep writes to the drive low.
 # - Installed system: full logs in /data/surfacelineage-bootlog (boot-N, the last 4 starts). Android
 #   undoes the changes to /data after an update that doesn't start, and /data may not be reached at
 #   all, so a short log of the current and the previous start is also in /metadata/bootlog (start-N, at
@@ -87,7 +88,8 @@ setprop log.tag.bluetooth VERBOSE
 # (256 KiB) ring buffers wrap. 4 x 1.5 MiB per start; only the first, the previous and the current
 # start keep their stream.
 [ $((N - 2)) -gt 1 ] && rm -f $B/boot-$((N - 2))/logcat-stream*
-logcat -b all -v threadtime -f $L/logcat-stream.txt -r 1536 -n 4 &
+stream() { logcat -b all -v threadtime -f $L/logcat-stream.txt -r 1536 -n 4 & STREAM=$!; }
+stream
 snap() {
   dmesg > $L/dmesg.txt
   logcat -d -b all -v threadtime > $L/logcat.txt
@@ -116,11 +118,18 @@ snap() {
   sync
 }
 i=0
-while true; do
+while [ "$(cut -d. -f1 /proc/uptime)" -lt 3600 ]; do
   if [ $i -lt 10 ]; then sleep 30; else sleep 120; fi
   i=$((i + 1))
   early
   snap
   # keep the first minutes of logcat: later snapshots overwrite logcat.txt once the buffers wrap
   [ $i -le 4 ] && cp $L/logcat.txt $L/logcat-early-$i.txt
+done
+[ -n "$EARLY" ] && kill $EARLY
+# Don't exit, or init would start the logger again
+while true; do
+  wait $STREAM
+  sleep 60
+  stream
 done
