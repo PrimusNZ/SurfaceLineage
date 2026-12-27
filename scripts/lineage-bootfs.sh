@@ -37,11 +37,12 @@ COMMON=(androidboot.hardware=surface androidboot.force_normal_boot=1
   androidboot.verifiedbootstate=orange androidboot.veritymode=enforcing androidboot.serialno=SURFACELINEAGE
   kernel.firmware_class.path=/vendor/firmware kernel.snd_hda_intel.position_fix=1)
 # SELinux is permissive unless SURFACELINEAGE_SELINUX=enforcing is set. Android's init enforces the
-# policy when the option isn't there.
+# policy when the option isn't there. The safe graphics and debug entries always stay permissive, so
+# there's a way to start if something is blocked.
 SELINUX="${SURFACELINEAGE_SELINUX:-permissive}"
 case "$SELINUX" in
-  permissive) COMMON+=(androidboot.selinux=permissive) ;;
-  enforcing) ;;
+  permissive) NORMAL=(androidboot.selinux=permissive) ;;
+  enforcing) NORMAL=() ;;
   *) echo "SURFACELINEAGE_SELINUX must be permissive or enforcing, not $SELINUX"; exit 1 ;;
 esac
 # DEVELOPMENT DEFAULTS: boot logs saved to /metadata/bootlog, and KernelSU grants root to the shell
@@ -50,9 +51,9 @@ esac
 [ "${SURFACELINEAGE_DEV_DEFAULTS:-true}" = true ] \
   && COMMON+=(androidboot.surfacelineage.bootlog=1 kernel.kernelsu.allow_shell=1)
 bootconfig() { python3 -I "$REPO_ROOT/scripts/mkbootconfig.py" "$W/bootconfig-$1.img" "${COMMON[@]}" "${@:2}"; }
-bootconfig intel androidboot.hardware.gpu=intel
-bootconfig safe  androidboot.hardware.gpu=swiftshader androidboot.console=ttyS0
-bootconfig debug androidboot.hardware.gpu=intel
+bootconfig intel androidboot.hardware.gpu=intel "${NORMAL[@]}"
+bootconfig safe  androidboot.hardware.gpu=swiftshader androidboot.console=ttyS0 androidboot.selinux=permissive
+bootconfig debug androidboot.hardware.gpu=intel androidboot.selinux=permissive
 
 rm -f "$OUT"
 mkfs.fat -F 32 -n SLSYSTEM -C "$OUT" $((BOOTFS_MB * 1024)) >/dev/null
