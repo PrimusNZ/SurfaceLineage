@@ -23,7 +23,8 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Media playback | ✅ | Working |
 | Screen recording | ❌ | Choppy video and garbled sound; postponed - See [Screen recording](#screen-recording) |
 | Bluetooth pairing (Marvell 88W8897) | ✅ | Working |
-| Bluetooth audio, keyboards and mice | ❔ | Untested |
+| Bluetooth audio | ✅ | Working |
+| Bluetooth keyboards and mice | ❔ | Untested |
 | Bluetooth internet sharing | ✅ | Working |
 | Wi-Fi (Marvell 88W8897) | ✅ | Working |
 | Cameras (front and rear, USB) | ✅ | Working (rear camera opens by default) |

@@ -19,9 +19,7 @@ Pro 4. Still to test with it:
 - Cancelling an update part-way, and going back after an update that doesn't start. Going back restarts
   the tablet about a minute later than with SELinux permissive, because the boot control service may
   not ask init for the restart and restarts by itself instead.
-- A real USB stick, and installing from it with the Install SurfaceLineage app (a virtual machine
-  passes both, without the app and its charger check).
-- The Type Cover, the pen, the dock and Bluetooth audio.
+- The Type Cover, the pen and the dock.
 
 ## HDMI/DisplayPort audio and dock
 Test sound over HDMI/DisplayPort, and the dock's Ethernet and display outputs.

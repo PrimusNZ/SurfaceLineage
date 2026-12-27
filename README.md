@@ -63,7 +63,7 @@ Each device's page lists its hardware, what works and any known issues.
 | Updates over the network | ✅ | ✅ |
 | Accelerated graphics and video playback | ✅ | ✅ |
 | Multi-touch screen | ✅ | ✅ |
-| Wi-Fi and Bluetooth pairing | ✅ | ✅ |
+| Wi-Fi, Bluetooth pairing and Bluetooth audio | ✅ | ✅ |
 | Speakers, microphone and headphones | ✅ | ✅ |
 | Front and rear cameras | ✅ | ✅ |
 | Auto-rotate and auto-brightness | ✅ | ✅ |
