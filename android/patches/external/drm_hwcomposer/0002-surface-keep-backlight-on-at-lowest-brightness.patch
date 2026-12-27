@@ -1,0 +1,47 @@
+diff --git a/utils/SysfsBacklightController.cpp b/utils/SysfsBacklightController.cpp
+index 4135785..7c4f241 100644
+--- a/utils/SysfsBacklightController.cpp
++++ b/utils/SysfsBacklightController.cpp
+@@ -16,6 +16,7 @@
+ 
+ #include "SysfsBacklightController.h"
+ 
++#include <algorithm>
+ #include <limits>
+ #include <linux/fb.h>
+ #include <set>
+@@ -29,6 +30,10 @@
+ // NOLINTNEXTLINE(cert-err58-cpp,warnings-as-errors)
+ static const std::string kBasePath = "/sys/class/backlight";
+ 
++// SurfaceLineage: the lowest light while the screen is on, as a share of the
++// full light. Surface panels turn their backlight off completely at 0.
++static constexpr float kMinSignal = 0.05F;
++
+ namespace android::drm_hwcomposer {
+ 
+ namespace {
+@@ -177,7 +182,8 @@ auto SysfsBacklightController::SetBrightness(std::optional<float> brightness)
+     powered_ = true;
+   }
+ 
+-  float val = hw_handles_encoding_ ? *brightness : HlgOetf(*brightness);
++  float val = hw_handles_encoding_ ? *brightness
++                                   : std::max(HlgOetf(*brightness), kMinSignal);
+ 
+   int normalized = static_cast<int>(max_ * val);
+   ALOGV("Set brightness to %f (signal=%f/value=%d)", *brightness, val,
+diff --git a/utils/SysfsBacklightControllerTest.cpp b/utils/SysfsBacklightControllerTest.cpp
+index 661d057..20cf61e 100644
+--- a/utils/SysfsBacklightControllerTest.cpp
++++ b/utils/SysfsBacklightControllerTest.cpp
+@@ -266,7 +266,8 @@ TEST_F(SysfsBacklightControllerTest, PassthroughHardware) {
+   for (int i = 0; i <= max; i += step_size) {
+     float brightness = static_cast<float>(i) / max;
+     EXPECT_TRUE(bl.bl_->SetBrightness(brightness));
+-    float expected = BacklightController::HlgOetf(brightness) * max;
++    float expected = std::max(BacklightController::HlgOetf(brightness), 0.05F) *
++                     max;
+     EXPECT_NEAR(std::stoi(bl.fake_->brightness_val()),
+                 static_cast<int>(expected), 1);
+   }
