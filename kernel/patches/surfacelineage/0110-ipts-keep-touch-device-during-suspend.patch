@@ -1,0 +1,258 @@
+HID: ipts, mei: don't cancel suspend by removing the touchscreen
+
+The MEI controller removes all of its client devices on suspend and adds them again on resume. For the
+Intel touch sensor that also removed the touchscreen's input device. Android's input and health services
+listen for input events and device changes with EPOLLWAKEUP, so both removals counted as wakeups and
+cancelled the suspend that caused them.
+
+- Keep the touchscreen's HID device during suspend and use it again on resume, for sensors with the first
+  version of the interface (EDS 1), such as the Surface Pro 4's. It now belongs to the MEI controller,
+  because the client device above it goes away.
+- Go back to the mode that the sensor was in, because iptsd keeps running and doesn't set it again.
+- Don't announce the removal of MEI client devices during suspend.
+- When the driver is removed, let go of the HID device even if the sensor didn't stop.
+
+Newer sensors have their own settings, which user space only applies to a new device. Theirs is still
+removed and added again.
+---
+diff --git a/drivers/hid/ipts/control.c b/drivers/hid/ipts/control.c
+index b2deec6..26870e8 100644
+--- a/drivers/hid/ipts/control.c
++++ b/drivers/hid/ipts/control.c
+@@ -490,18 +490,19 @@ static int _ipts_control_stop(struct ipts_context *ipts)
+ int ipts_control_stop(struct ipts_context *ipts)
+ {
+ 	int ret = 0;
++	int err = 0;
+ 
+ 	ret = _ipts_control_stop(ipts);
+-	if (ret)
+-		return ret;
+ 
+-	ret = ipts_hid_free(ipts);
+-	if (ret) {
+-		dev_err(ipts->dev, "Failed to free HID device: %d\n", ret);
+-		return ret;
+-	}
++	/*
++	 * The driver context goes away even if the sensor didn't stop, so the HID device must not
++	 * use it any longer.
++	 */
++	err = ipts_hid_release(ipts);
++	if (err)
++		dev_err(ipts->dev, "Failed to release HID device: %d\n", err);
+ 
+-	return 0;
++	return ret ? ret : err;
+ }
+ 
+ int ipts_control_restart(struct ipts_context *ipts)
+diff --git a/drivers/hid/ipts/hid.c b/drivers/hid/ipts/hid.c
+index e34a1a4..e67c19c 100644
+--- a/drivers/hid/ipts/hid.c
++++ b/drivers/hid/ipts/hid.c
+@@ -10,10 +10,12 @@
+ #include <linux/gfp.h>
+ #include <linux/hid.h>
+ #include <linux/mutex.h>
++#include <linux/pm.h>
+ #include <linux/slab.h>
+ #include <linux/types.h>
+ 
+ #include "context.h"
++#include "control.h"
+ #include "desc.h"
+ #include "eds1.h"
+ #include "eds2.h"
+@@ -21,6 +23,13 @@
+ #include "spec-data.h"
+ #include "spec-hid.h"
+ 
++/*
++ * The HID device during suspend, and the mode the sensor was in. There is only one sensor, and the
++ * MEI bus never adds and removes it at the same time.
++ */
++static struct hid_device *ipts_kept_hid;
++static enum ipts_mode ipts_kept_mode;
++
+ void ipts_hid_enable(struct ipts_context *ipts)
+ {
+ 	WRITE_ONCE(ipts->hid_active, true);
+@@ -88,10 +97,13 @@ static int ipts_hid_raw_request(struct hid_device *hid, unsigned char report_id,
+ 	if (!hid)
+ 		return -ENODEV;
+ 
+-	ipts = hid->driver_data;
++	/*
++	 * The HID device has no driver context between suspend and resume.
++	 */
++	ipts = READ_ONCE(hid->driver_data);
+ 
+ 	if (!ipts)
+-		return -EFAULT;
++		return -ENODEV;
+ 
+ 	if (!READ_ONCE(ipts->hid_active))
+ 		return -ENODEV;
+@@ -181,6 +193,27 @@ int ipts_hid_init(struct ipts_context *ipts, struct ipts_device_info info)
+ 	if (ipts->hid)
+ 		return 0;
+ 
++	if (ipts_kept_hid && ipts_kept_hid->vendor == info.vendor &&
++	    ipts_kept_hid->product == info.product) {
++		ipts->hid = ipts_kept_hid;
++		ipts_kept_hid = NULL;
++
++		WRITE_ONCE(ipts->hid->driver_data, ipts);
++
++		/*
++		 * User space doesn't notice a suspend, so go back to the mode it had set before.
++		 * These sensors have to be started in event mode first.
++		 */
++		if (ipts->mode != ipts_kept_mode) {
++			ipts->mode = ipts_kept_mode;
++			ipts_control_schedule_restart(ipts);
++		}
++
++		return 0;
++	}
++
++	ipts_hid_free_kept();
++
+ 	ipts->hid = hid_allocate_device();
+ 	if (IS_ERR(ipts->hid)) {
+ 		int err = PTR_ERR(ipts->hid);
+@@ -190,7 +223,12 @@ int ipts_hid_init(struct ipts_context *ipts, struct ipts_device_info info)
+ 	}
+ 
+ 	ipts->hid->driver_data = ipts;
+-	ipts->hid->dev.parent = ipts->dev;
++
++	/*
++	 * The MEI client device is removed during suspend. The MEI controller above it stays, so
++	 * a HID device that is kept has to belong to that.
++	 */
++	ipts->hid->dev.parent = info.intf_eds == 1 ? ipts->dev->parent : ipts->dev;
+ 	ipts->hid->ll_driver = &ipts_hid_driver;
+ 
+ 	ipts->hid->vendor = info.vendor;
+@@ -223,3 +261,36 @@ int ipts_hid_free(struct ipts_context *ipts)
+ 
+ 	return 0;
+ }
++
++int ipts_hid_release(struct ipts_context *ipts)
++{
++	if (!ipts)
++		return -EFAULT;
++
++	/*
++	 * Removing an input device wakes up everyone who reads from it. Android's input service
++	 * reads with EPOLLWAKEUP, so that would count as a wakeup and cancel the suspend.
++	 *
++	 * Newer sensors have settings of their own that are lost during suspend. User space only
++	 * applies them to a new device, so theirs is not kept.
++	 */
++	if (!ipts->hid || ipts->info.intf_eds != 1 || !ipts->dev->parent->power.is_prepared)
++		return ipts_hid_free(ipts);
++
++	WRITE_ONCE(ipts->hid->driver_data, NULL);
++
++	ipts_kept_mode = ipts->mode;
++	ipts_kept_hid = ipts->hid;
++	ipts->hid = NULL;
++
++	return 0;
++}
++
++void ipts_hid_free_kept(void)
++{
++	if (!ipts_kept_hid)
++		return;
++
++	hid_destroy_device(ipts_kept_hid);
++	ipts_kept_hid = NULL;
++}
+diff --git a/drivers/hid/ipts/hid.h b/drivers/hid/ipts/hid.h
+index 1ebe774..055e3d7 100644
+--- a/drivers/hid/ipts/hid.h
++++ b/drivers/hid/ipts/hid.h
+@@ -21,4 +21,20 @@ int ipts_hid_input_data(struct ipts_context *ipts, u32 buffer);
+ int ipts_hid_init(struct ipts_context *ipts, struct ipts_device_info info);
+ int ipts_hid_free(struct ipts_context *ipts);
+ 
++/**
++ * ipts_hid_release() - Lets go of the HID device when the driver is removed.
++ * @ipts: The IPTS driver context.
++ *
++ * Suspend removes the driver from the sensor, and resume adds it again. The HID device of older
++ * sensors is kept in between, for ipts_hid_init() to use again. In all other cases it is freed.
++ *
++ * Returns: 0 on success, <0 on error.
++ */
++int ipts_hid_release(struct ipts_context *ipts);
++
++/**
++ * ipts_hid_free_kept() - Frees a HID device that was kept but not used again.
++ */
++void ipts_hid_free_kept(void);
++
+ #endif /* IPTS_HID_H */
+diff --git a/drivers/hid/ipts/main.c b/drivers/hid/ipts/main.c
+index 8cefd14..741ae1d 100644
+--- a/drivers/hid/ipts/main.c
++++ b/drivers/hid/ipts/main.c
+@@ -20,6 +20,7 @@
+ 
+ #include "context.h"
+ #include "control.h"
++#include "hid.h"
+ #include "mei.h"
+ #include "receiver.h"
+ #include "spec-device.h"
+@@ -136,7 +137,19 @@ static struct mei_cl_driver ipts_driver = {
+ 	.probe = ipts_probe,
+ 	.remove = ipts_remove,
+ };
+-module_mei_cl_driver(ipts_driver);
++
++static int __init ipts_init(void)
++{
++	return mei_cldev_driver_register(&ipts_driver);
++}
++module_init(ipts_init);
++
++static void __exit ipts_exit(void)
++{
++	mei_cldev_driver_unregister(&ipts_driver);
++	ipts_hid_free_kept();
++}
++module_exit(ipts_exit);
+ 
+ MODULE_DESCRIPTION("IPTS touchscreen driver");
+ MODULE_AUTHOR("Dorian Stoll <dorian.stoll@tmsp.io>");
+diff --git a/drivers/misc/mei/pci-me.c b/drivers/misc/mei/pci-me.c
+index 5b6aaa4..6160922 100644
+--- a/drivers/misc/mei/pci-me.c
++++ b/drivers/misc/mei/pci-me.c
+@@ -355,9 +355,20 @@ static int mei_me_pci_suspend(struct device *device)
+ {
+ 	struct pci_dev *pdev = to_pci_dev(device);
+ 	struct mei_device *dev = pci_get_drvdata(pdev);
++	struct mei_cl_device *cldev;
+ 
+ 	dev_dbg(&pdev->dev, "suspend\n");
+ 
++	/*
++	 * mei_stop() removes the client devices, and resume adds them again. Android's health
++	 * service listens for uevents with EPOLLWAKEUP, so announcing the removal would count as a
++	 * wakeup and cancel the suspend.
++	 */
++	mutex_lock(&dev->cl_bus_lock);
++	list_for_each_entry(cldev, &dev->device_list, bus_list)
++		dev_set_uevent_suppress(&cldev->dev, 1);
++	mutex_unlock(&dev->cl_bus_lock);
++
+ 	mei_stop(dev);
+ 
+ 	mei_disable_interrupts(dev);

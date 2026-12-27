@@ -9,9 +9,6 @@ an extra answer behind.
 
 - Send messages for user space from a kernel worker, which doesn't get signals, and wait for it to finish.
 - Never send a message twice.
-
-The MEI bus already removes the touch driver before the hardware sleeps and starts it again on waking, so
-the driver doesn't need suspend and resume handling of its own.
 ---
 diff --git a/drivers/hid/ipts/mei.c b/drivers/hid/ipts/mei.c
 index f8a2a43..1c677c9 100644
