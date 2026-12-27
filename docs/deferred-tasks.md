@@ -16,7 +16,7 @@ turns off). Fix suspend and resume in the kernel driver, then remove the wake lo
 ## SELinux enforcing
 SELinux is permissive: it only logs what it would block. The rules cover what the Surface Pro 3 and
 Surface Pro 4 logged in normal use, apart from a few harmless entries, and compile without exceptions
-to Android's own limits. They haven't run on a tablet yet. Before switching to enforcing:
+to Android's own limits. They also run on both, in permissive mode. Before switching to enforcing:
 - Collect the log again on both models with these rules. Not covered yet: early start-up, installing an
   update, its first start and its fallback, a USB stick, screen recording, the pen, the Type Cover and
   the dock.

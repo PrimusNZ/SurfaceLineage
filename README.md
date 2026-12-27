@@ -223,7 +223,10 @@ scripts/usb-set-selinux.sh <permissive|enforcing>       # change the SELinux mod
 scripts/usb-read-bootlog.sh                             # copy the boot logs off the stick
 ```
 
-SELinux is permissive by default. Userdebug builds save logs for the first boot and the last four boots
+SELinux is permissive by default. To make a stick image or an update that starts with it enforcing, set
+`SURFACELINEAGE_SELINUX=enforcing` when you run `scripts/lineage-image.sh` or `scripts/lineage-ota.sh`.
+
+Userdebug builds save logs for the first boot and the last four boots
 to the stick's metadata partition. These include a detailed Bluetooth log and the Bluetooth packet log
 (`btsnoop_hci.log`, which opens in Wireshark).
 

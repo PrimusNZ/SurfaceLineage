@@ -33,9 +33,17 @@ W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
 # ("IRQ timing workaround is activated"); recording stalled and playing and recording at the same
 # time silenced the speaker. Read the position from the LPIB register instead. (libmodprobe passes
 # module options from the kernel command line to the module when ueventd or the loader loads it.)
-COMMON=(androidboot.hardware=surface androidboot.selinux=permissive androidboot.force_normal_boot=1
+COMMON=(androidboot.hardware=surface androidboot.force_normal_boot=1
   androidboot.verifiedbootstate=orange androidboot.veritymode=enforcing androidboot.serialno=SURFACELINEAGE
   kernel.firmware_class.path=/vendor/firmware kernel.snd_hda_intel.position_fix=1)
+# SELinux is permissive unless SURFACELINEAGE_SELINUX=enforcing is set. Android's init enforces the
+# policy when the option isn't there.
+SELINUX="${SURFACELINEAGE_SELINUX:-permissive}"
+case "$SELINUX" in
+  permissive) COMMON+=(androidboot.selinux=permissive) ;;
+  enforcing) ;;
+  *) echo "SURFACELINEAGE_SELINUX must be permissive or enforcing, not $SELINUX"; exit 1 ;;
+esac
 # DEVELOPMENT DEFAULTS: boot logs saved to /metadata/bootlog, and KernelSU grants root to the shell
 # (adb) user without asking. Set SURFACELINEAGE_DEV_DEFAULTS=false (and the same in
 # surface_common.mk) before a release.
@@ -49,4 +57,4 @@ bootconfig debug androidboot.hardware.gpu=intel
 rm -f "$OUT"
 mkfs.fat -F 32 -n SLSYSTEM -C "$OUT" $((BOOTFS_MB * 1024)) >/dev/null
 "$MT/mcopy" -i "$OUT" "$P/kernel" "$W/initramfs.img" "$W"/bootconfig-*.img ::/
-echo "bootfs: $OUT (kernel $(stat -Lc %s "$P/kernel"), initramfs $(stat -c %s "$W/initramfs.img") bytes)"
+echo "bootfs: $OUT (SELinux $SELINUX, kernel $(stat -Lc %s "$P/kernel"), initramfs $(stat -c %s "$W/initramfs.img") bytes)"
