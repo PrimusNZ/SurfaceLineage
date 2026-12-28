@@ -8,6 +8,7 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Hardware | Working | Notes |
 |---|:---:|---|
 | Graphics (Intel Haswell, 2160x1440) | ✅ | Working |
+| Vulkan apps | ✅ | Working |
 | Touchscreen (N-trig, 1b96:1b05) | ✅ | Working |
 | Pen | ❔ | Untested |
 | Type Cover (045e:07e8) | ✅ | Working |
