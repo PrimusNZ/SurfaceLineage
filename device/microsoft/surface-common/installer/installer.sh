@@ -164,11 +164,9 @@ remove_boot_entries() { # <guid>...
   done
 }
 
-# Add "SurfaceLineage" to the firmware boot entries and put it first
-add_boot_entry() { # <disk> <esp-guid>
-  local V start end count i n num file filelen hd fp dp desc O order old e v newe
-  efivars || return 1
-  V=/sys/firmware/efi/efivars
+# Make a firmware boot entry and set $num to its number. It isn't in the boot list yet.
+new_boot_entry() { # <disk> <esp-guid> <file> <title>
+  local V=/sys/firmware/efi/efivars start end count i n file filelen hd fp dp desc
   start=$(sgdisk --info=1 /dev/block/$1 | awk '/First sector/{print $3}')
   end=$(sgdisk --info=1 /dev/block/$1 | awk '/Last sector/{print $3}')
   count=$((end - start + 1))
@@ -179,15 +177,27 @@ add_boot_entry() { # <disk> <esp-guid>
     i=$((i + 1))
   done
   [ -n "$num" ] || return 1
-  file=$(ucs2 '\EFI\BOOT\BOOTX64.EFI')
+  file=$(ucs2 "$3")
   filelen=$(( ${#file} / 2 + 4 ))
   hd="0401""2a00""$(le 1 4)$(le $start 8)$(le $count 8)$(guid_hex $2)0202"
   fp="0404$(le $filelen 2)$file"
   dp="$hd$fp""7fff0400"
-  desc=$(ucs2 SurfaceLineage)
+  desc=$(ucs2 "$4")
   echo "07000000$(le 1 4)$(le $(( ${#dp} / 2 )) 2)$desc$dp" | xxd -r -p > $W/bootentry
-  dd if=$W/bootentry of="$V/Boot$num-$EFI_GUID" bs=$(stat -c %s $W/bootentry) count=1 2>/dev/null || return 1
-  # BootOrder: new entry first, then the old order without the removed and new entries
+  dd if=$W/bootentry of="$V/Boot$num-$EFI_GUID" bs=$(stat -c %s $W/bootentry) count=1 2>/dev/null
+}
+
+# Add SurfaceLineage to the firmware's boot list: first its boot loader, then the fallback copy of it. The
+# boot control service looks for the fallback's title and folder (boot_control/LoaderVars.cpp, BootFiles.cpp).
+add_boot_entries() { # <disk> <esp-guid>
+  local V num main previous O order old e v new
+  efivars || return 1
+  V=/sys/firmware/efi/efivars
+  new_boot_entry $1 $2 '\EFI\BOOT\BOOTX64.EFI' SurfaceLineage || return 1
+  main=$num
+  new_boot_entry $1 $2 '\EFI\surfacelineage-previous\shimx64.efi' 'SurfaceLineage (previous)' && previous=$num \
+    || note "couldn't add a firmware boot entry for the fallback boot loader"
+  # BootOrder: the new entries first, then the old order without the removed and new entries
   O="$V/BootOrder-$EFI_GUID"
   order=""
   if [ -f "$O" ]; then
@@ -196,15 +206,15 @@ add_boot_entry() { # <disk> <esp-guid>
       e=$(echo "$old" | cut -c1-4); old=$(echo "$old" | cut -c5-)
       v=$(echo "$e" | awk '{ printf "%s%s", toupper(substr($0,3,2)), toupper(substr($0,1,2)) }')
       grep -qx "$v" $W/removed 2>/dev/null && continue
-      [ "$v" = "$num" ] && continue
+      [ "$v" = "$main" ] || [ "$v" = "$previous" ] && continue
       order="$order$e"
     done
     chattr -i "$O" 2>/dev/null
   fi
-  newe=$(echo "$num" | awk '{ printf "%s%s", tolower(substr($0,3,2)), tolower(substr($0,1,2)) }')
-  echo "07000000$newe$order" | xxd -r -p > $W/bootorder
+  new=$(echo $main $previous | awk '{ for (i = 1; i <= NF; i++) printf "%s%s", tolower(substr($i,3,2)), tolower(substr($i,1,2)) }')
+  echo "07000000$new$order" | xxd -r -p > $W/bootorder
   dd if=$W/bootorder of="$O" bs=$(stat -c %s $W/bootorder) count=1 2>/dev/null
-  note "firmware boot entry Boot$num added and put first"
+  note "firmware boot entries added and put first: Boot$main${previous:+, fallback Boot$previous}"
 }
 
 # First byte of a firmware variable's value, as a number (after its 4 bytes of attributes)
@@ -358,6 +368,13 @@ do_install() {
   mount -t vfat "$(part $d 1)" $W/dst || fail "Can't open the new boot partition"
   cp -r $W/src/EFI $W/src/loader $W/src/surfacelineage $W/src/surfacelineage.cer $W/dst/ || fail "Copying the boot loader failed"
   fix_entries || fail "Setting up the boot entries failed"
+  # A fallback copy of the boot loader, for when the firmware can't start the first one
+  mkdir -p $W/dst/EFI/surfacelineage-previous
+  for f in BOOTX64.EFI:shimx64.efi mmx64.efi:mmx64.efi grubx64.efi:grubx64.efi; do
+    cp $W/dst/EFI/BOOT/${f%:*} $W/dst/EFI/surfacelineage-previous/${f#*:} &&
+      cmp $W/src/EFI/BOOT/${f%:*} $W/dst/EFI/surfacelineage-previous/${f#*:} \
+      || fail "Copying the fallback boot loader failed"
+  done
   sync; umount $W/src; umount $W/dst
 
   progress 4 550 "Preparing the data partitions"
@@ -392,7 +409,7 @@ do_install() {
   fi
 
   progress $STEPS $((TOTAL - FINAL_W)) "Adding SurfaceLineage to the firmware boot list"
-  add_boot_entry $d $esp_guid || note "couldn't add a firmware boot entry; the firmware's own fallback will be used"
+  add_boot_entries $d $esp_guid || note "couldn't add a firmware boot entry; the firmware's own fallback will be used"
 
   setprop surfacelineage.installer.secureboot "$(secure_boot_state)"
   WORK=$TOTAL; status done $STEPS 100 "SurfaceLineage is installed"

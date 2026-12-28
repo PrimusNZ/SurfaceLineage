@@ -288,9 +288,10 @@ without asking. If the tablet doesn't start, turn Secure Boot off again: nothing
 The live system on the stick includes an **Install SurfaceLineage** app (it only appears when running
 from the stick). It erases the chosen internal drive, including Windows or any other operating
 system on it, copies SurfaceLineage from the stick, lets the data partition use the rest of the
-drive, installs the boot loader and adds SurfaceLineage to the firmware's boot list. It is tested on
-the Surface Pro 3 and 4. Boot entries of operating systems on that drive are removed; other drives'
-entries are kept. Android sets up the data partition on the first start from the drive.
+drive, installs the boot loader with a fallback copy, and adds both to the firmware's boot list:
+"SurfaceLineage" first, then "SurfaceLineage (previous)". It is tested on the Surface Pro 3 and 4. Boot
+entries of operating systems on that drive are removed; other drives' entries are kept. Android sets up
+the data partition on the first start from the drive.
 
 If Secure Boot is off, the last screen offers to set it up: tick the box, and **Restart** opens the UEFI
 settings once, so you can turn it on. Then follow the steps under [Secure Boot](#secure-boot).
