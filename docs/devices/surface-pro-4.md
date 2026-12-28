@@ -8,6 +8,7 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Hardware | Working | Notes |
 |---|:---:|---|
 | Graphics (Intel Skylake, 2736x1824) | ✅ | Working |
+| Vulkan apps | ✅ | Working |
 | Touchscreen (Intel IPTS, 1b96:006a) | ✅ | Working |
 | Pen | ❔ | Untested |
 | Type Cover | ❔ | Untested |
