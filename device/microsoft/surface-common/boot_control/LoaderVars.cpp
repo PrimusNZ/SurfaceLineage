@@ -167,6 +167,16 @@ bool StartedFromSignedFile() {
     return Exists("StubInfo", kLoaderGuid);
 }
 
+bool SecureBootOn() {
+    return Read("SecureBoot", kGlobalGuid) == "\x01";
+}
+
+bool KeyEnrolled(const std::string& certificate) {
+    // A list of certificates and hashes, each with a header
+    return !certificate.empty() &&
+           Read("MokListRT", kShimGuid).find(certificate) != std::string::npos;
+}
+
 bool SetBootNext(const Partition& partition, const std::string& file) {
     const std::string uuid = UuidBytes(partition.uuid);
     if (uuid.empty() || partition.start == 0 || partition.size == 0) return false;

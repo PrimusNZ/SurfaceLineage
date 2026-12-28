@@ -20,6 +20,12 @@ std::string SelectedEntry();
 bool StartedThroughShim();
 bool StartedFromSignedFile();
 
+// Whether the firmware has Secure Boot on
+bool SecureBootOn();
+// Whether shim accepts files signed with this certificate (DER), because its key has been enrolled. Shim
+// passes on its list of keys, with Secure Boot off too; without shim, this is always false.
+bool KeyEnrolled(const std::string& certificate);
+
 // A partition as the firmware describes it, in 512-byte sectors
 struct Partition {
     uint32_t number;

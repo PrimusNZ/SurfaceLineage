@@ -49,6 +49,11 @@ constexpr auto kTrialTimeout = 5min;
 // "ready" for the restart, "starting" for the first time, "failed" to start, or empty
 constexpr char kUpdateProperty[] = "vendor.surface.update";
 
+// For Settings > About tablet > Model (android/patches): "on" or "off", and whether the Secure Boot key is
+// "enrolled" or "missing". The key's is empty if shim didn't start this system, because only shim knows.
+constexpr char kSecureBootProperty[] = "vendor.surface.secure_boot";
+constexpr char kSecureBootKeyProperty[] = "vendor.surface.secure_boot_key";
+
 bool ValidSlot(int32_t slot) { return slot >= 0 && slot < kSlots; }
 
 bool BootCompleted() { return GetProperty("sys.boot_completed", "") == "1"; }
@@ -260,6 +265,10 @@ bool BootControl::makeCurrentDefault() {
 }
 
 void BootControl::startTrialWatcher() {
+    std::thread([this] {
+        std::lock_guard<std::mutex> lock(mutex_);
+        publishSecureBoot();
+    }).detach();
     if (live_) return;
     const bool update = current_ != state_.default_slot;
     if (!update && !bootfiles::TryingSignedBoot()) {
@@ -288,6 +297,22 @@ void BootControl::startTrialWatcher() {
         std::lock_guard<std::mutex> lock(mutex_);
         if (state_.successful[current_] && makeCurrentDefault()) moveToSignedBoot();
     }).detach();
+}
+
+void BootControl::publishSecureBoot() {
+    ::android::base::SetProperty(kSecureBootProperty, loader::SecureBootOn() ? "on" : "off");
+    if (!loader::StartedThroughShim()) return;
+    Mount esp("EFI", kEsp, MS_RDONLY);
+    if (!esp) return;
+    const std::string file =
+            std::string(kEsp) + "/surfacelineage/" + Letter(current_) + "/secureboot.cer";
+    std::string certificate;
+    if (!ReadFileToString(file, &certificate) || certificate.empty()) {
+        PLOG(ERROR) << "can't read " << file;
+        return;
+    }
+    ::android::base::SetProperty(kSecureBootKeyProperty,
+                                 loader::KeyEnrolled(certificate) ? "enrolled" : "missing");
 }
 
 void BootControl::moveToSignedBoot() {

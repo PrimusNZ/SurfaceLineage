@@ -273,6 +273,8 @@ keyboard.
 The tablet remembers the key, for the internal drive and for sticks, and later updates signed with it start
 without asking. If the tablet doesn't start, turn Secure Boot off again: nothing is lost.
 
+**Settings > About tablet > Model** shows whether Secure Boot is on and whether the key is enrolled.
+
 - **What starts:** the firmware starts [shim](https://github.com/rhboot/shim), which Microsoft has signed. Shim
   checks systemd-boot and `system.efi`, one signed file with the kernel, the first start-up files and the
   boot options.

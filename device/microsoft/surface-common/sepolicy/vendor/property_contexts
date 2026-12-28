@@ -1,5 +1,7 @@
 vendor.dlkm.modules.ready u:object_r:vendor_dlkm_prop:s0 exact bool
 vendor.surface.vulkan     u:object_r:vendor_dlkm_prop:s0 exact string
 vendor.surface.update      u:object_r:vendor_surface_update_prop:s0 exact string
+vendor.surface.secure_boot     u:object_r:vendor_surface_secure_boot_prop:s0 exact string
+vendor.surface.secure_boot_key u:object_r:vendor_surface_secure_boot_prop:s0 exact string
 vendor.mesa.               u:object_r:vendor_graphics_debug_prop:s0 prefix string
 vendor.minigbm.debug       u:object_r:vendor_graphics_debug_prop:s0 exact string

@@ -1,0 +1,100 @@
+
+diff --git a/res/values/cm_strings.xml b/res/values/cm_strings.xml
+index 8b8d9ff..192cc73 100644
+--- a/res/values/cm_strings.xml
++++ b/res/values/cm_strings.xml
+@@ -191,4 +191,10 @@
+     <string name="face_enrolling_close_to_continue">Fold phone during setup</string>
+     <string name="face_enrolling_close_to_continue_description">The phone must be folded to set up or use Face Unlock</string>
+     <string name="face_enrolling_do_it_later">Do it later</string>
++
++    <!-- SurfaceLineage: Secure Boot in About tablet > Model -->
++    <string name="secure_boot_title">Secure Boot</string>
++    <string name="secure_boot_key_title">Secure Boot key</string>
++    <string name="secure_boot_key_enrolled">Enrolled</string>
++    <string name="secure_boot_key_missing">Not enrolled</string>
+ </resources>
+diff --git a/res/xml/hardware_info.xml b/res/xml/hardware_info.xml
+index e086a48..62ae542 100644
+--- a/res/xml/hardware_info.xml
++++ b/res/xml/hardware_info.xml
+@@ -39,6 +39,22 @@
+         settings:controller="com.android.settings.deviceinfo.hardwareinfo.SerialNumberPreferenceController"
+         settings:enableCopying="true"/>
+ 
++    <!-- SurfaceLineage: whether Secure Boot is on -->
++    <Preference
++        android:key="secure_boot"
++        android:title="@string/secure_boot_title"
++        android:summary="@string/summary_placeholder"
++        android:selectable="false"
++        settings:controller="com.android.settings.deviceinfo.hardwareinfo.SecureBootPreferenceController"/>
++
++    <!-- SurfaceLineage: whether the Secure Boot key is enrolled -->
++    <Preference
++        android:key="secure_boot_key"
++        android:title="@string/secure_boot_key_title"
++        android:summary="@string/summary_placeholder"
++        android:selectable="false"
++        settings:controller="com.android.settings.deviceinfo.hardwareinfo.SecureBootPreferenceController"/>
++
+     <!-- Hardware revision -->
+     <Preference
+         android:key="hardware_info_device_revision"
+diff --git a/src/com/android/settings/deviceinfo/hardwareinfo/SecureBootPreferenceController.java b/src/com/android/settings/deviceinfo/hardwareinfo/SecureBootPreferenceController.java
+new file mode 100644
+index 0000000..7aafc63
+--- /dev/null
++++ b/src/com/android/settings/deviceinfo/hardwareinfo/SecureBootPreferenceController.java
+@@ -0,0 +1,51 @@
++/*
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *      http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.android.settings.deviceinfo.hardwareinfo;
++
++import android.content.Context;
++import android.os.SystemProperties;
++
++import com.android.settings.R;
++import com.android.settings.core.BasePreferenceController;
++
++/**
++ * SurfaceLineage: whether Secure Boot is on, and whether its key is enrolled. The boot control
++ * service finds out when the tablet starts (BootControl.cpp).
++ */
++public class SecureBootPreferenceController extends BasePreferenceController {
++
++    public SecureBootPreferenceController(Context context, String key) {
++        super(context, key);
++    }
++
++    @Override
++    public int getAvailabilityStatus() {
++        return AVAILABLE;
++    }
++
++    @Override
++    public CharSequence getSummary() {
++        // The properties have the same names as the preferences
++        final String state = SystemProperties.get("vendor.surface." + getPreferenceKey());
++        final int text = switch (state) {
++            case "on" -> R.string.switch_on_text;
++            case "off" -> R.string.switch_off_text;
++            case "enrolled" -> R.string.secure_boot_key_enrolled;
++            case "missing" -> R.string.secure_boot_key_missing;
++            default -> R.string.unknown;
++        };
++        return mContext.getString(text);
++    }
++}

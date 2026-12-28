@@ -23,7 +23,8 @@ namespace aidl::android::hardware::boot {
 class BootControl final : public BnBootControl {
   public:
     BootControl();
-    // Runs beside the service: makes a started update the default, or restarts if it hangs
+    // Runs beside the service: publishes the Secure Boot status, and makes a started update the default or
+    // restarts if it hangs
     void startTrialWatcher();
 
     ::ndk::ScopedAStatus getActiveBootSlot(int32_t* _aidl_return) override;
@@ -56,6 +57,7 @@ class BootControl final : public BnBootControl {
     bool makeCurrentDefault();  // needs mutex_
     void publishUpdateState();  // needs mutex_
     void moveToSignedBoot();    // needs mutex_
+    void publishSecureBoot();   // needs mutex_
 
     std::mutex mutex_;
     State state_ = {};
