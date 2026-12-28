@@ -1,8 +1,8 @@
 // Boot control HAL for UEFI Surfaces that start through systemd-boot.
 //
-// The disk holds two system copies ("slots"), _a and _b. The EFI partition holds each copy's kernel,
-// ramdisk and bootconfigs in surfacelineage/a and surfacelineage/b, with boot entries
-// loader/entries/surfacelineage-a*.conf and -b*.conf. loader.conf names the default entry.
+// The disk holds two system copies ("slots"), _a and _b. The EFI partition holds each copy's signed
+// boot file (kernel, ramdisk and boot options) in surfacelineage/a and surfacelineage/b, with boot
+// entries loader/entries/surfacelineage-a*.conf and -b*.conf. loader.conf names the default entry.
 //
 // An update is written to the unused copy; its boot files arrive in the bootfs partition of that
 // copy, because updates can only write whole partitions. Making the copy active puts those files on
@@ -55,11 +55,13 @@ class BootControl final : public BnBootControl {
     bool save();
     bool makeCurrentDefault();  // needs mutex_
     void publishUpdateState();  // needs mutex_
+    void moveToSignedBoot();    // needs mutex_
 
     std::mutex mutex_;
     State state_ = {};
     int current_ = 0;
     bool live_ = false;  // running from the USB stick
+    bool moved_ = false;  // moveToSignedBoot has done its work for this start
 };
 
 }  // namespace aidl::android::hardware::boot

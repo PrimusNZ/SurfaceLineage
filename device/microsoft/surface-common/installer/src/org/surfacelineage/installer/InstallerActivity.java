@@ -14,6 +14,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.FrameLayout;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -728,17 +729,76 @@ public class InstallerActivity extends Activity {
     }
 
     private void showDoneInner() {
+        // What installer.sh found: Secure Boot is "on", can be offered ("ask"), or has to be turned
+        // on by hand ("manual") because the firmware can't be asked to open its settings
+        String secureBoot = preview ? "ask" : SystemProperties.get("surfacelineage.installer.secureboot");
+        boolean ask = "ask".equals(secureBoot);
         page("SurfaceLineage is installed",
-                "Remove the USB stick, then restart. The device will start SurfaceLineage from "
-                        + "its internal drive.");
+                (ask ? "Choose whether to set up Secure Boot, then remove the USB stick and restart."
+                        : "Remove the USB stick, then restart.")
+                        + " The device will start SurfaceLineage from its internal drive.");
         bigIcon(R.drawable.ic_done);
+        CheckBox firmware = new CheckBox(this);
+        if (ask) {
+            firmware.setTextAppearance(android.R.style.TextAppearance_DeviceDefault_Medium);
+            firmware.setPadding(dp(12), dp(16), 0, dp(16));
+            firmware.setText("Set up Secure Boot (optional)\nRestart opens the firmware settings, "
+                    + "where you can turn it on");
+            // Asked for straight away, while the USB stick is most likely still connected
+            firmware.setOnCheckedChangeListener((v, on) -> {
+                if (!preview) SystemProperties.set("surfacelineage.installer.firmware", "");
+                requestFirmware(on);
+            });
+            content.addView(firmware);
+        } else if (!"on".equals(secureBoot)) {
+            text("If you want to use Secure Boot, you can turn it on now in the firmware settings: "
+                    + "turn the device off, then hold Volume Up while you press Power.");
+        }
+        if (!"on".equals(secureBoot)) {
+            text("Allow third-party certificates there too. The next start then asks for the "
+                    + "SurfaceLineage key, which needs a keyboard: choose Enroll key from disk, "
+                    + "SLBOOT, surfacelineage.cer.");
+        }
         primary("Restart", v -> {
             if (preview) {
                 finish();
-            } else {
+            } else if (!ask) {
                 getSystemService(PowerManager.class).reboot(null);
+            } else {
+                next.setEnabled(false);
+                firmware.setEnabled(false);
+                restartWhenSet(firmware, System.currentTimeMillis());
             }
         });
+    }
+
+    private boolean firmwareRequested;
+
+    private void requestFirmware(boolean open) {
+        if (preview) return;
+        firmwareRequested = true;
+        SystemProperties.set(REQUEST, open ? "firmware:on" : "firmware:off");
+    }
+
+    /** Restarts once the firmware has been told whether to open its settings. */
+    private void restartWhenSet(CheckBox firmware, long start) {
+        boolean open = firmware.isChecked();
+        String answer = SystemProperties.get("surfacelineage.installer.firmware");
+        // Never ticked: there's nothing to wait for
+        if (answer.equals(open ? "on" : "off") || (!open && !firmwareRequested)) {
+            getSystemService(PowerManager.class).reboot(null);
+        } else if (System.currentTimeMillis() - start > 10000) {
+            next.setEnabled(true);
+            showMessage("Couldn't open the firmware settings", "SurfaceLineage is installed. To set "
+                    + "up Secure Boot, turn the device off, then hold Volume Up while you press "
+                    + "Power.", false);
+            exit.setVisibility(View.GONE);
+            primary("Restart", v -> getSystemService(PowerManager.class).reboot(null));
+        } else {
+            // Ask again: a request is lost if the installer was still busy with the one before
+            requestFirmware(open);
+            handler.postDelayed(() -> restartWhenSet(firmware, start), 1500);
+        }
     }
 
     /** A large icon (3x the usual 48dp) at the top, centred across the screen, instead of the

@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Choose which boot entry the approved stick starts, by editing only the default in
 # loader/loader.conf (systemd-boot shows no menu on the tablet).
-# Usage: scripts/usb-set-entry.sh <intel|safe|debug>
+# permissive is the normal entry with SELinux permissive.
+# Usage: scripts/usb-set-entry.sh <intel|safe|debug|permissive>
 set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 source "$REPO_ROOT/scripts/lib-target-usb.sh"
 case "${1:-}" in
   intel) E=surfacelineage-a.conf ;;
-  safe|debug) E=surfacelineage-a-$1.conf ;;
-  *) echo "usage: $0 <intel|safe|debug>"; exit 1 ;;
+  safe|debug|permissive) E=surfacelineage-a-$1.conf ;;
+  *) echo "usage: $0 <intel|safe|debug|permissive>"; exit 1 ;;
 esac
 check_target_usb
 if lsblk -no MOUNTPOINTS "$DEV" | grep -q .; then die "$DEV has mounted partitions"; fi

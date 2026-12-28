@@ -19,10 +19,18 @@
 #include <android-base/strings.h>
 #include <android-base/unique_fd.h>
 
+#include "BootFiles.h"
 #include "LoaderVars.h"
 
 using android::base::GetProperty;
 using android::base::ReadFileToString;
+using bootfiles::kByName;
+using bootfiles::kEsp;
+using bootfiles::kSignedFile;
+using bootfiles::kSuffixes;
+using bootfiles::Letter;
+using bootfiles::Mount;
+using bootfiles::WriteFileSafely;
 using ndk::ScopedAStatus;
 using namespace std::chrono_literals;
 
@@ -30,13 +38,10 @@ namespace aidl::android::hardware::boot {
 namespace {
 
 constexpr int kSlots = 2;
-constexpr const char* kSuffixes[kSlots] = {"_a", "_b"};
-constexpr char kByName[] = "/dev/block/by-name/";
 constexpr off64_t kStateOffset = 2048;  // misc: 2 KiB to 16 KiB belongs to the boot loader
 constexpr uint32_t kMagic = 0x42414c53;  // "SLAB"
 constexpr uint8_t kVersion = 1;
-constexpr char kEsp[] = "/dev/surface_esp";        // where the EFI partition is mounted for a change
-constexpr char kBootfs[] = "/dev/surface_bootfs";  // and an update's boot files
+constexpr char kBootfs[] = "/dev/surface_bootfs";  // where an update's boot files are mounted
 // An update's first start normally takes about a minute
 constexpr auto kTrialTimeout = 5min;
 
@@ -58,47 +63,7 @@ ScopedAStatus Result(bool ok, const char* what) {
               : ScopedAStatus::fromServiceSpecificErrorWithMessage(IBootControl::COMMAND_FAILED, what);
 }
 
-const char* Letter(int slot) { return kSuffixes[slot] + 1; }
-
 std::string EntryFile(int slot) { return std::string("surfacelineage-") + Letter(slot) + ".conf"; }
-
-// A FAT partition of the running system's disk, mounted while this object exists
-class Mount {
-  public:
-    Mount(const std::string& partition, const char* path, unsigned long flags) : path_(path) {
-        mkdir(path, 0700);
-        const std::string device = kByName + partition;
-        mounted_ = mount(device.c_str(), path, "vfat", flags | MS_NOSUID | MS_NODEV | MS_NOEXEC,
-                         nullptr) == 0;
-        if (!mounted_) PLOG(ERROR) << "can't mount " << device;
-    }
-    ~Mount() {
-        if (mounted_ && umount(path_) != 0) PLOG(ERROR) << "can't unmount " << path_;
-    }
-    Mount(const Mount&) = delete;
-    Mount& operator=(const Mount&) = delete;
-    explicit operator bool() const { return mounted_; }
-
-  private:
-    const char* path_;
-    bool mounted_;
-};
-
-// Writes to a temporary file first, so a power cut never leaves half a file under the real name
-bool WriteFileSafely(const std::string& path, const std::string& content) {
-    const std::string temp = path + ".new";
-    ::android::base::unique_fd fd(open(temp.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600));
-    if (fd < 0 || !::android::base::WriteStringToFd(content, fd) || fsync(fd.get()) != 0) {
-        PLOG(ERROR) << "can't write " << temp;
-        return false;
-    }
-    fd.reset();
-    if (rename(temp.c_str(), path.c_str()) != 0) {
-        PLOG(ERROR) << "can't replace " << path;
-        return false;
-    }
-    return true;
-}
 
 // Whether a copy's bootfs partition has been written: it then starts with a FAT boot sector
 bool HasBootfs(int slot) {
@@ -140,15 +105,23 @@ bool CopyBootFiles(int slot) {
     return true;
 }
 
-// Writes the boot entries of a copy: the running copy's entries, with the other copy's files and
-// partitions. They hold what depends on this disk, so an update can't bring them.
+// Writes the boot entries of a copy
 bool WriteEntries(int from, int to) {
     const std::string dir = std::string(kEsp) + "/loader/entries/";
+    const std::string files = std::string(kEsp) + "/surfacelineage/" + Letter(to) + "/";
+    if (access((files + kSignedFile).c_str(), R_OK) == 0) return bootfiles::WriteSignedEntries(to);
+
+    // An update without a signed boot file: the running copy's entries, with the other copy's files and
+    // partitions. They hold what depends on this disk, so an update can't bring them.
     for (const char* variant : {"", "-safe", "-debug"}) {
         std::string entry;
         const std::string source = dir + "surfacelineage-" + Letter(from) + variant + ".conf";
         if (!ReadFileToString(source, &entry)) {
             PLOG(ERROR) << "can't read " << source;
+            return false;
+        }
+        if (entry.find("androidboot.slot_suffix=_") == std::string::npos) {
+            LOG(ERROR) << "the update has no signed boot file, and this system starts from one";
             return false;
         }
         for (const std::string prefix : {"/surfacelineage/", "androidboot.slot_suffix=_"}) {
@@ -172,12 +145,13 @@ bool StartOnce(int current, int slot) {
         }
         // (A copy put there by the installer has no bootfs, but its files are on the EFI partition)
         const std::string root = kEsp;
-        for (const std::string& path : {root + "/surfacelineage/" + Letter(slot) + "/kernel",
-                                        root + "/loader/entries/" + EntryFile(slot)}) {
-            if (access(path.c_str(), R_OK) != 0) {
-                PLOG(ERROR) << path;
-                return false;
-            }
+        const std::string files = root + "/surfacelineage/" + Letter(slot) + "/";
+        const std::string entry = root + "/loader/entries/" + EntryFile(slot);
+        if ((access((files + kSignedFile).c_str(), R_OK) != 0 &&
+             access((files + "kernel").c_str(), R_OK) != 0) ||
+            access(entry.c_str(), R_OK) != 0) {
+            PLOG(ERROR) << "boot files or entry missing for " << kSuffixes[slot];
+            return false;
         }
         sync();
     }
@@ -286,13 +260,25 @@ bool BootControl::makeCurrentDefault() {
 }
 
 void BootControl::startTrialWatcher() {
-    if (live_ || current_ == state_.default_slot) return;
-    std::thread([this] {
-        LOG(INFO) << "first start of " << kSuffixes[current_] << " after an update";
+    if (live_) return;
+    const bool update = current_ != state_.default_slot;
+    if (!update && !bootfiles::TryingSignedBoot()) {
+        std::thread([this] {
+            ::android::base::WaitForProperty("sys.boot_completed", "1");
+            std::lock_guard<std::mutex> lock(mutex_);
+            moveToSignedBoot();
+        }).detach();
+        return;
+    }
+    std::thread([this, update] {
+        LOG(INFO) << "first start of " << kSuffixes[current_]
+                  << (update ? " after an update" : " from its signed boot file");
         if (!::android::base::WaitForProperty("sys.boot_completed", "1", kTrialTimeout)) {
-            LOG(ERROR) << "the update didn't start in time; restarting to the previous system";
-            ::android::base::SetProperty(kUpdateProperty, "failed");
-            std::this_thread::sleep_for(6s);  // time for the boot animation to show it
+            LOG(ERROR) << "it didn't start in time; restarting to what worked before";
+            if (update) {
+                ::android::base::SetProperty(kUpdateProperty, "failed");
+                std::this_thread::sleep_for(6s);  // time for the boot animation to show it
+            }
             ::android::base::SetProperty("sys.powerctl", "reboot,update_timeout");
             std::this_thread::sleep_for(60s);
             sync();
@@ -300,8 +286,15 @@ void BootControl::startTrialWatcher() {
         }
         // If Android hasn't marked this start successful yet, markBootSuccessful() finishes the job
         std::lock_guard<std::mutex> lock(mutex_);
-        if (state_.successful[current_]) makeCurrentDefault();
+        if (state_.successful[current_] && makeCurrentDefault()) moveToSignedBoot();
     }).detach();
+}
+
+void BootControl::moveToSignedBoot() {
+    // Not while an update waits for a restart, or before this copy is the default
+    if (live_ || moved_ || current_ != state_.default_slot || current_ != state_.active) return;
+    moved_ = true;
+    bootfiles::MoveToSignedBoot(current_);
 }
 
 ScopedAStatus BootControl::getActiveBootSlot(int32_t* _aidl_return) {
@@ -348,6 +341,7 @@ ScopedAStatus BootControl::markBootSuccessful() {
     if (BootCompleted() && !makeCurrentDefault()) {
         return Result(false, "can't make the current system the default");
     }
+    if (BootCompleted()) moveToSignedBoot();
     return ScopedAStatus::ok();
 }
 

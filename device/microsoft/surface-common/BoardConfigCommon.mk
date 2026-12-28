@@ -40,9 +40,9 @@ BOARD_VENDOR_KERNEL_MODULES := \
     $(filter-out $(BOARD_VENDOR_RAMDISK_KERNEL_MODULES),$(wildcard $(SURFACE_KERNEL_DIR)/vendor_dlkm/*.ko))
 
 # ------------------------------------------------------------------ boot images
-# systemd-boot loads the kernel and the ramdisks directly (no boot.img parsing); the images are
-# still built so the ramdisks come out of the standard build. The kernel command line and bootconfig
-# used are in scripts/lineage-bootfs.sh and scripts/lineage-image.sh.
+# systemd-boot starts one signed file with the kernel, the ramdisks and the boot options, which
+# scripts/lineage-bootfs.sh makes (no boot.img parsing); the images are still built so the ramdisks come
+# out of the standard build.
 BOARD_BOOT_HEADER_VERSION := 4
 BOARD_MKBOOTIMG_ARGS += --header_version $(BOARD_BOOT_HEADER_VERSION)
 BOARD_INIT_BOOT_HEADER_VERSION := 4
@@ -90,7 +90,7 @@ ifeq ($(filter-out build/make/target/product/security/%,$(PRODUCT_DEFAULT_DEV_CE
 $(error SurfaceLineage needs your own signing keys: run scripts/make-keys.sh, then scripts/lineage-build.sh)
 endif
 
-# Bring-up: no AVB (systemd-boot cannot verify it); added with signed images later.
+# No AVB: Secure Boot covers the boot file (scripts/lineage-bootfs.sh), not the system partitions.
 BOARD_AVB_ENABLE := false
 
 # ------------------------------------------------------------------ graphics

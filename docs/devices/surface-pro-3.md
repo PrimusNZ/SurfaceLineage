@@ -34,6 +34,7 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Automatic time zone | ✅ | Working |
 | Suspend | ❌ | The Wi-Fi driver fails to suspend, so suspend is turned off - See [Suspend](#suspend) |
 | Dock (USB Ethernet, DisplayPort) | ❔ | Untested |
+| Secure Boot | ✅ | Working |
 | Install to the internal drive | ✅ | Working |
 | Updates over the network | ✅ | Working |
 

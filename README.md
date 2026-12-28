@@ -15,8 +15,8 @@ may not work or may behave unexpectedly. Possible consequences include data loss
 not start, and hardware damage.
 
 - Writing the image to a drive erases everything on it. Back up your data first.
-- It needs Secure Boot turned off and includes root access. This makes it less secure than a standard
-  Android device, so don't rely on it for sensitive data.
+- It includes root access, and Secure Boot only covers the first part of starting up. This makes it less
+  secure than a standard Android device, so don't rely on it for sensitive data.
 - Installing it may affect your warranty or support from the device manufacturer.
 - You are responsible for deciding whether it is suitable for your use. To the extent the law
   allows, the maintainers and contributors are not liable for any loss or damage from using it.
@@ -50,6 +50,8 @@ Support for other Surface models is planned.
   [docs/deferred-tasks.md](docs/deferred-tasks.md#selinux-rules).
 - **Image:** a raw `.img` that runs Android directly from a USB stick, with an installer for the
   internal drive.
+- **Secure Boot:** optional, with your own key. It covers the boot loader, the kernel, the first start-up
+  files and the boot options, but not Android's system partitions.
 - **Updates:** installed tablets update over the network from a server you host, and go back to the old
   version if the new one doesn't start.
 
@@ -72,6 +74,7 @@ Each device's page lists its hardware, what works and any known issues.
 | Pen | ❔ | ❔ |
 | Dock and HDMI/DisplayPort audio | ❔ | ❔ |
 | Screen recording | ❌ | ❔ |
+| Secure Boot | ✅ | ❔ |
 | Suspend | ❌ | ❌ |
 
 ✅ working, ❌ not working, ❔ not tested yet. SurfaceLineage also runs from a USB stick without installing it.
@@ -95,7 +98,7 @@ Planned work is in [docs/deferred-tasks.md](docs/deferred-tasks.md).
 | `camera/libcamera/` | Patches for libcamera, which runs the built-in cameras of the Surface Pro 4 |
 | `touch/iptsd/` | Android build files for iptsd, and the service that starts it |
 | `scripts/` | Sync, build, image, signing key, update, USB and test scripts |
-| `keys/` | Your private signing keys, made by `scripts/make-keys.sh`. Empty in the repository, and Git ignores what you put there. Set `KEYS_DIR` to keep them elsewhere |
+| `keys/` | Your private signing keys, made by `scripts/make-keys.sh` and `scripts/make-secure-boot-key.sh`. Empty in the repository, and Git ignores what you put there. Set `KEYS_DIR` to keep them elsewhere |
 | `out/` | Finished kernels, images and updates. Empty in the repository, and Git ignores what the scripts put there |
 
 ## Requirements
@@ -124,7 +127,7 @@ scripts create these folders:
 | `out/android` | The Android disk image, and the results of its virtual machine test | |
 | `out/test-usb` | The kernel test image | `TEST_USB_OUT` |
 | `out/logs` | Boot logs copied off a USB stick | |
-| `../work` | Temporary files and downloads, with a folder for each step: `firmware`, `iptsd`, `libcamera`, `lineage-image`, `lineage-ota`, `mesa`, `qemu-test` and `test-usb`. Keep `test-usb` and `libcamera`: later builds use the tools in them | |
+| `../work` | Temporary files and downloads, with a folder for each step: `firmware`, `iptsd`, `libcamera`, `lineage-image`, `lineage-ota`, `mesa`, `qemu-test`, `secure-boot` and `test-usb`. Keep `test-usb` and `libcamera`: later builds use the tools in them | |
 
 ## Building
 
@@ -138,7 +141,7 @@ scripts/kernel-test-usb.sh   # build the kernel test image
 ```
 
 Run `kernel-test-usb.sh` at least once, even if you don't use its image: it also downloads the Marvell
-firmware, systemd-boot and mtools that the Android steps need. `lineage-stage-kernel.sh` downloads the
+firmware and mtools that the Android steps need. `lineage-stage-kernel.sh` downloads the
 Skylake display and camera firmware from [linux-firmware](https://gitlab.com/kernel-firmware/linux-firmware).
 
 ### 2. Signing keys
@@ -165,6 +168,18 @@ For the same reason, a tablet with someone else's build can't take updates from 
 
 SurfaceLineage doesn't build without your own keys, or with Android's test keys: those are public, so anyone
 can sign with them.
+
+Make a Secure Boot key too, also once. Images and updates can't be made without it, even if you leave
+Secure Boot off:
+
+```sh
+scripts/make-secure-boot-key.sh <your-name>
+```
+
+This adds `secureboot.key` (private) and `secureboot.crt` to the same folder. `lineage-image.sh` and
+`lineage-ota.sh` sign the boot files with it. Keep it private and back it up like the others. If you replace
+it, updates still install, but a tablet with Secure Boot on doesn't start them until it has
+[accepted the new key](#secure-boot).
 
 ### 3. Android
 
@@ -209,21 +224,21 @@ file.
 
 ## Booting on a Surface
 
-Turn Secure Boot off, then hold Volume Down while pressing Power to boot from the stick. Android starts
-straight away: the boot loader (systemd-boot) shows no menu. The stick has three boot entries, and
-starts the normal one unless you change it:
+Turn Secure Boot off, or [set it up](#secure-boot), then hold Volume Down while pressing Power to boot from
+the stick. Android starts straight away: the boot loader (systemd-boot) shows no menu. The stick has four
+boot entries, and starts the normal one unless you change it:
 
 | Entry | Use |
 |---|---|
 | `intel` | Normal start with Intel graphics |
 | `safe` | Software rendering, for virtual machines and unsupported GPUs |
 | `debug` | Intel graphics with a detailed kernel log |
+| `permissive` | Normal start, but SELinux only logs what it would block |
 
-These scripts change a written stick from the build computer:
+These scripts are for a written stick, from the build computer:
 
 ```sh
-scripts/usb-set-entry.sh <intel|safe|debug>             # choose which entry starts
-scripts/usb-set-selinux.sh <permissive|enforcing>       # change the SELinux mode
+scripts/usb-set-entry.sh <intel|safe|debug|permissive>  # choose which entry starts
 scripts/usb-read-bootlog.sh                             # copy the boot logs off the stick
 ```
 
@@ -239,6 +254,40 @@ Snapshots of the system's state are saved for the first hour of each start; the 
 as long as the tablet is on.
 
 
+### Secure Boot
+
+Secure Boot is optional: with it off, everything works the same, and there is nothing to set up. With it on,
+the tablet only starts boot files that are signed with your Secure Boot key and haven't been changed.
+
+You need a keyboard, such as a Type Cover or a USB keyboard. The tablet has to be ready first: a stick or an
+installation made with this version is ready. A tablet that is updated from an older version gets ready by
+itself: install the update, let Android start, restart once more, and let it start fully again.
+
+1. In the Surface's UEFI settings (hold Volume Up while pressing Power), turn Secure Boot on. Choose the
+   option that allows Microsoft **and** third-party certificates.
+2. The tablet shows **Verification failed: Security Violation**. Press Enter, then any key within 10 seconds.
+   If you miss it, the message comes back.
+3. Choose **Enroll key from disk**, then **SLBOOT**, then **surfacelineage.cer**. With the USB stick plugged
+   in there can be two called SLBOOT; both have the certificate.
+4. Choose **Continue**, then **Yes**, then **Reboot**.
+
+The tablet remembers the key, for the internal drive and for sticks, and later updates signed with it start
+without asking. If the tablet doesn't start, turn Secure Boot off again: nothing is lost.
+
+- **What starts:** the firmware starts [shim](https://github.com/rhboot/shim), which Microsoft has signed. Shim
+  checks systemd-boot and `system.efi`, one signed file with the kernel, the first start-up files and the
+  boot options.
+- **What isn't covered:** Android's system partitions and root access. Shim also trusts Ubuntu's own key,
+  because it is Ubuntu's build. Someone holding the tablet can turn Secure Boot off or accept another key, so
+  set a UEFI password as well.
+- **How a tablet moves over:** after the update, the next restart tries shim and `system.efi` once. Only if
+  Android starts fully do they replace the old boot loader, which is kept as `EFI/BOOT/BOOTX64.OLD`. If it
+  doesn't start within 5 minutes, or not at all, the following restart uses the old one. It is tried twice for
+  each build.
+- **Going back to an older copy:** the tablet keeps the previous version as a second copy. If that version is from
+  before Secure Boot support, its start-up files aren't signed, so turn Secure Boot off to go back to it.
+- The kernel test image isn't signed: turn Secure Boot off to use it.
+
 ### Installing to the internal drive
 
 The live system on the stick includes an **Install SurfaceLineage** app (it only appears when running
@@ -247,6 +296,9 @@ system on it, copies SurfaceLineage from the stick, lets the data partition use 
 drive, installs the boot loader and adds SurfaceLineage to the firmware's boot list. It is tested on
 the Surface Pro 3 and 4. Boot entries of operating systems on that drive are removed; other drives'
 entries are kept. Android sets up the data partition on the first start from the drive.
+
+If Secure Boot is off, the last screen offers to set it up: tick the box, and **Restart** opens the UEFI
+settings once, so you can turn it on. Then follow the steps under [Secure Boot](#secure-boot).
 
 ### Updating an installed tablet
 
@@ -404,6 +456,8 @@ module list and symbol list and regenerates the patches from `0101` on. Then run
   patches from [LineageOS for PCs](https://github.com/mateusseiboth/android_device_pc_x86_64), and
   [aospext](https://github.com/mateusseiboth/android_glodroid_aospext), Apache-2.0.
 - The kernel is the [Android Common Kernel](https://android.googlesource.com/kernel/common), GPL-2.0.
+- Secure Boot uses [shim](https://github.com/rhboot/shim) (BSD-2-Clause) in Ubuntu's build, and
+  [systemd-boot](https://systemd.io) (LGPL-2.1-or-later), both downloaded when an image is made.
 - Android is built from [LineageOS](https://github.com/LineageOS), graphics drivers from
   [Mesa](https://mesa3d.org), and root from [KernelSU](https://github.com/tiann/KernelSU), each under its
   own licence.

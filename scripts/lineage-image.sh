@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Assemble a bootable SurfaceLineage disk image (raw GPT) from a LineageOS build:
-#   1 EFI      FAT32: systemd-boot, its entries, and the boot files of system copy a
-#              (surfacelineage/a: kernel, initramfs, bootconfig per entry; see scripts/lineage-bootfs.sh)
+#   1 EFI      FAT32: shim, systemd-boot, its entries, and the signed boot file of system copy a
+#              (surfacelineage/a/system.efi, see scripts/lineage-bootfs.sh)
 #   2 misc     which system copy to start (boot control service)
 #   3 metadata ext4 (metadata encryption)
 #   4 super    dynamic partitions (system, system_ext, product, vendor, vendor_dlkm, system_dlkm),
@@ -12,6 +12,9 @@
 #   surfacelineage-a.conf        default: Intel graphics (Mesa)
 #   surfacelineage-a-safe.conf   SwiftShader, serial console on ttyS0 (VMs, unsupported GPUs)
 #   surfacelineage-a-debug.conf  Intel graphics, verbose kernel log
+#   surfacelineage-a-permissive.conf  the default with SELinux permissive (only on the stick)
+# With Secure Boot on, the firmware starts shim, shim checks systemd-boot, and systemd-boot has shim check
+# the boot file. The tablet has to accept the certificate surfacelineage.cer once.
 # scripts/usb-set-entry.sh changes the default on a stick.
 # Every entry saves boot logs to the stick's metadata partition (userdebug).
 # SELinux is enforcing in the default entry (SURFACELINEAGE_SELINUX=permissive changes that) and
@@ -31,9 +34,6 @@ MT="$TOP/work/test-usb/sysroot/usr/bin"
 export MTOOLS_SKIP_CHECK=1
 for f in kernel vendor_ramdisk.img ramdisk.img super.img; do [ -e "$P/$f" ] || { echo "missing $P/$f (build first)"; exit 1; }; done
 [ -x "$MT/mcopy" ] || { echo "mtools not found: run scripts/kernel-test-usb.sh once"; exit 1; }
-# systemd-boot from Debian's systemd-boot-efi package, downloaded by kernel-test-usb.sh
-SDBOOT="$(find "$TOP/work/test-usb/sysroot" -name systemd-bootx64.efi | head -1)"
-[ -n "$SDBOOT" ] || { echo "systemd-boot not found: run scripts/kernel-test-usb.sh once"; exit 1; }
 
 ESP_MB=512; MISC_MB=4; META_MB=64
 SUPER_BYTES=$(sed -n 's/^BOARD_SUPER_PARTITION_SIZE := //p' "$REPO_ROOT/device/microsoft/surface-common/BoardConfigCommon.mk")
@@ -44,26 +44,23 @@ ESP_UUID="$(python3 -c 'import uuid; print(uuid.uuid4())')"
 rm -rf "$WORK"; mkdir -p "$WORK" "$(dirname "$IMG")"
 
 "$REPO_ROOT/scripts/lineage-bootfs.sh" "$WORK/bootfs.img"
-mkdir "$WORK/a"; "$MT/mcopy" -i "$WORK/bootfs.img" "::/*" "$WORK/a/"
+mkdir "$WORK/a"
+for f in system.efi shimx64.efi mmx64.efi grubx64.efi secureboot.cer; do "$MT/mcopy" -i "$WORK/bootfs.img" "::/$f" "$WORK/a/"; done
 
-# On the kernel command line: what depends on this disk (IDs, copy, running from the stick) and
-# options the kernel reads very early. The rest is in the bootconfigs (scripts/lineage-bootfs.sh), so
-# updates can change it. installer.sh sets the new disk's ID and drops fstab_suffix (user data in RAM,
-# fstab.surface_live); the boot control service writes the entries for copy b.
-ARGS="androidboot.slot_suffix=_a androidboot.boot_part_uuid=$ESP_UUID androidboot.fstab_suffix=surface_live log_buf_len=1M"
-entry() { # <file> <title> <bootconfig> [extra options]
-  # The bootconfig is the last initrd: Android finds it at the very end
+# An entry chooses the boot options inside the signed boot file by their number (lineage-bootfs.sh).
+# These are for running from the stick; installer.sh changes them for the internal drive, and the boot
+# control service writes the entries for copy b.
+entry() { # <file> <title> <profile number>
   cat > "$WORK/$1.conf" <<EOF
 title   $2
-linux   /surfacelineage/a/kernel
-initrd  /surfacelineage/a/initramfs.img
-initrd  /surfacelineage/a/bootconfig-$3.img
-options $ARGS${4:+ $4}
+efi     /surfacelineage/a/system.efi
+options @$3
 EOF
 }
-entry surfacelineage-a "SurfaceLineage" intel
-entry surfacelineage-a-safe "SurfaceLineage (safe graphics)" safe "8250.nr_uarts=4 console=ttyS0,115200 earlycon"
-entry surfacelineage-a-debug "SurfaceLineage (debug)" debug "loglevel=7 ignore_loglevel"
+entry surfacelineage-a "SurfaceLineage" 6
+entry surfacelineage-a-safe "SurfaceLineage (safe graphics)" 7
+entry surfacelineage-a-debug "SurfaceLineage (debug)" 8
+entry surfacelineage-a-permissive "SurfaceLineage (SELinux permissive)" 9
 # No menu, not even with a key held: Volume Down is held to start from the stick
 cat > "$WORK/loader.conf" <<EOF
 default surfacelineage-a.conf
@@ -78,7 +75,9 @@ EOF
 E="$WORK/esp.img"
 mkfs.fat -F 32 -n SLBOOT -C "$E" $((ESP_MB * 1024)) >/dev/null
 "$MT/mmd" -i "$E" ::/EFI ::/EFI/BOOT ::/loader ::/loader/entries ::/surfacelineage
-"$MT/mcopy" -i "$E" "$SDBOOT" ::/EFI/BOOT/BOOTX64.EFI
+"$MT/mcopy" -i "$E" "$WORK/a/shimx64.efi" ::/EFI/BOOT/BOOTX64.EFI
+"$MT/mcopy" -i "$E" "$WORK/a/mmx64.efi" "$WORK/a/grubx64.efi" ::/EFI/BOOT/
+"$MT/mcopy" -i "$E" "$WORK/a/secureboot.cer" ::/surfacelineage.cer
 "$MT/mcopy" -s -i "$E" "$WORK/a" ::/surfacelineage/
 "$MT/mcopy" -i "$E" "$WORK/loader.conf" ::/loader/
 "$MT/mcopy" -i "$E" "$WORK"/surfacelineage-a*.conf ::/loader/entries/

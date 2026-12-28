@@ -18,23 +18,25 @@ cp --sparse=always "$IMG" "$TEST_IMG"
 truncate -s +4G "$TEST_IMG"
 sfdisk -q --relocate gpt-bak-std "$TEST_IMG"
 echo 'type=0FC63DAF-8483-4772-8E79-3D69D8477DE4, name="userdata"' | sfdisk -q --append "$TEST_IMG"
-for f in loader/loader.conf loader/entries/surfacelineage-a-safe.conf surfacelineage/a/bootconfig-safe.img; do
-  "$MT/mcopy" -o -i "$TEST_IMG@@1M" "::/$f" "$OUT/"
-done
+# (profile 1 of the signed boot file: safe graphics, see scripts/lineage-bootfs.sh)
+"$MT/mcopy" -o -i "$TEST_IMG@@1M" ::/loader/loader.conf "$OUT/"
 sed -i 's/^default .*/default surfacelineage-a-safe.conf/' "$OUT/loader.conf"
-sed -i 's/ androidboot.fstab_suffix=[^ ]*//' "$OUT/surfacelineage-a-safe.conf"
+printf 'title   SurfaceLineage (safe graphics)\nefi     /surfacelineage/a/system.efi\noptions @1\n' > "$OUT/surfacelineage-a-safe.conf"
+# SELinux: permissive like the image's safe entry, so one run shows every denial without blocking
+# boot (QEMU_SELINUX=enforcing to test the policy). Secure Boot is off here, so other boot options than
+# the ones inside the boot file count.
+if [ "${QEMU_SELINUX:-permissive}" != permissive ]; then
+  "$MT/mcopy" -o -i "$TEST_IMG@@1M" ::/surfacelineage/a/system.efi "$OUT/system.efi"
+  TOOLS="${SECURE_BOOT_TOOLS:-$TOP/work/secure-boot}"
+  CMDLINE="$(PYTHONPATH="$TOOLS/python" python3 -sB -c '
+import pefile, sys
+lines = [s.get_data()[:s.Misc_VirtualSize].decode() for s in pefile.PE(sys.argv[1], fast_load=True).sections if s.Name.rstrip(b"\0") == b".cmdline"]
+print(lines[1].strip("\0\n"))' "$OUT/system.efi")"
+  rm -f "$OUT/system.efi"
+  sed -i "s|^options .*|options @1 ${CMDLINE/androidboot.selinux=permissive/androidboot.selinux=$QEMU_SELINUX}|" "$OUT/surfacelineage-a-safe.conf"
+fi
 "$MT/mcopy" -o -i "$TEST_IMG@@1M" "$OUT/loader.conf" ::/loader/loader.conf
 "$MT/mcopy" -o -i "$TEST_IMG@@1M" "$OUT/surfacelineage-a-safe.conf" ::/loader/entries/
-# SELinux: permissive like the image's safe entry, so one run shows every denial without blocking
-# boot (QEMU_SELINUX=enforcing to test the policy).
-if [ "${QEMU_SELINUX:-permissive}" != permissive ]; then
-  mapfile -t params < <(python3 -I -c '
-import sys; d=open(sys.argv[1],"rb").read()
-d=d[:d.rfind(b"#BOOTCONFIG\n")-8].rstrip(b"\0").decode()
-print("\n".join(l for l in d.splitlines() if l and not l.startswith("androidboot.selinux=")))' "$OUT/bootconfig-safe.img")
-  python3 -I "$REPO_ROOT/scripts/mkbootconfig.py" "$OUT/bootconfig-safe.img" "${params[@]}" "androidboot.selinux=$QEMU_SELINUX"
-  "$MT/mcopy" -o -i "$TEST_IMG@@1M" "$OUT/bootconfig-safe.img" ::/surfacelineage/a/
-fi
 cp /usr/share/OVMF/OVMF_VARS_4M.fd "$OUT/vars.fd"
 rm -f "$OUT/serial.log" "$OUT/diag.txt" "$OUT/serial.sock"
 # Serial on a unix socket: lineage-qemu-console.py logs it and, after the wait, runs diagnostics in

@@ -1,0 +1,159 @@
+diff --git a/init/block_dev_initializer.cpp b/init/block_dev_initializer.cpp
+index 70ca0e4..16cc936 100644
+--- a/init/block_dev_initializer.cpp
++++ b/init/block_dev_initializer.cpp
+@@ -33,8 +33,7 @@ BlockDevInitializer::BlockDevInitializer() : uevent_listener_(16 * 1024 * 1024)
+     auto boot_devices = android::fs_mgr::GetBootDevices();
+     device_handler_ = std::make_unique<DeviceHandler>(
+             std::vector<Permissions>{}, std::vector<SysfsPermissions>{}, std::vector<Subsystem>{},
+-            std::vector<Subsystem>{}, std::move(boot_devices), android::fs_mgr::GetBootPartUuid(),
+-            false);
++            std::vector<Subsystem>{}, std::move(boot_devices), FindBootPartUuid(), false);
+ }
+ 
+ // If boot_part_uuid is specified, use it to set boot_devices
+diff --git a/init/devices.cpp b/init/devices.cpp
+index e27de64..65ec99e 100644
+--- a/init/devices.cpp
++++ b/init/devices.cpp
+@@ -16,9 +16,12 @@
+ 
+ #include "devices.h"
+ 
++#include <ctype.h>
+ #include <errno.h>
+ #include <fnmatch.h>
+ #include <glob.h>
++#include <stdlib.h>
++#include <sys/mount.h>
+ #include <sys/sysmacros.h>
+ #include <unistd.h>
+ 
+@@ -33,6 +36,7 @@
+ #include <android-base/chrono_utils.h>
+ #include <android-base/file.h>
+ #include <android-base/logging.h>
++#include <android-base/properties.h>
+ #include <android-base/stringprintf.h>
+ #include <android-base/strings.h>
+ #include <fs_mgr.h>
+@@ -60,6 +64,38 @@ using android::base::Trim;
+ namespace android {
+ namespace init {
+ 
++std::string FindBootPartUuid() {
++    if (std::string uuid = android::fs_mgr::GetBootPartUuid(); !uuid.empty()) return uuid;
++    if (const char* uuid = getenv(kEnvBootPartUuid)) return uuid;
++    return android::base::GetProperty("ro.boot.boot_part_uuid", "");
++}
++
++// The signed boot file (UKI) has the same boot options on every disk, so they can't hold the disk's ID.
++void SetBootPartUuidFromLoader() {
++    static constexpr char kDir[] = "/sys/firmware/efi/efivars";
++    static constexpr char kVariable[] =
++            "/sys/firmware/efi/efivars/LoaderDevicePartUUID-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f";
++    if (!android::fs_mgr::GetBootPartUuid().empty()) return;
++    if (mount("efivarfs", kDir, "efivarfs", MS_RDONLY | MS_NOSUID | MS_NODEV | MS_NOEXEC, nullptr)) {
++        PLOG(ERROR) << "can't read the boot loader's variables";
++        return;
++    }
++    std::string variable;
++    if (!ReadFileToString(kVariable, &variable)) PLOG(ERROR) << "can't read " << kVariable;
++    if (umount(kDir) != 0) PLOG(ERROR) << "can't unmount " << kDir;
++    // 4 bytes of attributes, then UTF-16. The kernel's partition UUIDs are in lower case.
++    std::string uuid;
++    for (size_t i = 4; i + 1 < variable.size() && variable[i] != '\0'; i += 2) {
++        uuid += static_cast<char>(tolower(static_cast<unsigned char>(variable[i])));
++    }
++    if (uuid.size() != 36 || uuid.find_first_not_of("0123456789abcdef-") != std::string::npos) {
++        LOG(ERROR) << "the boot loader didn't say which partition the system started from";
++        return;
++    }
++    LOG(INFO) << "started from partition " << uuid;
++    setenv(kEnvBootPartUuid, uuid.c_str(), 1);
++}
++
+ /* Given a path that may start with a PCI device, populate the supplied buffer
+  * with the PCI domain/bus number and the peripheral ID and return 0.
+  * If it doesn't start with a PCI device, or there is some error, return -1 */
+diff --git a/init/devices.h b/init/devices.h
+index dd4887e..151b75a 100644
+--- a/init/devices.h
++++ b/init/devices.h
+@@ -37,6 +37,17 @@
+ namespace android {
+ namespace init {
+ 
++// SurfaceLineage: the boot partition's UUID, from the first to the second stage of init
++static constexpr char kEnvBootPartUuid[] = "INIT_BOOT_PART_UUID";
++
++// SurfaceLineage: the UUID of the EFI partition that the running system started from: what the boot
++// options say, or else what first-stage init found (SetBootPartUuidFromLoader). May be empty.
++std::string FindBootPartUuid();
++
++// SurfaceLineage: for first-stage init. If the boot options don't say which partition the system
++// started from, take it from the variable that systemd-boot sets.
++void SetBootPartUuidFromLoader();
++
+ class Permissions {
+   public:
+     friend void TestPermissions(const Permissions& expected, const Permissions& test);
+diff --git a/init/first_stage_init.cpp b/init/first_stage_init.cpp
+index 8b94699..612c947 100644
+--- a/init/first_stage_init.cpp
++++ b/init/first_stage_init.cpp
+@@ -44,6 +44,7 @@
+ #include <private/android_filesystem_config.h>
+ 
+ #include "debug_ramdisk.h"
++#include "devices.h"
+ #include "first_stage_console.h"
+ #include "first_stage_mount.h"
+ #include "ota_utils.h"
+@@ -471,6 +472,8 @@ int FirstStageMain(int argc, char** argv) {
+ 
+     MaybeResumeFromHibernation(bootconfig);
+ 
++    if constexpr (!IsMicrodroid()) SetBootPartUuidFromLoader();
++
+     std::unique_ptr<FirstStageMount> fsm;
+ 
+     bool created_devices = false;
+diff --git a/init/property_service.cpp b/init/property_service.cpp
+index dd9f00f..b300c19 100644
+--- a/init/property_service.cpp
++++ b/init/property_service.cpp
+@@ -64,6 +64,7 @@
+ #include <vendorsupport/api_level.h>
+ 
+ #include "debug_ramdisk.h"
++#include "devices.h"
+ #include "epoll.h"
+ #include "init.h"
+ #include "persistent_properties.h"
+@@ -1446,6 +1447,12 @@ void PropertyInit() {
+         LOG(FATAL) << "Failed to load serialized property info file";
+     }
+ 
++    // SurfaceLineage: ueventd, which starts later, finds the system's disk by this
++    if (const char* uuid = getenv(kEnvBootPartUuid); uuid != nullptr) {
++        InitPropertySet("ro.boot.boot_part_uuid", uuid);
++    }
++    unsetenv(kEnvBootPartUuid);
++
+     // If arguments are passed both on the command line and in DT,
+     // properties set in DT always have priority over the command-line ones.
+     ProcessKernelDt();
+diff --git a/init/ueventd.cpp b/init/ueventd.cpp
+index 28419d9..a49f0f3 100644
+--- a/init/ueventd.cpp
++++ b/init/ueventd.cpp
+@@ -207,7 +207,7 @@ int ueventd_main(int argc, char** argv) {
+             std::move(ueventd_configuration.dev_permissions),
+             std::move(ueventd_configuration.sysfs_permissions),
+             std::move(ueventd_configuration.drivers), std::move(ueventd_configuration.subsystems),
+-            android::fs_mgr::GetBootDevices(), android::fs_mgr::GetBootPartUuid(), true);
++            android::fs_mgr::GetBootDevices(), FindBootPartUuid(), true);
+     uevent_listener.RegenerateUevents([&](const Uevent& uevent) -> ListenerAction {
+         bool uuid_check_done = device_handler->CheckUeventForBootPartUuid(uevent);
+         return uuid_check_done ? ListenerAction::kStop : ListenerAction::kContinue;

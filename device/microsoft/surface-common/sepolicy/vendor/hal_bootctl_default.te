@@ -16,7 +16,11 @@ allow hal_bootctl_default vfat:filesystem { mount unmount };
 allow hal_bootctl_default vfat:dir create_dir_perms;
 allow hal_bootctl_default vfat:file create_file_perms;
 
-# The firmware's variables: the entry systemd-boot starts once (LoaderVars.cpp)
+# Where the EFI partition is on the disk, for the firmware's boot entry (BootFiles.cpp)
+allow hal_bootctl_default surface_disk_device:blk_file r_file_perms;
+allowxperm hal_bootctl_default surface_disk_device:blk_file ioctl { HDIO_GETGEO BLKGETSIZE64 };
+
+# The firmware's variables: what starts once on the next restart (LoaderVars.cpp)
 # init.surface.rc mounts them.
 allow hal_bootctl_default efivarfs:filesystem getattr;
 allow hal_bootctl_default efivarfs:dir rw_dir_perms;

@@ -1,6 +1,8 @@
-// systemd-boot's one-time choice of boot entry: the UEFI variable LoaderEntryOneShot, through efivarfs.
+// The UEFI variables that choose what starts, through efivarfs: systemd-boot's one-time choice of boot
+// entry (LoaderEntryOneShot), and the firmware's one-time choice of boot loader (BootNext).
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 namespace loader {
@@ -11,5 +13,25 @@ bool SetOneShot(const std::string& entry);
 // True while a one-time choice is waiting for a restart
 bool OneShotPending();
 bool ClearOneShot();
+
+// The entry that systemd-boot started this time
+std::string SelectedEntry();
+// Whether this start went through shim, and through a signed boot file (scripts/lineage-bootfs.sh)
+bool StartedThroughShim();
+bool StartedFromSignedFile();
+
+// A partition as the firmware describes it, in 512-byte sectors
+struct Partition {
+    uint32_t number;
+    uint64_t start;
+    uint64_t size;
+    std::string uuid;
+};
+// Start another boot loader once, on the next restart: adds it to the firmware's boot entries, but not
+// to the boot order. The firmware deletes BootNext before it starts the boot loader. <file> is a path on
+// the partition, with backslashes.
+bool SetBootNext(const Partition& partition, const std::string& file);
+// Removes the boot entry that SetBootNext added
+void RemoveBootNext();
 
 }  // namespace loader

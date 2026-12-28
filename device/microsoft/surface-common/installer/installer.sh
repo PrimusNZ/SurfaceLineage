@@ -6,6 +6,10 @@
 #   list            write the internal drives that can be installed to, to $W/drives.txt
 #   install:<disk>:<id>  install SurfaceLineage to /dev/block/<disk>, progress in $W/status.txt
 #                   (tagged with <id>); surfacelineage.installer.running=1 while it runs
+#   firmware:<on|off>  open the firmware settings at the next restart, or don't; the answer is in
+#                   surfacelineage.installer.firmware (on, off, or failed)
+# At the end of an install, surfacelineage.installer.secureboot says what the app can offer: on (Secure
+# Boot is already on), ask (it's off, and a restart can open the firmware settings) or manual (it can't).
 # The installed drive gets EFI (512 MB), misc, metadata, super (copied from the stick, but larger: the
 # stick's only holds one copy of the system) and userdata filling the rest, plus bootfs_a and bootfs_b
 # (before super), where over-the-air updates put new boot files. Android formats metadata and userdata on first start.
@@ -118,17 +122,15 @@ le() { printf "%0$(( $2 * 2 ))x" "$1" | awk -v n=$2 '{ for (i = n; i >= 1; i--) 
 ucs2() { printf '%s' "$1" | od -An -tx1 -v | tr -d ' \n' | sed 's/../&00/g'; echo 0000; }
 hexfile() { od -An -tx1 -v "$1" | tr -d ' \n'; }
 
-# Point the copied boot entries at the new drive: its boot partition UUID, and user data on the drive
-# instead of in RAM (the stick-only fstab_suffix)
-fix_entries() { # <new-uuid>
-  local f
-  for f in $W/dst/loader/entries/surfacelineage-*.conf; do
-    sed -i -e "s/androidboot.boot_part_uuid=[^ ]*/androidboot.boot_part_uuid=$1/" \
-           -e "s/ androidboot.fstab_suffix=[^ ]*//" "$f" || return 1
-    grep -q "boot_part_uuid=$1 " "$f" || return 1
-    grep -q fstab_suffix "$f" && return 1
-  done
-  return 0
+# Make the copied boot entries start with user data on the drive instead of in RAM: they choose boot
+# options inside the signed boot file by number (scripts/lineage-bootfs.sh)
+fix_entries() {
+  local E=$W/dst/loader/entries/surfacelineage-a
+  rm -f $E-permissive.conf   # only for the stick
+  sed -i 's/^options @6$/options @0/' $E.conf && grep -qx 'options @0' $E.conf &&
+    sed -i 's/^options @7$/options @1/' $E-safe.conf && grep -qx 'options @1' $E-safe.conf &&
+    sed -i 's/^options @8$/options @2/' $E-debug.conf && grep -qx 'options @2' $E-debug.conf &&
+    sed -i 's/^default .*/default surfacelineage-a.conf/' $W/dst/loader/loader.conf
 }
 
 # Remove firmware boot entries that point at any of the given partition GUIDs (the wiped drive)
@@ -203,6 +205,37 @@ add_boot_entry() { # <disk> <esp-guid>
   echo "07000000$newe$order" | xxd -r -p > $W/bootorder
   dd if=$W/bootorder of="$O" bs=$(stat -c %s $W/bootorder) count=1 2>/dev/null
   note "firmware boot entry Boot$num added and put first"
+}
+
+# First byte of a firmware variable's value, as a number (after its 4 bytes of attributes)
+first_byte() {
+  local h
+  h=$(hexfile "$V/$1-$EFI_GUID" 2>/dev/null | cut -c9-10)
+  [ -n "$h" ] && echo $((0x$h))
+}
+
+secure_boot_state() {
+  local V=/sys/firmware/efi/efivars b
+  efivars || { echo manual; return; }
+  [ "$(first_byte SecureBoot)" = 1 ] && { echo on; return; }
+  b=$(first_byte OsIndicationsSupported)
+  [ $((${b:-0} & 1)) = 1 ] && echo ask || echo manual
+}
+
+# Bit 0 of OsIndications makes the firmware open its settings once at the next restart
+open_firmware() { # <on|off>
+  local V=/sys/firmware/efi/efivars f old b new
+  efivars || return 1
+  f="$V/OsIndications-$EFI_GUID"
+  old=$(hexfile "$f" 2>/dev/null | cut -c9-24)
+  [ ${#old} = 16 ] || old=0000000000000000
+  b=$((0x$(echo $old | cut -c1-2)))
+  [ "$1" = on ] && b=$((b | 1)) || b=$((b & 254))
+  new=07000000$(printf %02x $b)$(echo $old | cut -c3-)
+  [ -f "$f" ] && chattr -i "$f" 2>/dev/null
+  echo $new | xxd -r -p > $W/osindications
+  dd if=$W/osindications of="$f" bs=12 count=1 2>/dev/null
+  [ "$(hexfile "$f" 2>/dev/null)" = $new ]
 }
 
 power_ok() { # asks Android: SELinux lets only the health service read the battery's files
@@ -323,8 +356,8 @@ do_install() {
   mkdir -p $W/src $W/dst
   mount -t vfat -o ro $src_esp $W/src || fail "Can't read the USB stick's boot partition"
   mount -t vfat "$(part $d 1)" $W/dst || fail "Can't open the new boot partition"
-  cp -r $W/src/EFI $W/src/loader $W/src/surfacelineage $W/dst/ || fail "Copying the boot loader failed"
-  fix_entries "$esp_guid" || fail "Setting up the boot entries failed"
+  cp -r $W/src/EFI $W/src/loader $W/src/surfacelineage $W/src/surfacelineage.cer $W/dst/ || fail "Copying the boot loader failed"
+  fix_entries || fail "Setting up the boot entries failed"
   sync; umount $W/src; umount $W/dst
 
   progress 4 550 "Preparing the data partitions"
@@ -361,6 +394,7 @@ do_install() {
   progress $STEPS $((TOTAL - FINAL_W)) "Adding SurfaceLineage to the firmware boot list"
   add_boot_entry $d $esp_guid || note "couldn't add a firmware boot entry; the firmware's own fallback will be used"
 
+  setprop surfacelineage.installer.secureboot "$(secure_boot_state)"
   WORK=$TOTAL; status done $STEPS 100 "SurfaceLineage is installed"
   note "install finished"
 }
@@ -384,6 +418,9 @@ setprop surfacelineage.installer.request ""
 case "$req" in
   detect) do_detect ;;
   list) do_list; setprop surfacelineage.installer.listed "$(date +%s)" ;;
+  firmware:on|firmware:off)
+    if open_firmware ${req#firmware:}; then setprop surfacelineage.installer.firmware ${req#firmware:}
+    else setprop surfacelineage.installer.firmware failed; fi ;;
   install:*)   # install:<disk>:<run-id>[:keep|:fresh]
     r=${req#install:}; disk=${r%%:*}; r=${r#*:}; RUN_ID=${r%%:*}
     case "$r" in *:keep) MODE=keep ;; *) MODE=fresh ;; esac
