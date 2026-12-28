@@ -1,0 +1,13 @@
+--- a/service/java/com/android/server/wifi/WifiConnectivityManager.java
++++ b/service/java/com/android/server/wifi/WifiConnectivityManager.java
+@@ -2005,6 +2005,10 @@ public class WifiConnectivityManager {
+         if (!mScreenOn && shouldSkipConnectionAttempt(elapsedTimeMillis)) {
+             localLog("connectToNetwork: Too many connection attempts. Skipping this attempt!");
+             mTotalConnectivityAttemptsRateLimited++;
++            // SurfaceLineage: search again once the oldest attempt no longer counts. Nothing else
++            // does while the screen is off, so Wi-Fi would stay disconnected until it's turned on.
++            scheduleDelayedConnectivityScan((int) (mConnectionAttemptTimeStamps.getFirst()
++                    + MAX_CONNECTION_ATTEMPTS_TIME_INTERVAL_MS + 1000 - elapsedTimeMillis));
+             return false;
+         }
+         noteConnectionAttempt(elapsedTimeMillis);

@@ -142,7 +142,8 @@ PRODUCT_PACKAGES += \
     SurfaceLineageSettingsProviderOverlay \
     SurfaceLineageFrameworkOverlay \
     SurfaceLineageApertureOverlay \
-    SurfaceLineageLauncherOverlay
+    SurfaceLineageLauncherOverlay \
+    SurfaceLineageWifiOverlay
 # Wi-Fi Direct (P2P) is off for now: no wifi.direct feature or
 # interface, so wpa_supplicant only manages mlan0 while Wi-Fi bring-up is debugged.
 PRODUCT_VENDOR_PROPERTIES += \

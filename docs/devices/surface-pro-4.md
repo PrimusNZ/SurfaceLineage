@@ -35,7 +35,7 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Battery capacity in Settings | ✅ | Working |
 | Device name and maker | ✅ | Working |
 | Automatic time zone | ✅ | Working |
-| Suspend | ❌ | Suspend is turned off - See [Suspend](#suspend) |
+| Suspend | ✅ | Working |
 | Dock (USB Ethernet, DisplayPort) | ❔ | Untested |
 | Secure Boot | ✅ | Working |
 | Install to the internal drive | ✅ | Working |
@@ -54,6 +54,11 @@ libcamera, which runs the front and rear cameras, doesn't support the infrared c
 
 ### Suspend
 
-`init.surface.rc` holds a wake lock (`surfacelineage_no_suspend`) from boot on every model, because the
-Surface Pro 3's Wi-Fi driver can't suspend. The screen still turns off and on, but the tablet uses more
-battery while it is off.
+The tablet is offline while it sleeps, because the Wi-Fi driver disconnects first (`disconnect_on_suspend`
+in `modules.options`). It fails after a longer sleep if it stays connected. Android reconnects each time the
+tablet wakes, also with the screen off, so notifications can be a few minutes late.
+
+A sleeping tablet lasts about a day on a full battery. The processor reaches its deepest sleep state, but the
+rest of the chipset doesn't, for reasons not known yet.
+
+The tablet stays awake when it runs from the USB stick.

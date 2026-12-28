@@ -1,0 +1,5 @@
+// SurfaceLineage settings for Android's Wi-Fi service
+runtime_resource_overlay {
+    name: "SurfaceLineageWifiOverlay",
+    product_specific: true,
+}

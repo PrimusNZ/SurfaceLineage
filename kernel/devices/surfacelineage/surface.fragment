@@ -61,3 +61,8 @@ CONFIG_MEDIA_PCI_SUPPORT=y
 CONFIG_STAGING_MEDIA=y
 CONFIG_VIDEO_IPU3_IMGU=m
 CONFIG_PINCTRL_SUNRISEPOINT=m
+# Shows whether the whole tablet powers down during suspend, not only the processor (the driver needs
+# the other two)
+CONFIG_INTEL_VSEC=m
+CONFIG_INTEL_PMT_TELEMETRY=m
+CONFIG_INTEL_PMC_CORE=m

@@ -1,0 +1,38 @@
+platform/surface: surfacepro3_button: report the press that ends a suspend
+
+The driver used the press that wakes the tablet only as a wake signal and didn't pass it on, so Android
+kept the screen off and a second press was needed. Report it as KEY_WAKEUP, which turns the screen on.
+---
+diff --git a/drivers/platform/surface/surfacepro3_button.c b/drivers/platform/surface/surfacepro3_button.c
+index 7c7622f..3ccf931 100644
+--- a/drivers/platform/surface/surfacepro3_button.c
++++ b/drivers/platform/surface/surfacepro3_button.c
+@@ -120,8 +120,19 @@ static void surface_button_notify(struct acpi_device *device, u32 event)
+ 		return;
+ 	if (pressed)
+ 		pm_wakeup_dev_event(&device->dev, 0, button->suspended);
+-	if (button->suspended)
++	if (button->suspended) {
++		/*
++		 * This press ended the suspend. Report it as a wakeup key, which turns the screen
++		 * on but never off. The input queue keeps it until user space runs again.
++		 */
++		if (pressed && key_code == KEY_POWER) {
++			input_report_key(input, KEY_WAKEUP, 1);
++			input_sync(input);
++			input_report_key(input, KEY_WAKEUP, 0);
++			input_sync(input);
++		}
+ 		return;
++	}
+ 	input_report_key(input, key_code, pressed?1:0);
+ 	input_sync(input);
+ }
+@@ -219,6 +230,7 @@ static int surface_button_add(struct acpi_device *device)
+ 	input->id.bustype = BUS_HOST;
+ 	input->dev.parent = &device->dev;
+ 	input_set_capability(input, EV_KEY, KEY_POWER);
++	input_set_capability(input, EV_KEY, KEY_WAKEUP);
+ 	input_set_capability(input, EV_KEY, KEY_LEFTMETA);
+ 	input_set_capability(input, EV_KEY, KEY_VOLUMEUP);
+ 	input_set_capability(input, EV_KEY, KEY_VOLUMEDOWN);

@@ -1,0 +1,346 @@
+HID: ipts: don't suspend before the sensor has stopped
+
+The driver stopped the sensor halfway through the suspend and carried on if there was no answer. When that
+happened, the sensor's firmware was stuck after a real sleep, and touch only came back after restarting
+the tablet.
+
+- Stop the sensor before anything else is suspended. If it doesn't answer, connect to it again, start it and
+  stop it once more. If it still doesn't stop, call off the suspend; Android tries again later. After three
+  times in a row let the tablet sleep, so a broken sensor can't keep it awake.
+- Give the sensor three seconds to answer instead of one.
+- Keep the buffers that the sensor writes to until it has stopped or the connection is gone.
+---
+diff --git a/drivers/hid/ipts/context.h b/drivers/hid/ipts/context.h
+index 295f748..979bfb4 100644
+--- a/drivers/hid/ipts/context.h
++++ b/drivers/hid/ipts/context.h
+@@ -63,6 +63,12 @@ struct ipts_context {
+ 	time64_t last_restart;
+ 	bool removed;
+ 
++	/*
++	 * Set while the sensor has to stay stopped because the system is about to suspend.
++	 */
++	bool suspending;
++	int suspend_failures;
++
+ 	/*
+ 	 * When the sensor last sent data, or was started.
+ 	 */
+diff --git a/drivers/hid/ipts/control.c b/drivers/hid/ipts/control.c
+index 26870e8..9f71838 100644
+--- a/drivers/hid/ipts/control.c
++++ b/drivers/hid/ipts/control.c
+@@ -36,6 +36,16 @@
+  */
+ #define IPTS_RESTART_INTERVAL 30
+ 
++/*
++ * How long the sensor may take to answer the last request for data when it is stopped, in ms.
++ */
++#define IPTS_STOP_TIMEOUT 3000
++
++/*
++ * How many suspends in a row may be called off because the sensor doesn't stop.
++ */
++#define IPTS_SUSPEND_FAILURES 3
++
+ static int ipts_control_get_device_info(struct ipts_context *ipts, struct ipts_device_info *info)
+ {
+ 	int ret = 0;
+@@ -281,7 +291,8 @@ int ipts_control_wait_data(struct ipts_context *ipts, bool shutdown)
+ 	if (!shutdown)
+ 		ret = ipts_cmd_recv_timeout(ipts, IPTS_CMD_READY_FOR_DATA, &rsp, 0);
+ 	else
+-		ret = ipts_cmd_recv(ipts, IPTS_CMD_READY_FOR_DATA, &rsp);
++		ret = ipts_cmd_recv_timeout(ipts, IPTS_CMD_READY_FOR_DATA, &rsp,
++					    IPTS_STOP_TIMEOUT);
+ 
+ 	if (ret) {
+ 		if (ret != -EAGAIN)
+@@ -515,6 +526,12 @@ int ipts_control_restart(struct ipts_context *ipts)
+ 
+ 	mutex_lock(&ipts->restart_lock);
+ 
++	/*
++	 * The sensor is started again after the suspend, in the mode that is set by then.
++	 */
++	if (READ_ONCE(ipts->suspending))
++		goto out;
++
+ 	ret = _ipts_control_stop(ipts);
+ 	if (ret) {
+ 		/*
+@@ -591,7 +608,7 @@ void ipts_control_schedule_restart(struct ipts_context *ipts)
+ {
+ 	unsigned long delay = 0;
+ 
+-	if (!ipts || READ_ONCE(ipts->removed))
++	if (!ipts || READ_ONCE(ipts->removed) || READ_ONCE(ipts->suspending))
+ 		return;
+ 
+ 	/*
+@@ -603,3 +620,83 @@ void ipts_control_schedule_restart(struct ipts_context *ipts)
+ 
+ 	schedule_delayed_work(&ipts->restart_work, delay);
+ }
++
++int ipts_control_suspend(struct ipts_context *ipts)
++{
++	int ret = 0;
++
++	if (!ipts)
++		return -EFAULT;
++
++	/*
++	 * From here on nothing else starts the sensor.
++	 */
++	WRITE_ONCE(ipts->suspending, true);
++	cancel_delayed_work_sync(&ipts->restart_work);
++
++	mutex_lock(&ipts->restart_lock);
++
++	/*
++	 * A sensor that isn't running can't get stuck.
++	 */
++	if (!ipts->receiver_loop.thread)
++		goto out;
++
++	ret = _ipts_control_stop(ipts);
++	if (!ret)
++		goto out;
++
++	/*
++	 * The firmware gets stuck when the system suspends before the sensor has stopped. After
++	 * that only restarting the tablet helps. As long as the system is awake, starting it again
++	 * does, so do that and then stop it properly.
++	 */
++	dev_warn(ipts->dev, "The sensor didn't stop, starting it again before suspend\n");
++
++	ipts_mei_reconnect(&ipts->mei);
++	_ipts_control_stop(ipts);
++	msleep(1000);
++	ipts_mei_clear(&ipts->mei);
++
++	ret = ipts_control_start(ipts);
++	if (ret) {
++		_ipts_control_stop(ipts);
++		goto out;
++	}
++
++	ret = _ipts_control_stop(ipts);
++	if (ret) {
++		ipts_mei_reconnect(&ipts->mei);
++		_ipts_control_stop(ipts);
++	}
++
++out:
++	mutex_unlock(&ipts->restart_lock);
++
++	/*
++	 * Don't let a broken sensor keep the system awake forever.
++	 */
++	if (ret && ++ipts->suspend_failures <= IPTS_SUSPEND_FAILURES) {
++		dev_err(ipts->dev, "The sensor still didn't stop, calling off suspend: %d\n", ret);
++		ipts_control_resume(ipts);
++		return -EBUSY;
++	}
++
++	ipts->suspend_failures = 0;
++	return 0;
++}
++
++void ipts_control_resume(struct ipts_context *ipts)
++{
++	/*
++	 * Suspend normally removes the MEI device, and then the sensor is started by adding it
++	 * again. This one is only left when the suspend was called off before that.
++	 */
++	if (!ipts || !READ_ONCE(ipts->suspending))
++		return;
++
++	WRITE_ONCE(ipts->suspending, false);
++
++	if (!READ_ONCE(ipts->removed))
++		schedule_delayed_work(&ipts->restart_work, 0);
++}
+diff --git a/drivers/hid/ipts/control.h b/drivers/hid/ipts/control.h
+index 10a5cea..c25bb25 100644
+--- a/drivers/hid/ipts/control.h
++++ b/drivers/hid/ipts/control.h
+@@ -137,4 +137,18 @@ void ipts_control_restart_work(struct work_struct *work);
+  */
+ void ipts_control_schedule_restart(struct ipts_context *ipts);
+ 
++/**
++ * ipts_control_suspend() - Stops the sensor before the system suspends.
++ * @ipts: The IPTS driver context.
++ *
++ * Returns: 0 if the system can suspend, <0 if it has to stay awake.
++ */
++int ipts_control_suspend(struct ipts_context *ipts);
++
++/**
++ * ipts_control_resume() - Starts the sensor again if it is still stopped for a suspend.
++ * @ipts: The IPTS driver context.
++ */
++void ipts_control_resume(struct ipts_context *ipts);
++
+ #endif /* IPTS_CONTROL_H */
+diff --git a/drivers/hid/ipts/main.c b/drivers/hid/ipts/main.c
+index 741ae1d..e4da251 100644
+--- a/drivers/hid/ipts/main.c
++++ b/drivers/hid/ipts/main.c
+@@ -13,8 +13,10 @@
+ #include <linux/mod_devicetable.h>
+ #include <linux/module.h>
+ #include <linux/mutex.h>
++#include <linux/notifier.h>
+ #include <linux/slab.h>
+ #include <linux/stddef.h>
++#include <linux/suspend.h>
+ #include <linux/types.h>
+ #include <linux/workqueue.h>
+ 
+@@ -23,6 +25,7 @@
+ #include "hid.h"
+ #include "mei.h"
+ #include "receiver.h"
++#include "resources.h"
+ #include "spec-device.h"
+ 
+ /*
+@@ -30,6 +33,12 @@
+  */
+ #define IPTS_ID UUID_LE(0x3e8d0870, 0x271a, 0x4208, 0x8e, 0xb5, 0x9a, 0xcb, 0x94, 0x02, 0xae, 0x04)
+ 
++/*
++ * The sensor that has to be stopped before a suspend. There is only one.
++ */
++static struct ipts_context *ipts_current;
++static DEFINE_MUTEX(ipts_current_lock);
++
+ static int ipts_set_dma_mask(struct mei_cl_device *cldev)
+ {
+ 	if (!cldev)
+@@ -95,6 +104,10 @@ static int ipts_probe(struct mei_cl_device *cldev, const struct mei_cl_device_id
+ 			dev_err(&cldev->dev, "Failed to restart IPTS: %d\n", ret);
+ 	}
+ 
++	mutex_lock(&ipts_current_lock);
++	ipts_current = ipts;
++	mutex_unlock(&ipts_current_lock);
++
+ 	return 0;
+ }
+ 
+@@ -110,6 +123,10 @@ static void ipts_remove(struct mei_cl_device *cldev)
+ 
+ 	ipts = mei_cldev_get_drvdata(cldev);
+ 
++	mutex_lock(&ipts_current_lock);
++	ipts_current = NULL;
++	mutex_unlock(&ipts_current_lock);
++
+ 	/*
+ 	 * The receiver loop can still schedule a restart until it has been stopped. That one
+ 	 * does nothing, because removed is set.
+@@ -123,8 +140,38 @@ static void ipts_remove(struct mei_cl_device *cldev)
+ 		dev_err(&cldev->dev, "Failed to stop IPTS: %d\n", ret);
+ 
+ 	mei_cldev_disable(cldev);
++
++	/*
++	 * A sensor that didn't stop can use the buffers until the connection is gone.
++	 */
++	if (ret)
++		ipts_resources_free(&ipts->resources);
++}
++
++/*
++ * This runs before anything is suspended, so the suspend can still be called off, and the sensor
++ * can be started again if it doesn't stop.
++ */
++static int ipts_pm_notify(struct notifier_block *nb, unsigned long action, void *data)
++{
++	int ret = 0;
++
++	mutex_lock(&ipts_current_lock);
++
++	if (action == PM_SUSPEND_PREPARE && ipts_current)
++		ret = ipts_control_suspend(ipts_current);
++	else if (action == PM_POST_SUSPEND && ipts_current)
++		ipts_control_resume(ipts_current);
++
++	mutex_unlock(&ipts_current_lock);
++
++	return notifier_from_errno(ret);
+ }
+ 
++static struct notifier_block ipts_pm_notifier = {
++	.notifier_call = ipts_pm_notify,
++};
++
+ static struct mei_cl_device_id ipts_device_id_table[] = {
+ 	{ .uuid = IPTS_ID, .version = MEI_CL_VERSION_ANY },
+ 	{},
+@@ -140,13 +187,24 @@ static struct mei_cl_driver ipts_driver = {
+ 
+ static int __init ipts_init(void)
+ {
+-	return mei_cldev_driver_register(&ipts_driver);
++	int ret = 0;
++
++	ret = register_pm_notifier(&ipts_pm_notifier);
++	if (ret)
++		return ret;
++
++	ret = mei_cldev_driver_register(&ipts_driver);
++	if (ret)
++		unregister_pm_notifier(&ipts_pm_notifier);
++
++	return ret;
+ }
+ module_init(ipts_init);
+ 
+ static void __exit ipts_exit(void)
+ {
+ 	mei_cldev_driver_unregister(&ipts_driver);
++	unregister_pm_notifier(&ipts_pm_notifier);
+ 	ipts_hid_free_kept();
+ }
+ module_exit(ipts_exit);
+diff --git a/drivers/hid/ipts/receiver.c b/drivers/hid/ipts/receiver.c
+index 6c3e211..c692178 100644
+--- a/drivers/hid/ipts/receiver.c
++++ b/drivers/hid/ipts/receiver.c
+@@ -119,10 +119,10 @@ static int ipts_receiver_event_loop(struct ipts_thread *thread)
+ 	if (ret) {
+ 		dev_err(ipts->dev, "Failed to wait for data: %d\n", ret);
+ 
+-		if (ret != -EAGAIN)
+-			return ret;
+-		else
+-			return 0;
++		/*
++		 * The sensor hasn't stopped, and can still use the buffers.
++		 */
++		return ret == -EAGAIN ? -ETIMEDOUT : ret;
+ 	}
+ 
+ 	ret = ipts_control_wait_flush(ipts);
+@@ -218,10 +218,10 @@ static int ipts_receiver_poll_loop(struct ipts_thread *thread)
+ 	if (ret) {
+ 		dev_err(ipts->dev, "Failed to wait for data: %d\n", ret);
+ 
+-		if (ret != -EAGAIN)
+-			return ret;
+-		else
+-			return 0;
++		/*
++		 * The sensor hasn't stopped, and can still use the buffers.
++		 */
++		return ret == -EAGAIN ? -ETIMEDOUT : ret;
+ 	}
+ 
+ 	ret = ipts_control_wait_flush(ipts);

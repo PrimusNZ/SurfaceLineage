@@ -20,7 +20,7 @@ for attempt in $(seq 1 12); do
   if ./tools/bazel run --notrim //devices/surfacelineage:surfacelineage_x86_64_abi_update_symbol_list > "$LOG" 2>&1; then
     ok=1; break
   fi
-  new="$(awk '/built but not copied/{f=1;next} f && /^    "[^"]+\.ko",$/{gsub(/[ ",]/,""); print} f && !/^    "/{f=0}' "$LOG" | sort -u)"
+  new="$(awk '/built but not copied/{f=1;next} f && /^    "[^"]+\.ko",$/{gsub(/[ ",]/,""); print; next} f && !/^    "/{f=0}' "$LOG" | sort -u)"
   [ -n "$new" ] || { grep -E '^ERROR' "$LOG" | head -20; echo "symbol list update failed (see $LOG)"; exit 1; }
   echo "adding modules:"; echo "$new" | sed 's/^/  /'
   python3 -I - "$BUILD_FILE" $new <<'PY'

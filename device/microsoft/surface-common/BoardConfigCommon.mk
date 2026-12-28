@@ -38,6 +38,7 @@ BOARD_VENDOR_DLKMIMAGE_FILE_SYSTEM_TYPE := erofs
 TARGET_COPY_OUT_VENDOR_DLKM := vendor_dlkm
 BOARD_VENDOR_KERNEL_MODULES := \
     $(filter-out $(BOARD_VENDOR_RAMDISK_KERNEL_MODULES),$(wildcard $(SURFACE_KERNEL_DIR)/vendor_dlkm/*.ko))
+BOARD_VENDOR_KERNEL_MODULES_OPTIONS_FILE := device/microsoft/surface-common/dlkm_loader/modules.options
 
 # ------------------------------------------------------------------ boot images
 # systemd-boot starts one signed file with the kernel, the ramdisks and the boot options, which

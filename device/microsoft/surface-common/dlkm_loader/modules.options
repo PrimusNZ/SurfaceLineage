@@ -1,0 +1,3 @@
+# Marvell Wi-Fi: disconnect before suspend. Otherwise the card keeps receiving while the tablet is
+# suspended, fills all of its receive buffers and stops answering after waking.
+options mwifiex disconnect_on_suspend=1

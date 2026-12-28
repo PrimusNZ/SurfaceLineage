@@ -61,9 +61,17 @@ on boot
     chmod 0660 /dev/rfkill
 
 on boot
-    # The Marvell Wi-Fi driver (mwifiex) fails to suspend, which aborts every suspend attempt
-    # and makes the power button unreliable. Until that is fixed in the kernel, keep the system
-    # awake with a kernel wake lock; the display still turns off and on normally.
+    # Keep the tablet awake with a kernel wake lock; the display still turns off and on normally.
+    # On some models the Marvell Wi-Fi driver (mwifiex) fails to suspend, which aborts every suspend
+    # attempt and makes the power button unreliable.
+    write /sys/power/wake_lock surfacelineage_no_suspend
+
+# Models that can suspend: let go of the wake lock once Android has started
+on property:sys.boot_completed=1 && property:ro.product.model="Surface Pro 4"
+    write /sys/power/wake_unlock surfacelineage_no_suspend
+
+# Running from the USB stick: stay awake on every model (this has to come after the models above)
+on property:sys.boot_completed=1 && property:ro.boot.fstab_suffix=surface_live
     write /sys/power/wake_lock surfacelineage_no_suspend
 
 on property:sys.boot_completed=1

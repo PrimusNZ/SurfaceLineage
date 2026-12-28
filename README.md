@@ -75,7 +75,7 @@ Each device's page lists its hardware, what works and any known issues.
 | Dock and HDMI/DisplayPort audio | ❔ | ❔ |
 | Screen recording | ❌ | ❔ |
 | Secure Boot | ✅ | ✅ |
-| Suspend | ❌ | ❌ |
+| Suspend | ❌ | ✅ |
 
 ✅ working, ❌ not working, ❔ not tested yet. SurfaceLineage also runs from a USB stick without installing it.
 
@@ -434,6 +434,10 @@ stops if anything else is rejected. It then applies SurfaceLineage's own patches
 | `0108-ipts-reconnect-after-failed-start.patch` | Makes a new connection to the Intel touch sensor when it can't be started, so a stuck answer doesn't leave the tablet without touch |
 | `0109-ipts-send-messages-without-signals.patch` | Stops the Intel touch driver from hanging, and keeping the tablet awake, when Android goes to sleep while the sensor is being restarted |
 | `0110-ipts-keep-touch-device-during-suspend.patch` | Keeps the Surface Pro 4's touchscreen in place during suspend, because Android takes its removal as a reason to wake up |
+| `0111-mwifiex-scan-results-with-several-networks.patch` | Stops the Wi-Fi driver from crashing the tablet when a search with the screen off finds more than one network |
+| `0112-i2c-hid-wake-after-interrupted-suspend.patch` | Wakes the Surface Pro 4's motion and light sensors when a suspend is called off halfway |
+| `0113-surface-button-report-the-press-that-wakes.patch` | Turns the screen on with the same power button press that wakes the tablet from suspend |
+| `0114-ipts-stop-the-sensor-before-suspend.patch` | Stops the Intel touch sensor before the tablet goes to sleep, so touch isn't lost afterwards |
 
 After adding or changing kernel modules or options, run `scripts/kernel-update-kmi.sh`. It updates the
 module list and symbol list and regenerates the patches from `0101` on. Then run

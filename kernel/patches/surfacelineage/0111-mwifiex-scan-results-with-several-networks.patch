@@ -1,0 +1,34 @@
+wifi: mwifiex: let the lists in scan results have more than one entry
+
+The firmware adds two lists to the results of a background scan: when each network was seen, and on
+which channel. The driver declared both with room for a single entry, but reads one entry for each
+network. With the kernel's array bounds checks on, the second network stopped the kernel.
+
+Android starts background scans when Wi-Fi is disconnected and the screen is off. Scans with the screen on
+use a different kind of result, without these lists.
+
+Declare both as arrays without a fixed size. Nothing depends on the size of the two structures with their
+first entry included.
+---
+diff --git a/drivers/net/wireless/marvell/mwifiex/fw.h b/drivers/net/wireless/marvell/mwifiex/fw.h
+index e9e896606..d6e536243 100644
+--- a/drivers/net/wireless/marvell/mwifiex/fw.h
++++ b/drivers/net/wireless/marvell/mwifiex/fw.h
+@@ -823,7 +823,7 @@ struct chan_band_param_set {
+ 
+ struct mwifiex_ie_types_chan_band_list_param_set {
+ 	struct mwifiex_ie_types_header header;
+-	struct chan_band_param_set chan_band_param[1];
++	struct chan_band_param_set chan_band_param[];
+ } __packed;
+ 
+ struct mwifiex_ie_types_rates_param_set {
+@@ -886,7 +886,7 @@ struct mwifiex_ie_types_wildcard_ssid_params {
+ #define TSF_DATA_SIZE            8
+ struct mwifiex_ie_types_tsf_timestamp {
+ 	struct mwifiex_ie_types_header header;
+-	u8 tsf_data[1];
++	u8 tsf_data[];
+ } __packed;
+ 
+ struct mwifiex_cf_param_set {
