@@ -1,0 +1,92 @@
+--- a/health/utils/libhealthloop/HealthLoop.cpp
++++ b/health/utils/libhealthloop/HealthLoop.cpp
+@@ -24,6 +24,8 @@
+ #include <sys/timerfd.h>
+ #include <unistd.h>  // read()
+ 
++#include <algorithm>
++
+ #include <android-base/logging.h>
+ #include <batteryservice/BatteryService.h>
+ #include <cutils/klog.h>  // KLOG_*()
+@@ -120,9 +122,20 @@ void HealthLoop::AdjustWakealarmPeriods(bool charger_online) {
+ }
+ 
+ void HealthLoop::PeriodicChores() {
++    last_periodic_chores_ = android::base::boot_clock::now();
+     ScheduleBatteryUpdate();
+ }
+ 
++// SurfaceLineage: time left until the periodic chores are due at the fast rate, or zero if they
++// are due now. Time spent asleep counts.
++std::chrono::milliseconds HealthLoop::TimeToPeriodicChores() const {
++    auto due = last_periodic_chores_ +
++               std::chrono::seconds(healthd_config_.periodic_chores_interval_fast);
++    auto left = std::chrono::ceil<std::chrono::milliseconds>(
++            due - android::base::boot_clock::now());
++    return std::max(left, 0ms);
++}
++
+ // Returns true if and only if the battery statistics should be updated.
+ bool HealthLoop::RecvUevents() {
+     bool update_stats = false;
+@@ -249,12 +262,24 @@ void HealthLoop::MainLoop(void) {
+         reject_event_register_ = true;
+         size_t eventct = event_handlers_.size();
+         struct epoll_event events[eventct];
+-        int timeout = awake_poll_interval_;
++        int timeout;
+ 
+         int mode_timeout;
+ 
+-        /* Don't wait for first timer timeout to run periodic chores */
+-        if (!nevents) PeriodicChores();
++        /*
++         * Don't wait for first timer timeout to run periodic chores.
++         *
++         * SurfaceLineage: also run them when they are due after an event. Every call into the
++         * service is an event that restarts the timeout below, and storaged makes one every 60
++         * seconds, so otherwise the timeout never runs out and the battery level stops updating.
++         */
++        if (!nevents || (awake_poll_interval_ > 0 && TimeToPeriodicChores() == 0ms)) {
++            PeriodicChores();
++        }
++
++        // PeriodicChores() may have changed the interval.
++        timeout = awake_poll_interval_;
++        if (timeout > 0) timeout = std::min<int>(timeout, TimeToPeriodicChores().count());
+ 
+         Heartbeat();
+ 
+--- a/health/utils/libhealthloop/include/health/HealthLoop.h
++++ b/health/utils/libhealthloop/include/health/HealthLoop.h
+@@ -15,11 +15,13 @@
+  */
+ #pragma once
+ 
++#include <chrono>
+ #include <functional>
+ #include <memory>
+ #include <mutex>
+ #include <vector>
+ 
++#include <android-base/chrono_utils.h>
+ #include <android-base/result.h>
+ #include <android-base/unique_fd.h>
+ #include <healthd/healthd.h>
+@@ -97,6 +99,7 @@ class HealthLoop {
+     void UeventEvent(uint32_t);
+     void WakeAlarmSetInterval(int interval);
+     void PeriodicChores();
++    std::chrono::milliseconds TimeToPeriodicChores() const;
+ 
+     // These are fixed after InitInternal() is called.
+     struct healthd_config healthd_config_;
+@@ -107,6 +110,7 @@ class HealthLoop {
+     std::vector<std::unique_ptr<EventHandler>> event_handlers_;
+     int awake_poll_interval_;  // -1 for no epoll timeout
+     int wakealarm_wake_interval_;
++    android::base::boot_clock::time_point last_periodic_chores_;
+ 
+     // If set to true, future RegisterEvent() will be rejected. This is to ensure all
+     // events are registered before StartLoop().
