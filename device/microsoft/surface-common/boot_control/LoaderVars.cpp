@@ -27,6 +27,7 @@ constexpr char kLoaderGuid[] = "4a67b082-0a4c-41cf-b6c7-440b29bb8c4f";
 constexpr char kGlobalGuid[] = "8be4df61-93ca-11d2-aa0d-00e098032b8c";
 constexpr char kShimGuid[] = "605dab50-e046-4300-abb6-3dd810dd8b23";
 constexpr char kTrialName[] = "SurfaceLineage trial";  // the boot entry that SetBootNext adds
+constexpr char kPreviousName[] = "SurfaceLineage (previous)";  // the one that SetPrevious adds
 constexpr char kAttributes[4] = {7, 0, 0, 0};  // non-volatile, boot and runtime access
 
 // Android doesn't mount the firmware's variables
@@ -133,9 +134,50 @@ std::string BootName(int number) {
     return name;
 }
 
-bool IsTrialEntry(const std::string& option) {
-    const std::string name = Utf16(kTrialName);
-    return option.size() > 6 && option.compare(6, name.size(), name) == 0;
+// An EFI_LOAD_OPTION: the partition and the file as device path nodes. Empty if the partition is unknown.
+std::string BootOption(const char* title, const Partition& partition, const std::string& file) {
+    const std::string uuid = UuidBytes(partition.uuid);
+    if (uuid.empty() || partition.start == 0 || partition.size == 0) return "";
+    const std::string name = Utf16(file);
+    const std::string path = std::string("\x04\x01\x2a\x00", 4) + LittleEndian(partition.number, 4) +
+                             LittleEndian(partition.start, 8) + LittleEndian(partition.size, 8) + uuid +
+                             "\x02\x02" +                                             // GPT, UUID
+                             "\x04\x04" + LittleEndian(name.size() + 4, 2) + name +  // file
+                             std::string("\x7f\xff\x04\x00", 4);                     // end
+    return LittleEndian(1, 4) + LittleEndian(path.size(), 2) + Utf16(title) + path;
+}
+
+int FreeBootNumber() {
+    int number = 0;
+    while (number < 0xffff && Exists(BootName(number), kGlobalGuid)) number++;
+    return number;
+}
+
+// The numbers of the firmware's boot entries with this title
+std::vector<int> BootNumbers(const char* title) {
+    std::vector<int> numbers;
+    if (!MountVariables()) return numbers;
+    const std::string name = Utf16(title);
+    std::error_code error;
+    for (std::filesystem::directory_iterator it(kDir, error), end; !error && it != end;
+         it.increment(error)) {
+        const std::string file = it->path().filename();
+        int number = 0;
+        if (file.size() == 8 + 1 + strlen(kGlobalGuid) && sscanf(file.c_str(), "Boot%4X-", &number) == 1 &&
+            file == BootName(number) + "-" + kGlobalGuid) {
+            const std::string option = Read(BootName(number), kGlobalGuid);
+            if (option.size() > 6 && option.compare(6, name.size(), name) == 0) numbers.push_back(number);
+        }
+    }
+    return numbers;
+}
+
+// Where a boot entry is in BootOrder, a list of 2-byte numbers
+size_t FindInOrder(const std::string& order, const std::string& number) {
+    for (size_t i = 0; number.size() == 2 && i + 1 < order.size(); i += 2) {
+        if (order.compare(i, 2, number) == 0) return i;
+    }
+    return std::string::npos;
 }
 
 }  // namespace
@@ -178,43 +220,48 @@ bool KeyEnrolled(const std::string& certificate) {
 }
 
 bool SetBootNext(const Partition& partition, const std::string& file) {
-    const std::string uuid = UuidBytes(partition.uuid);
-    if (uuid.empty() || partition.start == 0 || partition.size == 0) return false;
+    const std::string option = BootOption(kTrialName, partition, file);
+    if (option.empty()) return false;
     RemoveBootNext();
-
-    // An EFI_LOAD_OPTION: the partition and the file as device path nodes
-    const std::string name = Utf16(file);
-    const std::string path = std::string("\x04\x01\x2a\x00", 4) + LittleEndian(partition.number, 4) +
-                             LittleEndian(partition.start, 8) + LittleEndian(partition.size, 8) + uuid +
-                             "\x02\x02" +                                             // GPT, UUID
-                             "\x04\x04" + LittleEndian(name.size() + 4, 2) + name +  // file
-                             std::string("\x7f\xff\x04\x00", 4);                     // end
-    const std::string option =
-            LittleEndian(1, 4) + LittleEndian(path.size(), 2) + Utf16(kTrialName) + path;
-    int number = 0;
-    while (number < 0xffff && Exists(BootName(number), kGlobalGuid)) number++;
+    const int number = FreeBootNumber();
     return Write(BootName(number), kGlobalGuid, option) &&
            Write("BootNext", kGlobalGuid, LittleEndian(number, 2));
 }
 
 void RemoveBootNext() {
-    if (!MountVariables()) return;
-    std::error_code error;
-    std::vector<int> numbers;
-    for (std::filesystem::directory_iterator it(kDir, error), end; !error && it != end;
-         it.increment(error)) {
-        const std::string file = it->path().filename();
-        int number = 0;
-        if (file.size() == 8 + 1 + strlen(kGlobalGuid) && sscanf(file.c_str(), "Boot%4X-", &number) == 1 &&
-            file == BootName(number) + "-" + kGlobalGuid) {
-            numbers.push_back(number);
-        }
-    }
-    for (int number : numbers) {
-        if (!IsTrialEntry(Read(BootName(number), kGlobalGuid))) continue;
+    for (int number : BootNumbers(kTrialName)) {
         if (Read("BootNext", kGlobalGuid) == LittleEndian(number, 2)) Delete("BootNext", kGlobalGuid);
         Delete(BootName(number), kGlobalGuid);
     }
+}
+
+bool SetPrevious(const Partition& partition, const std::string& file) {
+    const std::string option = BootOption(kPreviousName, partition, file);
+    if (option.empty()) return false;
+    std::string order = Read("BootOrder", kGlobalGuid);
+    const size_t current = FindInOrder(order, Read("BootCurrent", kGlobalGuid));
+    if (current == std::string::npos) {
+        // Anywhere else in the list, it could be started instead of the current boot loader
+        LOG(WARNING) << "the firmware didn't start this system from its boot list";
+        return false;
+    }
+    const std::vector<int> old = BootNumbers(kPreviousName);
+    const int number = old.empty() ? FreeBootNumber() : old[0];
+    if (Read(BootName(number), kGlobalGuid) != option && !Write(BootName(number), kGlobalGuid, option)) {
+        return false;
+    }
+    const std::string bytes = LittleEndian(number, 2);
+    if (FindInOrder(order, bytes) != std::string::npos) return true;
+    order.insert(current + 2, bytes);
+    return Write("BootOrder", kGlobalGuid, order);
+}
+
+bool StartedFromPrevious() {
+    const std::string current = Read("BootCurrent", kGlobalGuid);
+    for (int number : BootNumbers(kPreviousName)) {
+        if (current == LittleEndian(number, 2)) return true;
+    }
+    return false;
 }
 
 }  // namespace loader

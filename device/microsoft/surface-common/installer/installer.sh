@@ -52,7 +52,7 @@ detect_os() {
             [ -d "$e" ] || continue
             case "$(basename "$e" | tr 'A-Z' 'a-z')" in
               microsoft) add Windows ;;
-              boot|tools) ;;
+              boot|tools|surfacelineage*) ;;
               ubuntu) add Ubuntu ;; debian) add Debian ;; fedora) add Fedora ;;
               opensuse*) add openSUSE ;; arch*) add "Arch Linux" ;; refind|systemd) ;;
               *) add "$(basename "$e")" ;;

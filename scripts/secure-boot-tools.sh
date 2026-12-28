@@ -40,4 +40,8 @@ done
 cp "$D/root/usr/lib/shim/shimx64.efi.signed.latest" "$D/shimx64.efi"
 cp "$D/root/usr/lib/shim/mmx64.efi" "$D/mmx64.efi"
 cp "$D"/root/usr/lib/systemd/boot/efi/{systemd-bootx64.efi,linuxx64.efi.stub,addonx64.efi.stub} "$D/"
+# Updates put this shim on every tablet, and a tablet with Secure Boot on can't start one that its firmware
+# doesn't accept. The Surface Pro 3 and 4 only know Microsoft's 2011 certificate, not the 2023 one.
+"$D/root/usr/bin/sbverify" --list "$D/shimx64.efi" 2>/dev/null | grep "issuer:.*Microsoft Corporation UEFI CA 2011" >/dev/null \
+  || { echo "shim isn't signed with Microsoft's UEFI CA 2011: tablets with Secure Boot on couldn't start it"; exit 1; }
 echo "$WANT" > "$D/complete"

@@ -178,8 +178,8 @@ scripts/make-secure-boot-key.sh <your-name>
 
 This adds `secureboot.key` (private) and `secureboot.crt` to the same folder. `lineage-image.sh` and
 `lineage-ota.sh` sign the boot files with it. Keep it private and back it up like the others. If you replace
-it, updates still install, but a tablet with Secure Boot on doesn't start them until it has
-[accepted the new key](#secure-boot).
+it, a tablet with Secure Boot on refuses updates signed with the new one: turn Secure Boot off, install the
+update, then turn it on again and [accept the new key](#secure-boot).
 
 ### 3. Android
 
@@ -350,6 +350,11 @@ keep using the tablet, and restarting tries it. If it crashes, or doesn't start 
 tablet goes back to the old copy, undoes what the update changed in your data, and shows a notification
 that the update failed. The restart screen and the boot animation say when an update is being finished or
 undone; the logo before the animation can't.
+
+Updates also bring the boot loader (shim and systemd-boot). If it differs from the one on the tablet, it is
+installed with the update, before the restart. Each system copy only runs with the boot loader it came with:
+if the new boot loader or the new system doesn't start, the tablet goes back to the old ones together. A
+fallback boot loader is next in the firmware's boot list, in case the firmware can't start the first one.
 
 ## Time and time zone
 

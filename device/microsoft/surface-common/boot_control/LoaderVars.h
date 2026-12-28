@@ -1,5 +1,5 @@
 // The UEFI variables that choose what starts, through efivarfs: systemd-boot's one-time choice of boot
-// entry (LoaderEntryOneShot), and the firmware's one-time choice of boot loader (BootNext).
+// entry (LoaderEntryOneShot), the firmware's one-time choice of boot loader (BootNext), and its boot list.
 #pragma once
 
 #include <cstdint>
@@ -39,5 +39,11 @@ struct Partition {
 bool SetBootNext(const Partition& partition, const std::string& file);
 // Removes the boot entry that SetBootNext added
 void RemoveBootNext();
+
+// Puts another boot loader in the firmware's boot order, right after the one that started this system. The
+// firmware starts it if that one can't be loaded.
+bool SetPrevious(const Partition& partition, const std::string& file);
+// Whether the firmware started that one this time
+bool StartedFromPrevious();
 
 }  // namespace loader

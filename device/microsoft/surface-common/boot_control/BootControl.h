@@ -10,6 +10,9 @@
 // forgets this before it starts the copy, so if the update crashes or hangs, the next restart uses
 // the default: the old copy. When the update has started fully, it becomes the default.
 //
+// The update's boot loader is installed when its copy is made active (BootFiles.h). The two belong together:
+// if either doesn't start, both have failed, and the old copy starts again with its own boot loader.
+//
 // The state is kept in the misc partition, in the space Android reserves for the boot loader.
 #pragma once
 
@@ -56,14 +59,14 @@ class BootControl final : public BnBootControl {
     bool save();
     bool makeCurrentDefault();  // needs mutex_
     void publishUpdateState();  // needs mutex_
-    void moveToSignedBoot();    // needs mutex_
+    void checkBootLoader();     // needs mutex_
     void publishSecureBoot();   // needs mutex_
 
     std::mutex mutex_;
     State state_ = {};
     int current_ = 0;
     bool live_ = false;  // running from the USB stick
-    bool moved_ = false;  // moveToSignedBoot has done its work for this start
+    bool loader_checked_ = false;  // checkBootLoader has done its work for this start
 };
 
 }  // namespace aidl::android::hardware::boot

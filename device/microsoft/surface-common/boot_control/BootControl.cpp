@@ -158,9 +158,20 @@ bool StartOnce(int current, int slot) {
             PLOG(ERROR) << "boot files or entry missing for " << kSuffixes[slot];
             return false;
         }
+        if (slot != current && !bootfiles::InstallBootLoader(slot)) return false;
         sync();
     }
-    return loader::SetOneShot(EntryFile(slot));
+    if (!loader::SetOneShot(EntryFile(slot))) {
+        bootfiles::UndoBootLoader();
+        return false;
+    }
+    return true;
+}
+
+// Restarts at once. In the constructor, init is still waiting for this service, so asking init doesn't work.
+void RestartNow() {
+    sync();
+    reboot(RB_AUTOBOOT);
 }
 
 // Make a copy the one that starts from now on
@@ -196,6 +207,20 @@ BootControl::BootControl() {
     live_ = GetProperty("ro.boot.fstab_suffix", "") == "surface_live";
     load();
     if (live_) return;
+
+    // A system only runs with its own boot loader. These checks come before the service is there, and Android
+    // doesn't open the user's data without it. The saved state stays as it is, so the old copy still sees that
+    // the update failed.
+    if (current_ != state_.default_slot && loader::StartedFromPrevious()) {
+        LOG(ERROR) << "the update's boot loader didn't start; restarting to what worked before";
+        bootfiles::UndoBootLoader();
+        RestartNow();
+    }
+    // An update that crashed, or was cut off while it was being applied, leaves its boot loader behind
+    if (current_ == state_.default_slot && !loader::OneShotPending() &&
+        bootfiles::RemoveOtherBootLoader(current_) && !loader::StartedFromPrevious() && !BootCompleted()) {
+        RestartNow();
+    }
 
     if (current_ == state_.default_slot && state_.active != current_ &&
         !loader::OneShotPending()) {
@@ -275,7 +300,7 @@ void BootControl::startTrialWatcher() {
         std::thread([this] {
             ::android::base::WaitForProperty("sys.boot_completed", "1");
             std::lock_guard<std::mutex> lock(mutex_);
-            moveToSignedBoot();
+            checkBootLoader();
         }).detach();
         return;
     }
@@ -287,15 +312,16 @@ void BootControl::startTrialWatcher() {
             if (update) {
                 ::android::base::SetProperty(kUpdateProperty, "failed");
                 std::this_thread::sleep_for(6s);  // time for the boot animation to show it
+                std::lock_guard<std::mutex> lock(mutex_);
+                bootfiles::UndoBootLoader();
             }
             ::android::base::SetProperty("sys.powerctl", "reboot,update_timeout");
             std::this_thread::sleep_for(60s);
-            sync();
-            reboot(RB_AUTOBOOT);
+            RestartNow();
         }
         // If Android hasn't marked this start successful yet, markBootSuccessful() finishes the job
         std::lock_guard<std::mutex> lock(mutex_);
-        if (state_.successful[current_] && makeCurrentDefault()) moveToSignedBoot();
+        if (state_.successful[current_] && makeCurrentDefault()) checkBootLoader();
     }).detach();
 }
 
@@ -315,11 +341,11 @@ void BootControl::publishSecureBoot() {
                                  loader::KeyEnrolled(certificate) ? "enrolled" : "missing");
 }
 
-void BootControl::moveToSignedBoot() {
+void BootControl::checkBootLoader() {
     // Not while an update waits for a restart, or before this copy is the default
-    if (live_ || moved_ || current_ != state_.default_slot || current_ != state_.active) return;
-    moved_ = true;
-    bootfiles::MoveToSignedBoot(current_);
+    if (live_ || loader_checked_ || current_ != state_.default_slot || current_ != state_.active) return;
+    loader_checked_ = true;
+    bootfiles::CheckBootLoader(current_);
 }
 
 ScopedAStatus BootControl::getActiveBootSlot(int32_t* _aidl_return) {
@@ -366,7 +392,7 @@ ScopedAStatus BootControl::markBootSuccessful() {
     if (BootCompleted() && !makeCurrentDefault()) {
         return Result(false, "can't make the current system the default");
     }
-    if (BootCompleted()) moveToSignedBoot();
+    if (BootCompleted()) checkBootLoader();
     return ScopedAStatus::ok();
 }
 
@@ -376,6 +402,8 @@ ScopedAStatus BootControl::setActiveBootSlot(int32_t in_slot) {
     if (live_) return Result(in_slot == current_, "running from the USB stick");
     if (in_slot == state_.default_slot) {
         if (!loader::ClearOneShot()) return Result(false, "can't cancel the start of the other system");
+        // An update's boot loader is only untried while that update waits for a restart
+        if (state_.active != in_slot) bootfiles::UndoBootLoader();
     } else if (!StartOnce(current_, in_slot)) {
         return Result(false, "can't set up a start of that system");
     }
@@ -392,6 +420,7 @@ ScopedAStatus BootControl::setSlotAsUnbootable(int32_t in_slot) {
     if (in_slot == state_.active && in_slot != state_.default_slot) {
         // It was to be started next: stay with the default
         if (!loader::ClearOneShot()) return Result(false, "can't cancel the start of that system");
+        bootfiles::UndoBootLoader();
         state_.active = state_.default_slot;
         publishUpdateState();
     }

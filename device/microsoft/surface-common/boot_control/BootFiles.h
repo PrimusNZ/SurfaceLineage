@@ -32,13 +32,28 @@ bool WriteFileSafely(const std::string& path, const std::string& content);
 // Writes the boot entries of a copy that has a signed boot file. The EFI partition must be mounted.
 bool WriteSignedEntries(int slot);
 
-// Moves an installed tablet to the boot loader for Secure Boot and to the signed boot file, once an
-// update has brought them. The next restart tries both once: BootNext starts shim from its own folder,
-// and a one-time boot entry starts the signed boot file. If Android starts fully that way, they replace
-// the old boot loader and entries. If not, the next restart uses the old ones, which haven't changed.
-// Call it when the running copy is the default, has started fully, and no update waits for a restart.
-void MoveToSignedBoot(int slot);
-// Whether this start is that one-time try
+// Installs the boot loader (shim and systemd-boot) that came with a copy, if it's another one, so that the
+// restart into an update uses it. The EFI partition must be mounted.
+//
+// A system only runs with the boot loader that it came with. The replaced one stays as the next choice in the
+// firmware's boot list until the update has started fully. If the update fails, whether in the boot loader
+// or in Android, both go back.
+bool InstallBootLoader(int slot);
+// Puts the replaced boot loader back, when the update is cancelled or has failed
+void UndoBootLoader();
+// The same, but only if the installed boot loader belongs to another copy than this one. Returns whether it
+// was put back.
+bool RemoveOtherBootLoader(int slot);
+
+// Checks the boot loader that started the running copy. Call it when that copy is the default, has started
+// fully, and no update waits for a restart.
+//
+// A tablet from before Secure Boot support first moves to the signed boot files. The next restart tries
+// them once: BootNext starts shim from its own folder, and a one-time boot entry starts the signed boot
+// file. If Android starts fully that way, they replace the old boot loader and entries. If not, the next
+// restart uses the old ones, which haven't changed.
+void CheckBootLoader(int slot);
+// Whether this start is that one-time try of the signed boot files
 bool TryingSignedBoot();
 
 }  // namespace bootfiles

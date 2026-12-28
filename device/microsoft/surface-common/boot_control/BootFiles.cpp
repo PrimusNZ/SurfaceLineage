@@ -8,6 +8,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include <cerrno>
 #include <filesystem>
 #include <iterator>
 #include <system_error>
@@ -30,6 +31,11 @@ constexpr char kTrialEntry[] = "surfacelineage-trial.conf";
 constexpr char kTrialFolder[] = "/EFI/surfacelineage";  // shim here until it has started once
 constexpr char kTrialShim[] = "\\EFI\\surfacelineage\\shimx64.efi";
 constexpr int kMaxTries = 2;  // for each build
+constexpr char kPreviousFolder[] = "/EFI/surfacelineage-previous";  // the replaced boot loader
+constexpr char kPreviousShim[] = "\\EFI\\surfacelineage-previous\\shimx64.efi";
+// This file is there while an update's boot loader is installed but the update hasn't started fully yet. It
+// holds the letter of the update's copy.
+constexpr char kUnproven[] = "/surfacelineage/loader-unproven";
 
 std::string SignedEntry(int slot, int variant, const std::string& title) {
     // An entry chooses the boot options inside the signed boot file by their number, see
@@ -81,6 +87,112 @@ bool CountTry(const std::string& file) {
     return WriteFileSafely(file, build + " " + std::to_string(tries + 1) + "\n");
 }
 
+// Copies shim, its key manager and systemd-boot. shim is last, because it needs the others.
+bool CopyBootLoader(const std::string& from, const char* from_shim, const std::string& to,
+                    const char* to_shim) {
+    if (!Copy(from + "mmx64.efi", to + "mmx64.efi") || !Copy(from + "grubx64.efi", to + "grubx64.efi")) {
+        return false;
+    }
+    sync();
+    if (!Copy(from + from_shim, to + to_shim)) return false;
+    sync();
+    return true;
+}
+
+// Whether a copy came with a boot loader and a signed boot file
+bool HasBootLoader(const std::string& files) {
+    for (const char* name : {kSignedFile, "shimx64.efi", "mmx64.efi", "grubx64.efi", "secureboot.cer"}) {
+        if (!Exists(files + name)) return false;
+    }
+    return true;
+}
+
+bool SameContent(const std::string& a, const std::string& b) {
+    std::string content_a, content_b;
+    return ReadFileToString(a, &content_a) && ReadFileToString(b, &content_b) && content_a == content_b;
+}
+
+// Whether the tablet starts from the signed boot files. The trial folder is only there until the move to
+// them is finished.
+bool HasSignedBoot() {
+    const std::string esp = kEsp;
+    return Exists(esp + "/EFI/BOOT/grubx64.efi") && !Exists(esp + kTrialFolder);
+}
+
+bool RestorePrevious() {
+    const std::string esp = kEsp;
+    if (!CopyBootLoader(esp + kPreviousFolder + "/", "shimx64.efi", esp + "/EFI/BOOT/", "BOOTX64.EFI")) {
+        return false;
+    }
+    if (unlink((esp + kUnproven).c_str()) != 0 && errno != ENOENT) {
+        PLOG(ERROR) << "can't delete " << kUnproven;
+        return false;
+    }
+    sync();
+    return true;
+}
+
+// After a full start
+void ConfirmBootLoader() {
+    const std::string esp = kEsp;
+    if (loader::StartedFromPrevious()) {
+        LOG(ERROR) << "the boot loader didn't start; repairing it from the fallback";
+        RestorePrevious();
+    } else if (Exists(esp + kUnproven)) {
+        LOG(INFO) << "the update's boot loader works";
+        unlink((esp + kUnproven).c_str());
+        sync();
+        // From now on the fallback is this version's too: the old one only belongs to the old system
+        CopyBootLoader(esp + "/EFI/BOOT/", "BOOTX64.EFI", esp + kPreviousFolder + "/", "shimx64.efi");
+    }
+}
+
+// Tries the signed boot files on a tablet from before Secure Boot support, or installs them if that worked
+void MoveToSignedBoot(int slot, const std::string& files) {
+    const std::string esp = kEsp;
+    const std::string boot = esp + "/EFI/BOOT/";
+    const std::string trial = esp + kTrialFolder;
+    const std::string trial_entry = esp + "/loader/entries/" + kTrialEntry;
+
+    if (loader::StartedThroughShim() && loader::StartedFromSignedFile()) {
+        // It works on this tablet: use it from now on
+        if (!WriteSignedEntries(slot) ||
+            (!Exists(boot + "BOOTX64.OLD") && !Copy(boot + "BOOTX64.EFI", boot + "BOOTX64.OLD")) ||
+            !Copy(files + "secureboot.cer", esp + "/surfacelineage.cer") ||
+            !CopyBootLoader(files, "shimx64.efi", boot, "BOOTX64.EFI")) {
+            return;
+        }
+        std::error_code error;
+        std::filesystem::remove(trial_entry, error);
+        std::filesystem::remove_all(trial, error);
+        sync();
+        loader::RemoveBootNext();
+        LOG(INFO) << "this tablet now starts from the signed boot file, and is ready for Secure Boot";
+        return;
+    }
+
+    mkdir(trial.c_str(), 0700);
+    if (!CountTry(trial + "/tries")) {
+        LOG(ERROR) << "starting from the signed boot file didn't work; keeping the old boot loader";
+        loader::RemoveBootNext();
+        return;
+    }
+    loader::Partition partition;
+    if (!Copy(files + "shimx64.efi", trial + "/shimx64.efi") ||
+        !Copy(files + "mmx64.efi", trial + "/mmx64.efi") ||
+        !Copy(files + "grubx64.efi", trial + "/grubx64.efi") ||
+        !WriteFileSafely(trial_entry, SignedEntry(slot, 0, "SurfaceLineage")) || !EspPartition(&partition)) {
+        return;
+    }
+    sync();
+    if (!loader::SetBootNext(partition, kTrialShim)) return;
+    if (!loader::SetOneShot(kTrialEntry)) {
+        loader::RemoveBootNext();
+        return;
+    }
+    LOG(INFO) << "the next restart tries the signed boot file";
+}
+
 }  // namespace
 
 Mount::Mount(const std::string& partition, const char* path, unsigned long flags) : path_(path) {
@@ -120,61 +232,73 @@ bool WriteSignedEntries(int slot) {
 
 bool TryingSignedBoot() { return loader::SelectedEntry() == kTrialEntry; }
 
-void MoveToSignedBoot(int slot) {
-    Mount mounted("EFI", kEsp, 0);
-    if (!mounted) return;
+bool InstallBootLoader(int slot) {
     const std::string esp = kEsp;
     const std::string files = esp + "/surfacelineage/" + Letter(slot) + "/";
     const std::string boot = esp + "/EFI/BOOT/";
-    const std::string trial = esp + kTrialFolder;
-    const std::string trial_entry = esp + "/loader/entries/" + kTrialEntry;
+    const std::string previous = esp + kPreviousFolder + "/";
+    if (!HasSignedBoot() || !HasBootLoader(files)) return true;
 
-    // The trial folder is only there until the move is finished
-    if (Exists(boot + "grubx64.efi") && !Exists(trial)) return;
-    for (const char* name : {kSignedFile, "shimx64.efi", "mmx64.efi", "grubx64.efi", "secureboot.cer"}) {
-        if (!Exists(files + name)) return;
+    std::string certificate;
+    if (!ReadFileToString(files + "secureboot.cer", &certificate)) return false;
+    if (loader::SecureBootOn() && !loader::KeyEnrolled(certificate)) {
+        LOG(ERROR) << "Secure Boot is on, and this tablet hasn't accepted the update's key: it couldn't start";
+        return false;
     }
-
-    if (loader::StartedThroughShim() && loader::StartedFromSignedFile()) {
-        // It works on this tablet: use it from now on. shim is last, because it needs the others.
-        if (!WriteSignedEntries(slot) || !Copy(files + "secureboot.cer", esp + "/surfacelineage.cer") ||
-            !Copy(files + "mmx64.efi", boot + "mmx64.efi") ||
-            !Copy(files + "grubx64.efi", boot + "grubx64.efi") ||
-            (!Exists(boot + "BOOTX64.OLD") && !Copy(boot + "BOOTX64.EFI", boot + "BOOTX64.OLD"))) {
-            return;
+    if (!SameContent(files + "secureboot.cer", esp + "/surfacelineage.cer") &&
+        !Copy(files + "secureboot.cer", esp + "/surfacelineage.cer")) {
+        return false;
+    }
+    if (SameContent(files + "shimx64.efi", boot + "BOOTX64.EFI") &&
+        SameContent(files + "mmx64.efi", boot + "mmx64.efi") &&
+        SameContent(files + "grubx64.efi", boot + "grubx64.efi")) {
+        return true;
+    }
+    // Only keep the running system's
+    if (!Exists(esp + kUnproven)) {
+        mkdir(previous.c_str(), 0700);
+        if (!CopyBootLoader(boot, "BOOTX64.EFI", previous, "shimx64.efi")) return false;
+        loader::Partition partition;
+        if (!EspPartition(&partition) || !loader::SetPrevious(partition, kPreviousShim)) {
+            LOG(WARNING) << "the previous boot loader isn't in the firmware's boot list";
         }
-        sync();
-        if (!Copy(files + "shimx64.efi", boot + "BOOTX64.EFI")) return;
-        sync();
-        std::error_code error;
-        std::filesystem::remove(trial_entry, error);
-        std::filesystem::remove_all(trial, error);
-        sync();
-        loader::RemoveBootNext();
-        LOG(INFO) << "this tablet now starts from the signed boot file, and is ready for Secure Boot";
-        return;
     }
-
-    mkdir(trial.c_str(), 0700);
-    if (!CountTry(trial + "/tries")) {
-        LOG(ERROR) << "starting from the signed boot file didn't work; keeping the old boot loader";
-        loader::RemoveBootNext();
-        return;
-    }
-    loader::Partition partition;
-    if (!Copy(files + "shimx64.efi", trial + "/shimx64.efi") ||
-        !Copy(files + "mmx64.efi", trial + "/mmx64.efi") ||
-        !Copy(files + "grubx64.efi", trial + "/grubx64.efi") ||
-        !WriteFileSafely(trial_entry, SignedEntry(slot, 0, "SurfaceLineage")) || !EspPartition(&partition)) {
-        return;
-    }
+    if (!WriteFileSafely(esp + kUnproven, Letter(slot))) return false;
     sync();
-    if (!loader::SetBootNext(partition, kTrialShim)) return;
-    if (!loader::SetOneShot(kTrialEntry)) {
-        loader::RemoveBootNext();
-        return;
+    if (!CopyBootLoader(files, "shimx64.efi", boot, "BOOTX64.EFI")) {
+        RestorePrevious();
+        return false;
     }
-    LOG(INFO) << "the next restart tries the signed boot file";
+    LOG(INFO) << "installed the boot loader of " << kSuffixes[slot];
+    return true;
+}
+
+void UndoBootLoader() {
+    Mount mounted("EFI", kEsp, 0);
+    if (mounted && Exists(std::string(kEsp) + kUnproven) && RestorePrevious()) {
+        LOG(INFO) << "put the previous boot loader back";
+    }
+}
+
+bool RemoveOtherBootLoader(int slot) {
+    Mount mounted("EFI", kEsp, 0);
+    std::string owner;
+    if (!mounted || !ReadFileToString(std::string(kEsp) + kUnproven, &owner) || owner == Letter(slot)) {
+        return false;
+    }
+    LOG(ERROR) << "the installed boot loader belongs to an update that didn't start; putting the old one back";
+    return RestorePrevious();
+}
+
+void CheckBootLoader(int slot) {
+    Mount mounted("EFI", kEsp, 0);
+    if (!mounted) return;
+    const std::string files = std::string(kEsp) + "/surfacelineage/" + Letter(slot) + "/";
+    if (HasSignedBoot()) {
+        ConfirmBootLoader();
+    } else if (HasBootLoader(files)) {
+        MoveToSignedBoot(slot, files);
+    }
 }
 
 }  // namespace bootfiles

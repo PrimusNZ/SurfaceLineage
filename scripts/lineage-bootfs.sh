@@ -117,7 +117,15 @@ printf 'ID=surfacelineage\nNAME=SurfaceLineage\nPRETTY_NAME=SurfaceLineage\n' > 
 ukify linuxx64.efi.stub --linux="$P/kernel" --initrd="$W/initramfs-uki.img" --os-release="@$W/os-release" \
   "${FIRST[@]}" "${PROFILES[@]}" --output="$W/system-unsigned.efi"
 sign "$W/system-unsigned.efi" "$W/system.efi"
-sign "$TOOLS/systemd-bootx64.efi" "$W/grubx64.efi"
+# A signature contains the time, and tablets replace their boot loader when the file differs. So sign
+# systemd-boot once, and use that file until systemd-boot or the key changes.
+BOOT="$TOOLS/signed-systemd-boot-$(cat "$TOOLS/systemd-bootx64.efi" "$KEYS/secureboot.crt" | sha256sum | cut -c1-16).efi"
+if ! "$TOOLS/root/usr/bin/sbverify" --cert "$KEYS/secureboot.crt" "$BOOT" >/dev/null 2>&1; then
+  sign "$TOOLS/systemd-bootx64.efi" "$W/grubx64.efi"
+  cp "$W/grubx64.efi" "$BOOT.new"
+  mv "$BOOT.new" "$BOOT"
+fi
+cp "$BOOT" "$W/grubx64.efi"
 openssl x509 -in "$KEYS/secureboot.crt" -outform DER -out "$W/secureboot.cer"
 
 # The same as separate files
