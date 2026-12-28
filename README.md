@@ -74,7 +74,7 @@ Each device's page lists its hardware, what works and any known issues.
 | Pen | ❔ | ❔ |
 | Dock and HDMI/DisplayPort audio | ❔ | ❔ |
 | Screen recording | ❌ | ❔ |
-| Secure Boot | ✅ | ❔ |
+| Secure Boot | ✅ | ✅ |
 | Suspend | ❌ | ❌ |
 
 ✅ working, ❌ not working, ❔ not tested yet. SurfaceLineage also runs from a USB stick without installing it.
@@ -259,9 +259,8 @@ as long as the tablet is on.
 Secure Boot is optional: with it off, everything works the same, and there is nothing to set up. With it on,
 the tablet only starts boot files that are signed with your Secure Boot key and haven't been changed.
 
-You need a keyboard, such as a Type Cover or a USB keyboard. The tablet has to be ready first: a stick or an
-installation made with this version is ready. A tablet that is updated from an older version gets ready by
-itself: install the update, let Android start, restart once more, and let it start fully again.
+You need a keyboard for the key screens: a Type Cover, a USB keyboard or, on the Surface Pro 4, the on-screen
+keyboard.
 
 1. In the Surface's UEFI settings (hold Volume Up while pressing Power), turn Secure Boot on. Choose the
    option that allows Microsoft **and** third-party certificates.
@@ -280,12 +279,6 @@ without asking. If the tablet doesn't start, turn Secure Boot off again: nothing
 - **What isn't covered:** Android's system partitions and root access. Shim also trusts Ubuntu's own key,
   because it is Ubuntu's build. Someone holding the tablet can turn Secure Boot off or accept another key, so
   set a UEFI password as well.
-- **How a tablet moves over:** after the update, the next restart tries shim and `system.efi` once. Only if
-  Android starts fully do they replace the old boot loader, which is kept as `EFI/BOOT/BOOTX64.OLD`. If it
-  doesn't start within 5 minutes, or not at all, the following restart uses the old one. It is tried twice for
-  each build.
-- **Going back to an older copy:** the tablet keeps the previous version as a second copy. If that version is from
-  before Secure Boot support, its start-up files aren't signed, so turn Secure Boot off to go back to it.
 - The kernel test image isn't signed: turn Secure Boot off to use it.
 
 ### Installing to the internal drive
