@@ -1,0 +1,117 @@
+diff --git a/IdleMaint.cpp b/IdleMaint.cpp
+index f8096b5..8f516a6 100644
+--- a/IdleMaint.cpp
++++ b/IdleMaint.cpp
+@@ -30,6 +30,7 @@
+ #include <android-base/logging.h>
+ #include <android-base/stringprintf.h>
+ #include <android-base/strings.h>
++#include <android-base/unique_fd.h>
+ #include <android/binder_manager.h>
+ #include <fs_mgr.h>
+ #include <private/android_filesystem_config.h>
+@@ -37,6 +38,9 @@
+ 
+ #include <dirent.h>
+ #include <fcntl.h>
++#include <scsi/sg.h>
++#include <string.h>
++#include <sys/ioctl.h>
+ #include <sys/mount.h>
+ #include <sys/stat.h>
+ #include <sys/types.h>
+@@ -405,6 +409,84 @@ int AbortIdleMaint(const android::sp<android::os::IVoldTaskListener>& listener)
+     return android::OK;
+ }
+ 
++// SurfaceLineage: SATA drives (such as the Surface Pro 3's) report their wear over ATA, not in sysfs.
++// Read one 512-byte sector of ATA data with ATA PASS-THROUGH (16). The kernel only passes ATA
++// commands through for callers with CAP_SYS_RAWIO, so this fails cleanly where vold lacks it.
++static bool AtaReadSector(int fd, bool ext, uint8_t command, uint8_t features, uint32_t lba,
++                          uint8_t (&data)[512]) {
++    uint8_t cdb[16] = {};
++    cdb[0] = 0x85;                      // ATA PASS-THROUGH (16)
++    cdb[1] = (4 << 1) | (ext ? 1 : 0);  // PIO data-in, 48-bit command when ext
++    cdb[2] = 0x0e;                      // from the device, in 512-byte blocks given by sector count
++    cdb[4] = features;
++    cdb[6] = 1;  // one sector
++    cdb[8] = lba & 0xff;
++    cdb[10] = (lba >> 8) & 0xff;
++    cdb[12] = (lba >> 16) & 0xff;
++    cdb[14] = command;
++
++    uint8_t sense[32] = {};
++    sg_io_hdr_t hdr = {};
++    hdr.interface_id = 'S';
++    hdr.dxfer_direction = SG_DXFER_FROM_DEV;
++    hdr.cmd_len = sizeof(cdb);
++    hdr.cmdp = cdb;
++    hdr.mx_sb_len = sizeof(sense);
++    hdr.sbp = sense;
++    hdr.dxfer_len = sizeof(data);
++    hdr.dxferp = data;
++    hdr.timeout = 5000;  // ms
++
++    memset(data, 0, sizeof(data));
++    if (ioctl(fd, SG_IO, &hdr) != 0) {
++        PLOG(WARNING) << "ATA command 0x" << std::hex << +command << " failed";
++        return false;
++    }
++    if ((hdr.info & SG_INFO_OK_MASK) != SG_INFO_OK) {
++        LOG(WARNING) << "ATA command 0x" << std::hex << +command << " rejected, status 0x"
++                     << +hdr.status;
++        return false;
++    }
++    return true;
++}
++
++// Percentage of the drive's rated endurance used (0..255, over 100 once it has passed its rating),
++// or -1 when the drive doesn't say.
++static int32_t GetSataStorageLifeTime(const std::string& blk_device) {
++    android::base::unique_fd fd(open(blk_device.c_str(), O_RDONLY | O_CLOEXEC));
++    if (fd < 0) {
++        PLOG(ERROR) << "Failed to open " << blk_device;
++        return -1;
++    }
++
++    uint8_t data[512];
++    // Device Statistics log (04h), Solid State Device Statistics page (07h): the Percentage Used
++    // Endurance Indicator, read with READ LOG EXT.
++    if (AtaReadSector(fd, true, 0x2f, 0, 0x04 | (0x07 << 8), data) && data[2] == 0x07) {
++        uint64_t stat = 0;
++        for (int i = 7; i >= 0; i--) stat = (stat << 8) | data[8 + i];
++        const bool supported = stat & (1ULL << 63);
++        const bool valid = stat & (1ULL << 62);
++        if (supported && valid) return stat & 0xff;
++    }
++
++    // Older drives: the normalised value (100 when new) of a vendor wear attribute in the SMART
++    // data, read with SMART READ DATA.
++    if (AtaReadSector(fd, false, 0xb0, 0xd0, 0xc24f00, data)) {
++        // SSD life left, media wearout indicator, wear levelling count, lifetime remaining.
++        for (int id : {231, 233, 177, 202}) {
++            for (int i = 0; i < 30; i++) {
++                const uint8_t* attr = data + 2 + i * 12;
++                if (attr[0] != id) continue;
++                const uint8_t value = attr[3];
++                if (value >= 1 && value <= 100) return 100 - value;
++            }
++        }
++    }
++    LOG(INFO) << blk_device << " doesn't report its wear";
++    return -1;
++}
++
+ int32_t GetStorageLifeTimeDirect() {
+     android::fs_mgr::FstabEntry* entry =
+             android::fs_mgr::GetEntryForMountPoint(&fstab_default, DATA_MNT_POINT);
+@@ -424,6 +506,9 @@ int32_t GetStorageLifeTimeDirect() {
+         // failure.
+         return GetNvmeStorageLifeTime(real_path);
+     }
++    if (Basename(real_path).starts_with("sd")) {
++        return GetSataStorageLifeTime(real_path);
++    }
+     return -1;
+ }
+ 

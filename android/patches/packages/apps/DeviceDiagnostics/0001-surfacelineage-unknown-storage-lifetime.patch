@@ -1,0 +1,25 @@
+diff --git a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/StorageActivity.kt b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/StorageActivity.kt
+index 015bce4..8c9622b 100644
+--- a/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/StorageActivity.kt
++++ b/DeviceDiagnosticsLib/src/main/java/com/android/devicediagnostics/StorageActivity.kt
+@@ -36,7 +36,8 @@ class StorageInfoFragment(private var diagnostics: StorageInfo) : PreferenceFrag
+ 
+         findPreference<StorageHealthPreference>("health")!!.also {
+             it.diagnostics = diagnostics
+-            if (diagnostics.usefulLifetimeRemaining != -1) {
++            if (diagnostics.hasUsefulLifetimeRemaining() &&
++                    diagnostics.usefulLifetimeRemaining != -1) {
+                 val locale = getDefaultLocale(activity!!)
+                 val percent = diagnostics.usefulLifetimeRemaining / 100.0f
+                 val percentString = NumberFormat.getPercentInstance(locale).format(percent)
+@@ -68,7 +69,9 @@ class StorageHealthPreference(context: Context, attrs: AttributeSet) :
+     var diagnostics: StorageInfo = StorageInfo.getDefaultInstance()
+ 
+     override fun getSummary(): CharSequence? {
+-        if (diagnostics.usefulLifetimeRemaining == -1) {
++        // An unknown lifetime isn't stored at all, and reads back as 0 rather than -1
++        if (!diagnostics.hasUsefulLifetimeRemaining() ||
++                diagnostics.usefulLifetimeRemaining == -1) {
+             return context.getString(R.string.unavailable)
+         }
+         return diagnostics.usefulLifetimeRemaining.toString() + "%"

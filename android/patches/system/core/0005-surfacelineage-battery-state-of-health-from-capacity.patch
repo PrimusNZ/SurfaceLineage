@@ -1,0 +1,45 @@
+diff --git a/healthd/BatteryMonitor.cpp b/healthd/BatteryMonitor.cpp
+index a17de0e..a9153d8 100644
+--- a/healthd/BatteryMonitor.cpp
++++ b/healthd/BatteryMonitor.cpp
+@@ -445,6 +445,15 @@ static bool isScopedPowerSupply(const char* name) {
+     return (readFromFile(path, &scope).ok() && scope == kScopeDevice);
+ }
+ 
++// SurfaceLineage: batteries such as the Surface's (ACPI) don't report their state of health. Work it
++// out from how much the battery holds when full now against what it held new; -1 when unknown.
++static int stateOfHealthFromCapacity(int fullChargeUah, int designCapacityUah) {
++    if (fullChargeUah <= 0 || designCapacityUah <= 0) return -1;
++    int64_t percent = (static_cast<int64_t>(fullChargeUah) * 100 + designCapacityUah / 2) /
++                      designCapacityUah;
++    return static_cast<int>(std::clamp<int64_t>(percent, 0, 100));
++}
++
+ static BatteryHealthData* ensureBatteryHealthData(HealthInfo* info) {
+     if (!info->batteryHealthData.has_value()) {
+         return &info->batteryHealthData.emplace();
+@@ -522,8 +531,13 @@ void BatteryMonitor::updateValues(void) {
+     mBatteryHealthStatus = tryGetIntField(mHealthdConfig->batteryHealthStatusPath).value_or(0);
+ 
+     if (auto res = tryGetIntField(mHealthdConfig->batteryStateOfHealthPath);
+-        res.ok() || res.error().code() != ENOENT)
++        res.ok() || res.error().code() != ENOENT) {
+         ensureBatteryHealthData(mHealthInfo.get())->batteryStateOfHealth = res.value_or(0);
++    } else if (int soh = stateOfHealthFromCapacity(mHealthInfo->batteryFullChargeUah,
++                                                   mHealthInfo->batteryFullChargeDesignCapacityUah);
++               soh >= 0) {
++        ensureBatteryHealthData(mHealthInfo.get())->batteryStateOfHealth = soh;
++    }
+ 
+     if (auto res = tryGetIntField<int64_t>(mHealthdConfig->batteryManufacturingDatePath);
+         res.ok() || res.error().code() != ENOENT)
+@@ -781,6 +795,9 @@ int BatteryMonitor::getBatteryHealthData(int id) {
+         case BATTERY_PROP_FIRST_USAGE_DATE:
+             return tryGetIntField(mHealthdConfig->batteryFirstUsageDatePath).value_or(0);
+         case BATTERY_PROP_STATE_OF_HEALTH:
++            if (mHealthdConfig->batteryStateOfHealthPath.empty())
++                return stateOfHealthFromCapacity(getFullChargeUah(),
++                                                 getFullChargeDesignCapacityUah());
+             return tryGetIntField(mHealthdConfig->batteryStateOfHealthPath).value_or(0);
+         case BATTERY_PROP_PART_STATUS:
+             return static_cast<int>(BatteryPartStatus::UNSUPPORTED);

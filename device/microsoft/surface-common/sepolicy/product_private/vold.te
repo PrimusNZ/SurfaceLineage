@@ -1,0 +1,8 @@
+# How worn the internal drive is, for Device diagnostics (StorageManager's remaining lifetime).
+# NVMe drives answer an admin command; SATA drives answer ATA commands sent with SG_IO, which the
+# kernel only allows with CAP_SYS_RAWIO. Android allows that capability on debug builds only, so a
+# user build shows a SATA drive's wear as unknown.
+allowxperm vold userdata_block_device:blk_file ioctl { NVME_IOCTL_ADMIN_CMD SG_IO };
+userdebug_or_eng(`
+  allow vold self:capability sys_rawio;
+')
