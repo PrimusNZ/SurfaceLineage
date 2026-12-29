@@ -5,6 +5,11 @@ New updates are labelled unstable: only tablets that opted in to unstable update
 Label an update stable once it has been tested, and every tablet is offered it.
 The newest 5 stable and 5 unstable updates are kept. Older ones leave the list and their zips are deleted.
 
+Each stable update has a USB image to go with it, in usb/ next to the list: <zip name>.img.xz and its
+.sha256. Labelling an update stable makes it from the build files in the tree, so do that before the next
+build replaces them; the label is refused if they belong to another build. Unstable updates have no image:
+when an update is deleted or labelled unstable, its image is deleted too.
+
 Each update has a change log for its channel, which the Updater app shows:
   unstable   what changed since the previous update, tested or not: "Test camera support"
   stable     what changed since the last stable update, only what is confirmed to work:
@@ -24,6 +29,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 
@@ -32,6 +38,9 @@ KEEP = 5  # updates per channel
 LIST = "updates-signed.json"
 # The names scripts/lineage-ota.sh gives updates: no other file is ever deleted
 UPDATE_ZIP = re.compile(r"surfacelineage-[^-]+-\d{8}-\d{4}\.zip")
+USB = "usb"  # the USB images of the stable updates, in the list's folder
+USB_IMAGE = re.compile(r"(surfacelineage-[^-]+-\d{8}-\d{4})\.img\.xz(\.sha256)?")
+REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 
 def load(folder):
@@ -83,6 +92,50 @@ def newest(updates):
     return [u for u in updates if u in kept]
 
 
+def image(update):
+    """The name of an update's USB image."""
+    return update["files"][0]["filename"].removesuffix(".zip") + ".img.xz"
+
+
+def tree_build():
+    """The build time (ro.build.date.utc) of the build files in the tree, or None."""
+    tree = os.environ.get("LINEAGE_DIR", os.path.join(REPO, "..", "lineage"))
+    product = os.environ.get("PRODUCT_OUT", os.path.join(tree, "out", "target", "product", "surface"))
+    try:
+        with open(os.path.join(product, "system", "build.prop")) as f:
+            for line in f:
+                if line.startswith("ro.build.date.utc="):
+                    return int(line.split("=", 1)[1])
+    except (FileNotFoundError, ValueError):
+        pass
+    return None
+
+
+def check_image(folder, update):
+    """Exits unless the update has a USB image or the tree still has its build files to make one."""
+    if os.path.exists(os.path.join(folder, USB, image(update))):
+        return
+    stamp = tree_build()
+    if stamp != update["datetime"]:
+        found = time.strftime("%Y%m%d-%H%M", time.localtime(stamp)) if stamp else "none"
+        sys.exit(f"{update['files'][0]['filename']} has no USB image, and the build files in the tree are not "
+                 f"its own (they are from build {found}), so it can't be made: nothing changed")
+
+
+def make_image(folder, update):
+    """Makes the update's USB image from the build files in the tree, unless it has one."""
+    xz = os.path.join(folder, USB, image(update))
+    if os.path.exists(xz):
+        return
+    raw = os.path.join(REPO, "out", "android", f"surfacelineage-{build(update)}.img")
+    print(f"making  {os.path.join(USB, image(update))}")
+    subprocess.run([os.path.join(REPO, "scripts", "lineage-image.sh"), raw], check=True)
+    try:
+        subprocess.run([os.path.join(REPO, "scripts", "image-compress.sh"), raw, xz], check=True)
+    finally:
+        os.remove(raw)
+
+
 def save(folder, updates):
     """Writes the list with the updates to keep, deletes the zips of all others, and returns the updates."""
     updates = newest(updates)
@@ -100,6 +153,13 @@ def save(folder, updates):
         if UPDATE_ZIP.fullmatch(name) and name not in listed:
             os.remove(os.path.join(folder, name))
             print(f"deleted   {name}")
+    stable = {image(u) for u in updates if u["channel"] == "stable"}
+    usb = os.path.join(folder, USB)
+    for name in sorted(os.listdir(usb)) if os.path.isdir(usb) else []:
+        match = USB_IMAGE.fullmatch(name)
+        if match and match[1] + ".img.xz" not in stable:
+            os.remove(os.path.join(usb, name))
+            print(f"deleted   {os.path.join(USB, name)}")
     return updates
 
 
@@ -136,6 +196,9 @@ def main():
                 for number, line in since_stable(updates, chosen[0]):
                     print(f"  {number}  {line}")
             sys.exit(1)
+        if args.channel == "stable":
+            check_image(args.dir, chosen[0])
+            make_image(args.dir, chosen[0])
         updates = save(args.dir, updates)
     for update in updates:
         built = time.strftime("%Y-%m-%d %H:%M", time.localtime(update["datetime"]))

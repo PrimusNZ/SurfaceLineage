@@ -343,6 +343,12 @@ on the tablet. **Channel** in the panel says whether that version is stable or u
 The folder keeps the newest 5 stable and 5 unstable updates. When a new update or a changed label makes
 more than that, the oldest leave the list and their zips are deleted.
 
+Every stable update has a USB image to go with it, in `out/ota/usb`: `<update name>.img.xz` and its
+`.sha256`, to write to a stick for a new install. `scripts/ota_channel.py stable` makes it from the build
+files in the tree, so label an update stable before the next build replaces them. If they belong to another
+build, the label is refused. Unstable updates have no USB image. When an update is deleted or labelled
+unstable, its image is deleted too.
+
 Updates are signed with your key, so a changed update, or one made by anyone else, is refused. Use `https://`
 for anything outside your own network, so that nobody can see or block your updates.
 
