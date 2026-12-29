@@ -13,7 +13,7 @@ modalias_handling enabled
 /dev/media*               0660   system     camera
 /dev/v4l-subdev*          0660   system     camera
 
-# IIO sensors (HID sensor hub): the sensor HAL reads and enables them through sysfs
+# IIO sensors (HID sensor hub): the sensor HAL turns on their buffers through sysfs
 /sys/bus/iio/devices/iio:device* buffer/enable            0664 system system
 /sys/bus/iio/devices/iio:device* buffer/length            0664 system system
 /sys/bus/iio/devices/iio:device* scan_elements/*_en       0664 system system

@@ -1,6 +1,6 @@
 /*
  * SurfaceLineage: sensors backed by Linux IIO devices (the Surface HID sensor hub:
- * hid-sensor-accel-3d, hid-sensor-gyro-3d, hid-sensor-als).
+ * hid-sensor-accel-3d, hid-sensor-gyro-3d, hid-sensor-als), streamed from each device's IIO buffer.
  * SPDX-License-Identifier: Apache-2.0
  */
 #pragma once

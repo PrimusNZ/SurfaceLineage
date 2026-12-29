@@ -89,6 +89,13 @@ PRODUCT_COPY_FILES += \
 # ------------------------------------------------------------------ sensors (IIO: HID sensor hub)
 PRODUCT_PACKAGES += android.hardware.sensors-service.surface
 
+# ------------------------------------------------------------------ display brightness
+# One file per Surface panel, picked by the screen's ID: brightness levels in nits and the
+# automatic brightness curve. A panel without a file uses the curve in the framework overlay.
+PRODUCT_COPY_FILES += \
+    $(foreach f,$(notdir $(wildcard device/microsoft/surface-common/displayconfig/display_id_*.xml)),\
+        device/microsoft/surface-common/displayconfig/$(f):$(TARGET_COPY_OUT_VENDOR)/etc/displayconfig/$(f))
+
 # ------------------------------------------------------------------ navigation
 # Always show the 3-button navigation bar (no hardware navigation keys; also with the Type Cover)
 PRODUCT_PRODUCT_PROPERTIES += qemu.hw.mainkeys=0

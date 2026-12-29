@@ -1,4 +1,7 @@
-# IIO sensors (HID sensor hub): sysfs channels under /sys/bus/iio/devices
+# IIO sensors (HID sensor hub): sysfs channels under /sys/bus/iio/devices. The HAL also turns on
+# each device's buffer (buffer/enable, scan_elements/*_en, trigger, sampling frequency; ueventd
+# makes those writable by system) and reads the streamed records from /dev/iio:deviceN.
 allow hal_sensors_default sysfs:dir r_dir_perms;
-allow hal_sensors_default sysfs:file r_file_perms;
+allow hal_sensors_default sysfs:file rw_file_perms;
 allow hal_sensors_default sysfs:lnk_file read;
+allow hal_sensors_default iio_device:chr_file r_file_perms;

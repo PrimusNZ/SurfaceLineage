@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Surface Pro 3 (Samsung 120QL01-001): brightness value (0-1, as Android passes it to the display) to screen light.
+     The backlight driver turns the value into a backlight level with the HLG curve and
+     a 2.5% floor (about 10 nits); light is taken as linear in the backlight level, 390 nits at full. -->
+<displayConfiguration>
+    <name>Surface Pro 3 (Samsung 120QL01-001)</name>
+    <screenBrightnessMap>
+        <point><value>0.00021</value><nits>9.8</nits></point>
+        <point><value>0.00050</value><nits>15.1</nits></point>
+        <point><value>0.00100</value><nits>21.4</nits></point>
+        <point><value>0.00200</value><nits>30.2</nits></point>
+        <point><value>0.00500</value><nits>47.8</nits></point>
+        <point><value>0.01000</value><nits>67.5</nits></point>
+        <point><value>0.02000</value><nits>95.5</nits></point>
+        <point><value>0.04000</value><nits>135.1</nits></point>
+        <point><value>0.08330</value><nits>195.0</nits></point>
+        <point><value>0.15000</value><nits>247.4</nits></point>
+        <point><value>0.25000</value><nits>288.0</nits></point>
+        <point><value>0.40000</value><nits>323.5</nits></point>
+        <point><value>0.60000</value><nits>353.2</nits></point>
+        <point><value>0.80000</value><nits>374.0</nits></point>
+        <point><value>1.00000</value><nits>390.0</nits></point>
+    </screenBrightnessMap>
+    <screenBrightnessDefault>0.0878</screenBrightnessDefault>
+    <autoBrightness enabled="true">
+        <brighteningLightDebounceMillis>2000</brighteningLightDebounceMillis>
+        <darkeningLightDebounceMillis>4000</darkeningLightDebounceMillis>
+        <!-- Room light (lux) to brightness value; comments give the screen light -->
+        <luxToBrightnessMapping>
+            <map>
+                <point><first>0</first><second>0.00022</second></point> <!-- 10 nits -->
+                <point><first>5</first><second>0.00088</second></point> <!-- 20 nits -->
+                <point><first>20</first><second>0.00351</second></point> <!-- 40 nits -->
+                <point><first>50</first><second>0.01074</second></point> <!-- 70 nits -->
+                <point><first>100</first><second>0.01978</second></point> <!-- 95 nits -->
+                <point><first>200</first><second>0.03704</second></point> <!-- 130 nits -->
+                <point><first>400</first><second>0.06712</second></point> <!-- 175 nits -->
+                <point><first>800</first><second>0.13736</second></point> <!-- 240 nits -->
+                <point><first>1500</first><second>0.33376</second></point> <!-- 310 nits -->
+                <point><first>3000</first><second>0.75661</second></point> <!-- 370 nits -->
+                <point><first>6000</first><second>1.00000</second></point> <!-- 390 nits -->
+            </map>
+        </luxToBrightnessMapping>
+    </autoBrightness>
+    <screenBrightnessRampFastDecrease>0.7047</screenBrightnessRampFastDecrease>
+    <screenBrightnessRampFastIncrease>0.7047</screenBrightnessRampFastIncrease>
+    <screenBrightnessRampSlowDecrease>0.2323</screenBrightnessRampSlowDecrease>
+    <screenBrightnessRampSlowIncrease>0.2323</screenBrightnessRampSlowIncrease>
+    <screenBrightnessRampIncreaseMaxMillis>2000</screenBrightnessRampIncreaseMaxMillis>
+    <screenBrightnessRampDecreaseMaxMillis>4000</screenBrightnessRampDecreaseMaxMillis>
+    <lightSensor><type>android.sensor.light</type><name></name></lightSensor>
+    <ambientLightHorizonLong>10000</ambientLightHorizonLong>
+    <ambientLightHorizonShort>2000</ambientLightHorizonShort>
+    <!-- Change the screen only for a clear change in room light: 10% brighter or 20% darker -->
+    <ambientBrightnessChangeThresholds>
+        <brighteningThresholds><minimum>2</minimum><brightnessThresholdPoints>
+            <brightnessThresholdPoint><threshold>0</threshold><percentage>10</percentage></brightnessThresholdPoint>
+        </brightnessThresholdPoints></brighteningThresholds>
+        <darkeningThresholds><minimum>2</minimum><brightnessThresholdPoints>
+            <brightnessThresholdPoint><threshold>0</threshold><percentage>20</percentage></brightnessThresholdPoint>
+        </brightnessThresholdPoints></darkeningThresholds>
+    </ambientBrightnessChangeThresholds>
+    <displayBrightnessChangeThresholds>
+        <brighteningThresholds><minimum>0.002</minimum><brightnessThresholdPoints>
+            <brightnessThresholdPoint><threshold>0</threshold><percentage>10</percentage></brightnessThresholdPoint>
+        </brightnessThresholdPoints></brighteningThresholds>
+        <darkeningThresholds><minimum>0.002</minimum><brightnessThresholdPoints>
+            <brightnessThresholdPoint><threshold>0</threshold><percentage>10</percentage></brightnessThresholdPoint>
+        </brightnessThresholdPoints></darkeningThresholds>
+    </displayBrightnessChangeThresholds>
+</displayConfiguration>

@@ -31,13 +31,14 @@ namespace sensors {
 
 static constexpr int32_t kDefaultMaxDelayUs = 10 * 1000 * 1000;
 
-Sensor::Sensor(ISensorsEventCallback* callback)
+Sensor::Sensor(ISensorsEventCallback* callback, bool pollThread)
     : mIsEnabled(false),
       mSamplingPeriodNs(0),
       mLastSampleTimeNs(0),
       mCallback(callback),
       mMode(OperationMode::NORMAL) {
-    mRunThread = std::thread(startThread, this);
+    mStopThread = false;
+    if (pollThread) mRunThread = std::thread(startThread, this);
 }
 
 Sensor::~Sensor() {
@@ -45,8 +46,8 @@ Sensor::~Sensor() {
     mStopThread = true;
     mIsEnabled = false;
     mWaitCV.notify_all();
-    lock.release();
-    mRunThread.join();
+    lock.unlock();
+    if (mRunThread.joinable()) mRunThread.join();
 }
 
 const SensorInfo& Sensor::getSensorInfo() const {

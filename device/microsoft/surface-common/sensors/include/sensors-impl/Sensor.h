@@ -43,11 +43,13 @@ class Sensor {
     using MetaDataEventType =
             ::aidl::android::hardware::sensors::Event::EventPayload::MetaData::MetaDataEventType;
 
-    Sensor(ISensorsEventCallback* callback);
+    // SurfaceLineage: pollThread=false leaves out the polling thread, for sensors that run
+    // their own (streamed IIO readings).
+    Sensor(ISensorsEventCallback* callback, bool pollThread = true);
     virtual ~Sensor();
 
     const SensorInfo& getSensorInfo() const;
-    void batch(int64_t samplingPeriodNs);
+    virtual void batch(int64_t samplingPeriodNs);
     virtual void activate(bool enable);
     ndk::ScopedAStatus flush();
 

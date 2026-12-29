@@ -8,7 +8,8 @@
     <!-- User switching off by default; creating a user does not turn it on -->
     <bool name="config_showUserSwitcherByDefault">false</bool>
     <bool name="config_enableUserSwitcherUponUserCreation">false</bool>
-    <!-- Auto-brightness from the ambient light sensor (HID sensor hub ALS) -->
+    <!-- Auto-brightness from the ambient light sensor (HID sensor hub ALS). This curve is used only
+         by a screen without its own file in device/microsoft/surface-common/displayconfig. -->
     <bool name="config_automatic_brightness_available">true</bool>
     <integer-array name="config_autoBrightnessLevels">
         <item>10</item>
@@ -20,6 +21,11 @@
         <item>3000</item>
         <item>6000</item>
     </integer-array>
+    <!-- Lowest brightness for the slider and automatic brightness: the dimmest point of the
+         per-panel files in displayconfig (about 10 nits). Android's own minimum (10/255) would
+         cut off every curve point below about 125 nits. -->
+    <item name="config_screenBrightnessSettingMinimumFloat" format="float" type="dimen">0.00021</item>
+    <item name="config_screenBrightnessSettingMaximumFloat" format="float" type="dimen">1.0</item>
     <!-- One more value than config_autoBrightnessLevels (0-255 backlight) -->
     <integer-array name="config_autoBrightnessLcdBacklightValues">
         <item>20</item>
