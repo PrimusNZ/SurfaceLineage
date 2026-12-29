@@ -344,10 +344,11 @@ The folder keeps the newest 5 stable and 5 unstable updates. When a new update o
 more than that, the oldest leave the list and their zips are deleted.
 
 Every stable update has a USB image to go with it, in `out/ota/usb`: `<update name>.img.xz` and its
-`.sha256`, to write to a stick for a new install. `scripts/ota_channel.py stable` makes it from the build
-files in the tree, so label an update stable before the next build replaces them. If they belong to another
-build, the label is refused. Unstable updates have no USB image. When an update is deleted or labelled
-unstable, its image is deleted too.
+`.sha256`, to write to a stick for a new install. `scripts/lineage-ota.sh` makes the image with each update.
+While the update is unstable, the image waits in `out/usb-pending`, which isn't shared. Labelling the update
+stable moves its image into `out/ota/usb`, and labelling it unstable moves the image back. When an update is
+deleted, its image is deleted too. An update without an image can only be labelled stable while the build
+files in the tree are still its own, because the image is made from them then.
 
 Updates are signed with your key, so a changed update, or one made by anyone else, is refused. Use `https://`
 for anything outside your own network, so that nobody can see or block your updates.

@@ -5,6 +5,8 @@
 # It's labelled unstable, so only tablets that opted in to unstable updates are offered it. Once it's
 # tested, scripts/ota_channel.py stable labels it stable, for every tablet.
 # The newest 5 stable and 5 unstable updates are kept in the folder.
+# It also makes the build's USB image, which waits in usb-pending next to the folder, unshared, until the
+# update is labelled stable (scripts/ota_channel.py).
 # It is a full update, so it installs over any older build that is signed with the same key: the one the
 # build uses, from scripts/make-keys.sh.
 # Usage: scripts/lineage-ota.sh -c "change" [-c "change"]... [out-folder]   (default: out/ota)
@@ -116,7 +118,9 @@ update = {
         "ota_property_files": meta["ota-property-files"].strip(),
     }],
 }
-# The package first, under a temporary name until it's complete: a tablet may check at any time
+# The USB image first, while the build files in the tree are this build's
+ota_channel.make_image(out, update)
+# Then the package, under a temporary name until it's complete: a tablet may check at any time
 path = os.path.join(out, name)
 shutil.copyfile(package, path + ".part")
 os.chmod(path + ".part", 0o644)
