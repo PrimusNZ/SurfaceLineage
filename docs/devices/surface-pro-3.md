@@ -33,7 +33,7 @@ Android yet. A feature stays ❌ until its fix has been tested on the tablet.
 | Battery | ✅ | Working |
 | Device name and maker | ✅ | Working |
 | Automatic time zone | ✅ | Working |
-| Suspend | ❌ | The Wi-Fi driver fails to suspend, so suspend is turned off - See [Suspend](#suspend) |
+| Suspend | ✅ | Working |
 | Dock (USB Ethernet, DisplayPort) | ❔ | Untested |
 | Secure Boot | ✅ | Working |
 | Install to the internal drive | ✅ | Working |
@@ -51,8 +51,12 @@ at 1080x720 is in the code, but has not been tested on the tablet. Screen record
 
 ### Suspend
 
-The Marvell Wi-Fi driver fails every time the tablet tries to suspend, which cancels the suspend. Why it
-fails is not known. To avoid this, `init.surface.rc` holds a wake lock (`surfacelineage_no_suspend`) from
-boot. The screen still turns off and on, but the tablet uses more battery while it is off.
+The tablet is offline while it sleeps, because the Wi-Fi driver disconnects first (`disconnect_on_suspend`
+in `modules.options`). Android reconnects when the tablet wakes, so notifications can be late.
 
-The linux-surface suspend workarounds for this driver cover the Surface Pro 4 and later, not this device.
+The Wi-Fi card's own deep sleep is turned off (`disable_auto_ds` in `modules.options`), because the card can
+stop the tablet from suspending when it is on.
+
+A sleeping tablet uses about 3% of a full battery per hour.
+
+The tablet stays awake when it runs from the USB stick.

@@ -1,3 +1,7 @@
 # Marvell Wi-Fi: disconnect before suspend. Otherwise the card keeps receiving while the tablet is
 # suspended, fills all of its receive buffers and stops answering after waking.
-options mwifiex disconnect_on_suspend=1
+# Also keep the card's own deep sleep off. With it on, the card in the Surface Pro 3 stops confirming
+# that it is ready for suspend, which cancels the suspend. The driver already turns it off for the card
+# in the Surface Pro 4.
+# Options for the same module have to be on one line.
+options mwifiex disconnect_on_suspend=1 disable_auto_ds=1

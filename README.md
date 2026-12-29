@@ -75,7 +75,7 @@ Each device's page lists its hardware, what works and any known issues.
 | Dock and HDMI/DisplayPort audio | ❔ | ❔ |
 | Screen recording | ❌ | ❔ |
 | Secure Boot | ✅ | ✅ |
-| Suspend | ❌ | ✅ |
+| Suspend | ✅ | ✅ |
 
 ✅ working, ❌ not working, ❔ not tested yet. SurfaceLineage also runs from a USB stick without installing it.
 
@@ -438,6 +438,7 @@ stops if anything else is rejected. It then applies SurfaceLineage's own patches
 | `0112-i2c-hid-wake-after-interrupted-suspend.patch` | Wakes the Surface Pro 4's motion and light sensors when a suspend is called off halfway |
 | `0113-surface-button-report-the-press-that-wakes.patch` | Turns the screen on with the same power button press that wakes the tablet from suspend |
 | `0114-ipts-stop-the-sensor-before-suspend.patch` | Stops the Intel touch sensor before the tablet goes to sleep, so touch isn't lost afterwards |
+| `0115-mwifiex-overlapping-host-sleep-cancels.patch` | Stops the Wi-Fi driver from refusing every suspend after two of its wake-up commands overlap |
 
 After adding or changing kernel modules or options, run `scripts/kernel-update-kmi.sh`. It updates the
 module list and symbol list and regenerates the patches from `0101` on. Then run

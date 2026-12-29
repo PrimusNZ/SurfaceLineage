@@ -67,6 +67,9 @@ on boot
     write /sys/power/wake_lock surfacelineage_no_suspend
 
 # Models that can suspend: let go of the wake lock once Android has started
+on property:sys.boot_completed=1 && property:ro.product.model="Surface Pro 3"
+    write /sys/power/wake_unlock surfacelineage_no_suspend
+
 on property:sys.boot_completed=1 && property:ro.product.model="Surface Pro 4"
     write /sys/power/wake_unlock surfacelineage_no_suspend
 

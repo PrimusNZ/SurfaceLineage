@@ -10,9 +10,7 @@ and stop offering mlan0 as normal Wi-Fi. To bring it back, wpa_supplicant's Andr
 needs to register mlan0 as both a normal Wi-Fi and a Wi-Fi Direct interface.
 
 ## Suspend
-- On the Surface Pro 3 the Marvell Wi-Fi driver fails to suspend, so a wake lock keeps the tablet awake (the
-  screen still turns off). Fix it in the kernel driver, then add the model to `init.surface.rc`.
-- On the Surface Pro 4 Wi-Fi disconnects during sleep. Fix the driver so it can stay connected.
+- Wi-Fi disconnects during sleep. Fix the driver so it can stay connected.
 - When the tablet falls asleep during a Wi-Fi search with the screen off, Android doesn't search again until
   the screen comes on. `WifiNative.PnoScanEventCallback.onScanFailed()` only logs the failure; pass it on so
   the search is retried.

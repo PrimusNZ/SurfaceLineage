@@ -1,0 +1,58 @@
+wifi: mwifiex: don't change the stored host sleep settings to cancel host sleep
+
+To cancel host sleep, the driver changed its stored settings to "cancel", sent them to the card and put
+the old value back. After a wake-up several cancels are sent, and two of them can overlap. The second one
+then saves "cancel" as the old value and puts that back last. From then on the driver refuses every
+suspend ("IOCTL request HS enable failed") until it is loaded again.
+
+Send a cancel from a copy and leave the stored settings alone. The command is filled in before
+mwifiex_send_cmd() returns, so the copy isn't needed after that.
+---
+diff --git a/drivers/net/wireless/marvell/mwifiex/sta_ioctl.c b/drivers/net/wireless/marvell/mwifiex/sta_ioctl.c
+index ef6722f..49bc554 100644
+--- a/drivers/net/wireless/marvell/mwifiex/sta_ioctl.c
++++ b/drivers/net/wireless/marvell/mwifiex/sta_ioctl.c
+@@ -454,8 +454,9 @@ int mwifiex_set_hs_params(struct mwifiex_private *priv, u16 action,
+ 
+ {
+ 	struct mwifiex_adapter *adapter = priv->adapter;
++	struct mwifiex_hs_config_param cancel_cfg;
++	struct mwifiex_hs_config_param *cmd_cfg = &adapter->hs_cfg;
+ 	int status = 0;
+-	u32 prev_cond = 0;
+ 
+ 	if (!hs_cfg)
+ 		return -ENOMEM;
+@@ -475,11 +476,13 @@ int mwifiex_set_hs_params(struct mwifiex_private *priv, u16 action,
+ 					      &adapter->work_flags))
+ 					/* Already cancelled */
+ 					break;
+-				/* Save previous condition */
+-				prev_cond = le32_to_cpu(adapter->hs_cfg
+-							.conditions);
+-				adapter->hs_cfg.conditions =
++				/* Cancels can overlap, so leave the stored
++				 * configuration alone and send a copy.
++				 */
++				cancel_cfg = adapter->hs_cfg;
++				cancel_cfg.conditions =
+ 						cpu_to_le32(hs_cfg->conditions);
++				cmd_cfg = &cancel_cfg;
+ 			} else if (hs_cfg->conditions) {
+ 				adapter->hs_cfg.conditions =
+ 						cpu_to_le32(hs_cfg->conditions);
+@@ -497,13 +500,8 @@ int mwifiex_set_hs_params(struct mwifiex_private *priv, u16 action,
+ 			status = mwifiex_send_cmd(priv,
+ 						  HostCmd_CMD_802_11_HS_CFG_ENH,
+ 						  HostCmd_ACT_GEN_SET, 0,
+-						  &adapter->hs_cfg,
++						  cmd_cfg,
+ 						  cmd_type == MWIFIEX_SYNC_CMD);
+-
+-			if (hs_cfg->conditions == HS_CFG_CANCEL)
+-				/* Restore previous condition */
+-				adapter->hs_cfg.conditions =
+-						cpu_to_le32(prev_cond);
+ 		} else {
+ 			adapter->hs_cfg.conditions =
+ 						cpu_to_le32(hs_cfg->conditions);
